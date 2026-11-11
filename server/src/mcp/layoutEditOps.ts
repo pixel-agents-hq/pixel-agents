@@ -53,6 +53,7 @@ import {
   updateAreaColor,
 } from '../../../core/src/layout/index.js';
 import type { ColorValue } from '../../../core/src/schemas.js';
+import type { AreaMappings } from '../officeFacts.js';
 import { areaLabelsText, findArea, floorPatternCount, furnitureState } from './layoutView.js';
 import type { OfficeAssets } from './officeOperations.js';
 import { refuse, runOps } from './opBatch.js';
@@ -224,7 +225,7 @@ export type LayoutOp = z.infer<typeof layoutOpSchema>;
 // ── Applying ─────────────────────────────────────────────────
 
 /** Directory name → the Area labels it maps to (config `areaMappings`). */
-export type AreaMappings = Record<string, string[]>;
+export type { AreaMappings };
 
 /** What a batch starts from. */
 export interface LayoutEditStart {
