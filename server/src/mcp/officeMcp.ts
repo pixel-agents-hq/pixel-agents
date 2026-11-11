@@ -46,7 +46,8 @@ import {
   PIXEL_AGENTS_DIR,
 } from '../constants.js';
 import { isProcessRunning } from '../processAlive.js';
-import { OFFICE_MCP_DISCLOSURE, OFFICE_MCP_HEADLINE } from './consentCopy.js';
+import { TUTORIAL_MCP_INSTRUCTIONS } from '../tutorial/tutorialCopy.js';
+import { OFFICE_MCP_DISCLOSURE, OFFICE_MCP_HEADLINE, OFFICE_MCP_SUMMARY } from './consentCopy.js';
 import type { OfficeCapabilities, OfficeOperations } from './officeOperations.js';
 import type { OfficeTool, ToolContext } from './tool.js';
 import { OFFICE_TOOLS } from './tools/index.js';
@@ -216,15 +217,16 @@ export class OfficeMcp implements AgentMcpAccess {
     return {
       type: 'officeMcpConsentRequest',
       headline: OFFICE_MCP_HEADLINE,
+      summary: OFFICE_MCP_SUMMARY,
       disclosure: OFFICE_MCP_DISCLOSURE,
     };
   }
 
   /** Record an answer (Intro or Settings). A decline revokes every running
    *  agent's access at once; a grant reaches agents launched from now on. */
-  answer(answer: OfficeMcpConsentAnswer): OfficeMcpStatus {
+  answer(answer: OfficeMcpConsentAnswer | 'unanswered'): OfficeMcpStatus {
     setOfficeMcpConsent(answer);
-    if (answer === 'declined') this.revokeAll();
+    if (answer !== 'granted') this.revokeAll();
     return this.statusMessage();
   }
 
@@ -293,10 +295,11 @@ export class OfficeMcp implements AgentMcpAccess {
 
   /** An MCP server for one request, its tools bound to `caller`. */
   private serverFor(caller: number): McpServer {
-    const server = new McpServer({
-      name: OFFICE_MCP_SERVER_NAME,
-      version: process.env.PIXEL_AGENTS_VERSION ?? '0.0.0',
-    });
+    const server = new McpServer(
+      { name: OFFICE_MCP_SERVER_NAME, version: process.env.PIXEL_AGENTS_VERSION ?? '0.0.0' },
+      // The tutorial's first message is only its skill's command: this is the fallback.
+      { instructions: TUTORIAL_MCP_INSTRUCTIONS },
+    );
     // Every tool registered here uses only capabilities this office supplies (toolsFor).
     const ctx: ToolContext = {
       caller,

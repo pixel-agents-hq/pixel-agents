@@ -38,6 +38,8 @@ export const PRIVILEGED_BROADCAST_TYPES: ReadonlySet<string> = new Set([
   'worktreesLoaded',
   // Who may act on the office through the Pixel Office MCP: the operator's setting.
   'officeMcpStatus',
+  // The tutorial's offer and progress: only an office that may start or skip it.
+  'tutorialStatus',
   // A Pixel Office MCP agent's picture of the layout: drawn by an office that
   // may act, so a read-only one can't answer with a picture of its own making.
   'layoutPictureRequest',
@@ -142,6 +144,7 @@ export function usageBridgeStatusMessage(
     providerId: provider.id,
     providerName: provider.displayName,
     installed: provider.usageBridge?.isInstalled() ?? false,
+    summary: provider.usageBridge?.summary ?? '',
     disclosure: provider.usageBridge?.disclosure ?? '',
     ...(error ? { error } : {}),
   };
