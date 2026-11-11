@@ -11,8 +11,8 @@ export const launchAgent = defineTool({
     'Areas and Worktree rules apply), or resume a past conversation as the conversation list does. ' +
     'Give only the options the user asked for. `directory` is a Directory name (list_agents and ' +
     'get_layout show them) or an absolute folder path. `first_message` is sent as its first prompt, so ' +
-    'it starts working at once. `character` is a roster label or palette index (list_agents shows ' +
-    'both); `seat` a seat id from get_layout, taken when free (else the office picks one, and `notes` ' +
+    'it starts working at once. `character` is a character id, exact name or palette index (list_characters ' +
+    'shows them); `seat` a seat id from get_layout, taken when free (else the office picks one, and `notes` ' +
     `says so). \`nickname\`: only when the user asks for one, never on your own (at most ` +
     `${NICKNAME_MAX_LENGTH} characters); it labels it "Directory · nickname · worktree" on its card and ` +
     'over its character, and is only a label. `worktree` launches it into a new ' +
@@ -28,7 +28,7 @@ export const launchAgent = defineTool({
     character: z
       .union([z.string().min(1), z.number().int()])
       .optional()
-      .describe('A roster label or palette index.'),
+      .describe('A character id, exact name or palette index.'),
     seat: z.string().min(1).optional().describe('A seat id (get_layout).'),
     nickname: z
       .string()
