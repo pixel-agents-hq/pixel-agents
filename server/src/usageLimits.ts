@@ -40,6 +40,9 @@ export const PRIVILEGED_BROADCAST_TYPES: ReadonlySet<string> = new Set([
   'officeMcpStatus',
   // The tutorial's offer and progress: only an office that may start or skip it.
   'tutorialStatus',
+  // The operator's PC shells (which PC, which Directory): a view-only office
+  // sees the agents, never the shells.
+  'pcShellsLoaded',
   // A Pixel Office MCP agent's picture of the layout: drawn by an office that
   // may act, so a read-only one can't answer with a picture of its own making.
   'layoutPictureRequest',
