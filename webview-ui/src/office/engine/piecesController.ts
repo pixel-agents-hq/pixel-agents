@@ -340,16 +340,19 @@ export class PiecesController {
 
   /**
    * Who and what is using each piece, from one snapshot of the office taken now:
-   * piece uid → the agent working at it and its live PC shell. Take one per
-   * evaluation and ask it for as many pieces as that evaluation reads.
+   * piece uid → the agent working at it, the one seated at it and its live PC
+   * shell. Take one per evaluation and ask it for as many pieces as that
+   * evaluation reads.
    */
   private usesNow(): (uid: string) => PieceUse {
-    const atWork = this.agentsAtWork();
+    const { atWork, seated } = this.occupantsNow();
     return (uid) => {
       const ch = atWork.get(uid);
+      const owner = ch ?? seated.get(uid);
       const shell = this.shellsByPiece.get(uid);
       return {
         agentAtWork: ch ? { id: ch.id, name: this.agentName(ch) } : null,
+        agentSeated: owner ? { id: owner.id, name: this.agentName(owner) } : null,
         panelInUse: shell
           ? { name: pcShellName(shell) }
           : this.busyPieces.has(uid)
@@ -360,24 +363,30 @@ export class PiecesController {
   }
 
   /**
-   * Piece uid → the agent working at it: active, sitting in the piece's
-   * workstation seat and typing. Walking to the seat, resting there between
-   * turns, or standing beside it does not count.
+   * The agents at the workstations, in one pass over the characters:
+   * - `atWork`: piece uid → the agent working at it: active, sitting in the
+   *   piece's workstation seat and typing. Walking to the seat, resting there
+   *   between turns, or standing beside it does not count.
+   * - `seated`: piece uid → the agent whose seat is its workstation seat, working
+   *   or idle, wherever it is standing now (a desk is its agent's between turns
+   *   too). Not one leaving the office (despawning).
    */
-  private agentsAtWork(): Map<string, Character> {
+  private occupantsNow(): { atWork: Map<string, Character>; seated: Map<string, Character> } {
     const atWork = new Map<string, Character>();
+    const seated = new Map<string, Character>();
     const seats = this.deps.seats();
     const workstations = this.deps.seatWorkstations();
     for (const ch of this.deps.characters.values()) {
-      if (!ch.isActive || !ch.seatId || ch.state !== CharacterState.TYPE || ch.matrixEffect) {
-        continue;
-      }
+      if (!ch.seatId) continue;
+      const piece = workstations.get(ch.seatId);
+      if (!piece) continue;
+      if (ch.matrixEffect !== 'despawn' && !seated.has(piece)) seated.set(piece, ch);
+      if (!ch.isActive || ch.state !== CharacterState.TYPE || ch.matrixEffect) continue;
       const seat = seats.get(ch.seatId);
       if (!seat || ch.tileCol !== seat.seatCol || ch.tileRow !== seat.seatRow) continue;
-      const piece = workstations.get(ch.seatId);
-      if (piece) atWork.set(piece, ch);
+      atWork.set(piece, ch);
     }
-    return atWork;
+    return { atWork, seated };
   }
 
   /** The Directories mapped to the Area a piece stands in, by name (none without one,
