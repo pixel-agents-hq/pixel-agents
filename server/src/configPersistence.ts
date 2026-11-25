@@ -1,3 +1,4 @@
+import * as crypto from 'crypto';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -13,6 +14,8 @@ import {
 } from '../../core/src/directoryCharacters.js';
 import type {
   DirectoryCharacterOrder,
+  ExternalAssetKind,
+  ExternalAssetOrigin,
   SoundSetting,
   WorktreeBase,
 } from '../../core/src/messages.js';
@@ -22,7 +25,7 @@ import {
   type PermissionMode,
 } from '../../core/src/permissionMode.js';
 import { DEFAULT_SOUND_SETTING, readSoundSetting } from '../../core/src/soundSetting.js';
-import { CONFIG_FILE_NAME, PIXEL_AGENTS_DIR } from './constants.js';
+import { CONFIG_FILE_NAME, EXTERNAL_ASSET_ID_HASH_CHARS, PIXEL_AGENTS_DIR } from './constants.js';
 import {
   impliesLegacyReadOnly,
   noToolSettings,
@@ -114,10 +117,23 @@ export interface HostDirectoryDefaults {
   characterOrder?: DirectoryCharacterOrder;
 }
 
+/** An external asset the user added, as stored (its kind and origin: the
+ *  protocol's ExternalAssetKind / ExternalAssetOrigin). */
+export interface ExternalAssetEntry {
+  id: string;
+  kind: ExternalAssetKind;
+  origin: ExternalAssetOrigin;
+  /** Absolute, on the host. */
+  path: string;
+}
+
 export interface PixelAgentsConfig {
   vscode: AdapterSettings;
   standalone: AdapterSettings;
-  externalAssetDirectories: string[];
+  /** The external assets the user added, in the order they were added (later
+   *  furniture of the same id wins). Machine-wide: every office on the host
+   *  loads them. Replaces `externalAssetDirectories`, migrated on read. */
+  externalAssets: ExternalAssetEntry[];
   /** Per-provider consent to modify that provider's settings file (Claude:
    *  ~/.claude/settings.json). Shared across surfaces — consent is per-human
    *  per-provider, not per-adapter. A provider absent from the map has never
@@ -358,11 +374,57 @@ function parseAdapterSettings(raw: unknown): AdapterSettings {
   };
 }
 
+/** The kinds and origins an entry may have (the protocol's ExternalAssetKind / ExternalAssetOrigin). */
+const EXTERNAL_ASSET_KINDS: readonly ExternalAssetKind[] = ['pack'];
+const EXTERNAL_ASSET_ORIGINS: readonly ExternalAssetOrigin[] = ['linked'];
+
+/** An external asset's id: the same for the same origin and path, so a list
+ *  migrated on every read (until the next write) keeps its ids. */
+export function externalAssetId(origin: ExternalAssetOrigin, assetPath: string): string {
+  const hash = crypto.createHash('sha256').update(`${origin}:${assetPath}`).digest('hex');
+  return `asset-${hash.slice(0, EXTERNAL_ASSET_ID_HASH_CHARS)}`;
+}
+
+/** The stored external assets, or the asset directories saved before them
+ *  (`externalAssetDirectories`), each a linked pack. Junk entries are dropped. */
+function parseExternalAssets(parsed: Record<string, unknown>): ExternalAssetEntry[] {
+  if (Array.isArray(parsed.externalAssets)) {
+    const out: ExternalAssetEntry[] = [];
+    for (const raw of parsed.externalAssets as unknown[]) {
+      if (!raw || typeof raw !== 'object') continue;
+      const { id, kind, origin, path: assetPath } = raw as Record<string, unknown>;
+      if (!EXTERNAL_ASSET_KINDS.includes(kind as ExternalAssetKind)) continue;
+      if (!EXTERNAL_ASSET_ORIGINS.includes(origin as ExternalAssetOrigin)) continue;
+      if (typeof assetPath !== 'string' || assetPath === '') continue;
+      if (out.some((e) => e.id === id || (e.path === assetPath && e.origin === origin))) continue;
+      out.push({
+        id:
+          typeof id === 'string' && id !== ''
+            ? id
+            : externalAssetId(origin as ExternalAssetOrigin, assetPath),
+        kind: kind as ExternalAssetKind,
+        origin: origin as ExternalAssetOrigin,
+        path: assetPath,
+      });
+    }
+    return out;
+  }
+  const legacy = Array.isArray(parsed.externalAssetDirectories)
+    ? parsed.externalAssetDirectories.filter((d): d is string => typeof d === 'string' && d !== '')
+    : [];
+  return [...new Set(legacy)].map((dir) => ({
+    id: externalAssetId('linked', dir),
+    kind: 'pack',
+    origin: 'linked',
+    path: dir,
+  }));
+}
+
 function emptyConfig(): PixelAgentsConfig {
   return {
     vscode: { ...DEFAULT_ADAPTER_SETTINGS },
     standalone: { ...DEFAULT_ADAPTER_SETTINGS },
-    externalAssetDirectories: [],
+    externalAssets: [],
     hooksConsent: {},
     hooksEnabled: {},
     directories: [],
@@ -377,13 +439,11 @@ export function readConfig(): PixelAgentsConfig {
       return emptyConfig();
     }
     const raw = fs.readFileSync(filePath, 'utf-8');
-    const parsed = JSON.parse(raw) as Partial<PixelAgentsConfig>;
+    const parsed = JSON.parse(raw) as Partial<PixelAgentsConfig> & Record<string, unknown>;
     return {
       vscode: parseAdapterSettings(parsed.vscode),
       standalone: parseAdapterSettings(parsed.standalone),
-      externalAssetDirectories: Array.isArray(parsed.externalAssetDirectories)
-        ? parsed.externalAssetDirectories.filter((d): d is string => typeof d === 'string')
-        : [],
+      externalAssets: parseExternalAssets(parsed),
       hooksConsent: parseHooksConsent(parsed.hooksConsent),
       hooksEnabled: parseHooksEnabled(parsed.hooksEnabled),
       directories: parseUserDirectories(parsed.directories),

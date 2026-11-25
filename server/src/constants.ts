@@ -246,6 +246,10 @@ export const JSON_FILE_POLL_INTERVAL_MS = 2000;
 export const LAYOUT_REVISION_KEY = 'layoutRevision';
 export const CONFIG_FILE_NAME = 'config.json';
 
+// ── External assets ─────────────────────────────────────────
+/** Hex characters of an external asset's id (a hash of its origin and path). */
+export const EXTERNAL_ASSET_ID_HASH_CHARS = 12;
+
 // ── Usage bars (plan rate limits) ───────────────────────────
 /** The last usage report per provider, in the persistence dir (shared by both surfaces). */
 export const USAGE_LIMITS_FILE_NAME = 'usage-limits.json';

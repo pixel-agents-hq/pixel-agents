@@ -23,7 +23,6 @@ import {
   stateVariantOf,
 } from '../../core/src/layout/index.js';
 import { loadFurnitureAssets } from '../src/assetLoader.js';
-import { loadAllFurniture } from '../src/assetReload.js';
 import { removeTempDir } from './helpers/removeTempDir.js';
 
 const ASSETS_ROOT = path.resolve(__dirname, '../../webview-ui/public');
@@ -349,15 +348,13 @@ describe('furniture from an external asset directory', () => {
   }
 
   it('goes through the same validation: a valid block is carried', async () => {
-    const loaded = await loadAllFurniture(ASSETS_ROOT, [
-      furnitureFolder({ label: { name: 'Lamp' } }),
-    ]);
+    const loaded = await loadFurnitureAssets(furnitureFolder({ label: { name: 'Lamp' } }));
     const lamp = loaded?.catalog.find((a) => a.id === 'LAMP');
     expect(lamp?.interactive).toEqual({ label: { name: 'Lamp' } });
   });
 
   it('loads as plain furniture with a logged warning when its block is malformed', async () => {
-    const loaded = await loadAllFurniture(ASSETS_ROOT, [furnitureFolder({ agentUse: 'bed' })]);
+    const loaded = await loadFurnitureAssets(furnitureFolder({ agentUse: 'bed' }));
     const lamp = loaded?.catalog.find((a) => a.id === 'LAMP');
     expect(lamp).toBeDefined();
     expect(lamp).not.toHaveProperty('interactive');

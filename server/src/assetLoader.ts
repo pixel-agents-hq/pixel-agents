@@ -9,7 +9,16 @@ import * as fs from 'fs';
 import * as path from 'path';
 import type * as vscode from 'vscode';
 
-import { MAX_PET_PNG_SIZE, WALL_BITMASK_COUNT } from '../../core/src/assets/constants.js';
+import {
+  CHAR_FRAME_H,
+  CHAR_FRAME_W,
+  CHAR_FRAMES_PER_ROW,
+  CHARACTER_DIRECTIONS,
+  MAX_PET_PNG_SIZE,
+  PET_IMAGE_HEIGHT,
+  PET_IMAGE_WIDTH,
+  WALL_BITMASK_COUNT,
+} from '../../core/src/assets/constants.js';
 import type {
   FurnitureAsset,
   FurnitureManifest,
@@ -25,12 +34,17 @@ import {
   parseWallPng,
   pngToSpriteData,
 } from '../../core/src/assets/pngDecoder.js';
+import { LEGACY_SHEET_W } from '../../core/src/assets/seatedFrame.js';
 import type {
   CharacterDirectionSprites,
   PetManifest,
   PetSpriteFrames,
 } from '../../core/src/assets/types.js';
 import { withInteractive } from '../../core/src/furniture/interactive.js';
+
+/** A character sheet's size (a sheet from before the seated frame is narrower: LEGACY_SHEET_W). */
+const CHAR_SHEET_WIDTH = CHAR_FRAME_W * CHAR_FRAMES_PER_ROW;
+const CHAR_SHEET_HEIGHT = CHAR_FRAME_H * CHARACTER_DIRECTIONS.length;
 export type { CharacterDirectionSprites } from '../../core/src/assets/types.js';
 export type { PetManifest, PetSpriteFrames } from '../../core/src/assets/types.js';
 
@@ -43,6 +57,36 @@ export interface LoadedAssets {
   sprites: Map<string, string[][]>; // assetId -> SpriteData
 }
 
+/**
+ * Where a loader tells what it found wrong in an external asset (a manifest
+ * that does not validate, a dropped interactive block, an image of the wrong
+ * size). Every problem is still logged as before; an external asset's load
+ * also keeps it for the entry's report (externalAssets.ts).
+ */
+export type AssetProblems = (problem: string) => void;
+
+/** The loader's warning: logged, and told to `problems` when given. */
+function warnTo(problems: AssetProblems | undefined): (problem: string) => void {
+  return (problem) => {
+    console.warn(`  [AssetLoader] ⚠️  ${problem}`);
+    problems?.(problem);
+  };
+}
+
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+/** Byte offsets of the IHDR chunk's type, width and height in a PNG. */
+const PNG_IHDR_TYPE_AT = 12;
+const PNG_WIDTH_AT = 16;
+const PNG_HEIGHT_AT = 20;
+
+/** A PNG's size from its header, or null when the bytes are not a PNG. */
+export function pngSize(buffer: Buffer): { width: number; height: number } | null {
+  if (buffer.length < PNG_HEIGHT_AT + 4) return null;
+  if (!buffer.subarray(0, PNG_SIGNATURE.length).equals(PNG_SIGNATURE)) return null;
+  if (buffer.toString('ascii', PNG_IHDR_TYPE_AT, PNG_WIDTH_AT) !== 'IHDR') return null;
+  return { width: buffer.readUInt32BE(PNG_WIDTH_AT), height: buffer.readUInt32BE(PNG_HEIGHT_AT) };
+}
+
 export function mergeLoadedAssets(a: LoadedAssets, b: LoadedAssets): LoadedAssets {
   const bIds = new Set(b.catalog.map((item) => item.id));
   const dedupedA = a.catalog.filter((item) => !bIds.has(item.id));
@@ -53,9 +97,14 @@ export function mergeLoadedAssets(a: LoadedAssets, b: LoadedAssets): LoadedAsset
 }
 
 /**
- * Load furniture assets from per-folder manifests
+ * Load furniture assets from per-folder manifests. What is wrong with a folder
+ * is logged and told to `problems` (an external asset's report).
  */
-export async function loadFurnitureAssets(workspaceRoot: string): Promise<LoadedAssets | null> {
+export async function loadFurnitureAssets(
+  workspaceRoot: string,
+  problems?: AssetProblems,
+): Promise<LoadedAssets | null> {
+  const warn = warnTo(problems);
   try {
     console.log(`[AssetLoader] workspaceRoot received: "${workspaceRoot}"`);
     const furnitureDir = path.join(workspaceRoot, 'assets', 'furniture');
@@ -84,7 +133,7 @@ export async function loadFurnitureAssets(workspaceRoot: string): Promise<Loaded
       const manifestPath = path.join(itemDir, 'manifest.json');
 
       if (!fs.existsSync(manifestPath)) {
-        console.warn(`  ⚠️  No manifest.json in ${dir.name}`);
+        warn(`No manifest.json in ${dir.name}`);
         continue;
       }
 
@@ -137,7 +186,10 @@ export async function loadFurnitureAssets(workspaceRoot: string): Promise<Loaded
           };
           assets = flattenManifest(rootGroup, inherited);
         }
-        assets = withInteractive(manifest.interactive, assets, dir.name);
+        assets = withInteractive(manifest.interactive, assets, dir.name, (message) => {
+          console.warn(message);
+          problems?.(message);
+        });
 
         // Load PNGs for each asset
         for (const asset of assets) {
@@ -149,31 +201,35 @@ export async function loadFurnitureAssets(workspaceRoot: string): Promise<Loaded
               !resolvedAsset.startsWith(resolvedDir + path.sep) &&
               resolvedAsset !== resolvedDir
             ) {
-              console.warn(
-                `  [AssetLoader] Skipping asset with path outside directory: ${asset.file}`,
-              );
+              warn(`Skipping ${asset.file} in ${dir.name}: its path is outside the folder`);
               continue;
             }
             if (!fs.existsSync(assetPath)) {
-              console.warn(`  ⚠️  Asset file not found: ${asset.file} in ${dir.name}`);
+              warn(`Image not found: ${asset.file} in ${dir.name}`);
               continue;
             }
 
             const pngBuffer = fs.readFileSync(assetPath);
+            const size = pngSize(pngBuffer);
+            if (!size) {
+              warn(`${asset.file} in ${dir.name} is not a PNG`);
+              continue;
+            }
+            if (size.width !== asset.width || size.height !== asset.height) {
+              warn(
+                `${asset.file} in ${dir.name} is ${size.width}×${size.height}; its manifest says ${asset.width}×${asset.height}`,
+              );
+            }
             const spriteData = pngToSpriteData(pngBuffer, asset.width, asset.height);
             sprites.set(asset.id, spriteData);
           } catch (err) {
-            console.warn(
-              `  ⚠️  Error loading ${asset.id}: ${err instanceof Error ? err.message : err}`,
-            );
+            warn(`Error loading ${asset.id}: ${err instanceof Error ? err.message : err}`);
           }
         }
 
         catalog.push(...assets);
       } catch (err) {
-        console.warn(
-          `  ⚠️  Error processing ${dir.name}: ${err instanceof Error ? err.message : err}`,
-        );
+        warn(`Error reading ${dir.name}: ${err instanceof Error ? err.message : err}`);
       }
     }
 
@@ -185,6 +241,7 @@ export async function loadFurnitureAssets(workspaceRoot: string): Promise<Loaded
     console.error(
       `[AssetLoader] ❌ Error loading furniture assets: ${err instanceof Error ? err.message : err}`,
     );
+    problems?.(`Error reading its furniture: ${err instanceof Error ? err.message : err}`);
     return null;
   }
 }
@@ -471,13 +528,15 @@ export interface LoadedCharacterSprites {
 }
 
 /**
- * Load character sprites from an external asset directory.
+ * Load character sprites from an external asset (a pack).
  * Scans assets/characters/ for char_N.png files (any N, sorted numerically).
  * Returns null if no characters found.
  */
 export async function loadExternalCharacterSprites(
   externalRoot: string,
+  problems?: AssetProblems,
 ): Promise<LoadedCharacterSprites | null> {
+  const warn = warnTo(problems);
   try {
     const charDir = path.join(externalRoot, 'assets', 'characters');
     if (!fs.existsSync(charDir)) {
@@ -505,16 +564,28 @@ export async function loadExternalCharacterSprites(
       const resolvedFile = path.resolve(filePath);
       const resolvedDir = path.resolve(charDir);
       if (!resolvedFile.startsWith(resolvedDir + path.sep) && resolvedFile !== resolvedDir) {
-        console.warn(`  [AssetLoader] Skipping character with path outside directory: ${filename}`);
+        warn(`Skipping character ${filename}: its path is outside the folder`);
         continue;
       }
       try {
         const pngBuffer = fs.readFileSync(filePath);
+        const size = pngSize(pngBuffer);
+        if (!size) {
+          warn(`Character ${filename} is not a PNG`);
+          continue;
+        }
+        if (
+          size.height !== CHAR_SHEET_HEIGHT ||
+          (size.width !== CHAR_SHEET_WIDTH && size.width !== LEGACY_SHEET_W)
+        ) {
+          // Reported, still worn as today: dropping it would renumber the characters after it.
+          warn(
+            `Character ${filename} is ${size.width}×${size.height}; a character sheet is ${CHAR_SHEET_WIDTH}×${CHAR_SHEET_HEIGHT}`,
+          );
+        }
         characters.push(decodeCharacterPng(pngBuffer));
       } catch (err) {
-        console.warn(
-          `  [AssetLoader] ⚠️  Error loading character ${filename}: ${err instanceof Error ? err.message : err}`,
-        );
+        warn(`Error loading character ${filename}: ${err instanceof Error ? err.message : err}`);
       }
     }
 
@@ -530,6 +601,7 @@ export async function loadExternalCharacterSprites(
     console.error(
       `[AssetLoader] ❌ Error loading external character sprites: ${err instanceof Error ? err.message : err}`,
     );
+    problems?.(`Error reading its characters: ${err instanceof Error ? err.message : err}`);
     return null;
   }
 }
@@ -687,14 +759,16 @@ export async function loadPetSprites(assetsRoot: string): Promise<LoadedPetSprit
 }
 
 /**
- * Load pet sprites from an external asset directory.
+ * Load pet sprites from an external asset (a pack).
  *
  * Same scanning rules as {@link loadPetSprites}, against `<externalRoot>/assets/pets/`.
  * Returns `null` when the directory is missing or no valid pets were loaded.
  */
 export async function loadExternalPetSprites(
   externalRoot: string,
+  problems?: AssetProblems,
 ): Promise<LoadedPetSprites | null> {
+  const warn = warnTo(problems);
   try {
     const petDir = path.join(externalRoot, 'assets', 'pets');
     if (!fs.existsSync(petDir)) {
@@ -726,18 +800,14 @@ export async function loadExternalPetSprites(
       const subDir = path.join(petDir, dirName);
       const resolvedSub = path.resolve(subDir);
       if (!resolvedSub.startsWith(resolvedDir + path.sep)) {
-        console.warn(
-          `  [AssetLoader] Skipping external pet with path outside directory: ${dirName}`,
-        );
+        warn(`Skipping pet ${dirName}: its path is outside the folder`);
         continue;
       }
 
       const manifestPath = path.join(subDir, 'manifest.json');
       const pngPath = path.join(subDir, 'pet.png');
       if (!fs.existsSync(manifestPath) || !fs.existsSync(pngPath)) {
-        console.warn(
-          `  [AssetLoader] Skipping external pet ${dirName}: missing manifest.json or pet.png`,
-        );
+        warn(`Skipping pet ${dirName}: missing manifest.json or pet.png`);
         continue;
       }
 
@@ -745,27 +815,27 @@ export async function loadExternalPetSprites(
         const manifestRaw = fs.readFileSync(manifestPath, 'utf-8');
         const manifestData = JSON.parse(manifestRaw) as Partial<PetManifest>;
         if (!manifestData.id || !manifestData.name) {
-          console.warn(
-            `  [AssetLoader] Skipping external pet ${dirName}: manifest missing id or name`,
-          );
+          warn(`Skipping pet ${dirName}: its manifest is missing id or name`);
           continue;
         }
 
         const stat = fs.statSync(pngPath);
         if (stat.size > MAX_PET_PNG_SIZE) {
-          console.warn(
-            `[AssetLoader] ⚠️  Skipping oversized external pet ${dirName}: ${stat.size} bytes (max ${MAX_PET_PNG_SIZE})`,
-          );
+          warn(`Skipping pet ${dirName}: pet.png is ${stat.size} bytes (max ${MAX_PET_PNG_SIZE})`);
           continue;
         }
 
         const pngBuffer = fs.readFileSync(pngPath);
+        const size = pngSize(pngBuffer);
+        if (size && (size.width !== PET_IMAGE_WIDTH || size.height !== PET_IMAGE_HEIGHT)) {
+          warn(
+            `Pet ${dirName}: pet.png is ${size.width}×${size.height}; a pet sheet is ${PET_IMAGE_WIDTH}×${PET_IMAGE_HEIGHT}`,
+          );
+        }
         pets.push(decodePetPng(pngBuffer));
         manifests.push({ id: manifestData.id, name: manifestData.name });
       } catch (err) {
-        console.warn(
-          `[AssetLoader] ⚠️  Error loading external pet ${dirName}: ${err instanceof Error ? err.message : err}`,
-        );
+        warn(`Error loading pet ${dirName}: ${err instanceof Error ? err.message : err}`);
       }
     }
 
@@ -779,6 +849,7 @@ export async function loadExternalPetSprites(
     console.error(
       `[AssetLoader] ❌ Error loading external pet sprites: ${err instanceof Error ? err.message : err}`,
     );
+    problems?.(`Error reading its pets: ${err instanceof Error ? err.message : err}`);
     return null;
   }
 }

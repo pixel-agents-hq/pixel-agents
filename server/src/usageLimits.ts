@@ -49,6 +49,9 @@ export const PRIVILEGED_BROADCAST_TYPES: ReadonlySet<string> = new Set([
   // The operator's PC shells (which PC, which Directory): a view-only office
   // sees the agents, never the shells.
   'pcShellsLoaded',
+  // The external assets' paths on the host and what each holds: a view-only
+  // office gets the art they add, never the list.
+  'externalAssetsLoaded',
 ]);
 
 let cache: Record<string, StoredUsage> | null = null;

@@ -138,7 +138,7 @@ components:
         # Usage bars (the account's plan limits)
         - $ref: '#/components/schemas/UsageBridgeStatus'
         - $ref: '#/components/schemas/UsageLimits'
-        - $ref: '#/components/schemas/ExternalAssetDirectoriesUpdated'
+        - $ref: '#/components/schemas/ExternalAssetsLoaded'
         - $ref: '#/components/schemas/AreaMappingsLoaded'
         - $ref: '#/components/schemas/CardOrderLoaded'
         - $ref: '#/components/schemas/DirectoriesLoaded'
@@ -204,8 +204,9 @@ components:
         - $ref: '#/components/schemas/ImportLayout'
         - $ref: '#/components/schemas/ExportFile'
         - $ref: '#/components/schemas/OpenSessionsFolder'
-        - $ref: '#/components/schemas/AddExternalAssetDirectory'
-        - $ref: '#/components/schemas/RemoveExternalAssetDirectory'
+        - $ref: '#/components/schemas/AddLinkedAsset'
+        - $ref: '#/components/schemas/RemoveExternalAsset'
+        - $ref: '#/components/schemas/ReloadExternalAssets'
         - $ref: '#/components/schemas/SaveAreaMappings'
         - $ref: '#/components/schemas/SaveCardOrder'
         - $ref: '#/components/schemas/SetShowAreas'
@@ -970,7 +971,6 @@ components:
         - agentLabel
         - ghostHeadlessAgents
         - hooksEnabled
-        - externalAssetDirectories
         - showAreas
         - permissionMode
         - offeredPermissionModes
@@ -994,10 +994,6 @@ components:
           type: boolean
         hooksEnabled:
           type: boolean
-        externalAssetDirectories:
-          type: array
-          items:
-            type: string
         showAreas:
           type: boolean
         permissionMode:
@@ -1518,18 +1514,106 @@ components:
           items:
             type: integer
 
-    ExternalAssetDirectoriesUpdated:
-      description: External asset directory list changed (after add/remove).
+    ExternalAssetsLoaded:
+      description: >-
+        Every external asset the user added, in the order they load (later
+        furniture of the same id wins), with what each gave the office and the
+        problems the loader found in it. To privileged offices only: in the
+        connect snapshot and, broadcast to every privileged office, after every
+        add, remove and reload (the office's art is re-sent beside it through
+        the usual asset messages). Carries no image data: the office draws an
+        entry's thumbnails from the sprites those messages brought, by the
+        loaded ids.
       type: object
       additionalProperties: false
-      required: [type, dirs]
+      required: [type, assets]
       properties:
         type:
-          const: externalAssetDirectoriesUpdated
-        dirs:
+          const: externalAssetsLoaded
+        assets:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExternalAsset'
+
+    ExternalAsset:
+      description: One external asset as the office lists it.
+      type: object
+      additionalProperties: false
+      required: [id, kind, origin, path, counts, loaded, problems]
+      properties:
+        id:
+          type: string
+        kind:
+          $ref: '#/components/schemas/ExternalAssetKind'
+        origin:
+          $ref: '#/components/schemas/ExternalAssetOrigin'
+        path:
+          type: string
+          description: Its full path on the host.
+        counts:
+          $ref: '#/components/schemas/ExternalAssetCounts'
+        loaded:
+          $ref: '#/components/schemas/ExternalAssetLoadedIds'
+        problems:
+          type: array
+          description: >-
+            What the loader found wrong in it, one line each (a manifest that
+            does not validate, a dropped interactive block, an image of the
+            wrong size). An entry that loaded nothing says why here: not
+            found, not readable, nothing recognised.
+          items:
+            type: string
+
+    ExternalAssetKind:
+      description: >-
+        What an external asset is: `pack`, a folder of many
+        (assets/furniture, assets/characters, assets/pets).
+      type: string
+      enum: [pack]
+
+    ExternalAssetOrigin:
+      description: >-
+        Where its files are: `linked`, read where they live on the host
+        (removing it forgets the entry, the files stay).
+      type: string
+      enum: [linked]
+
+    ExternalAssetCounts:
+      description: How many furniture (pieces, not their orientations and states), characters and pets it gave the office.
+      type: object
+      additionalProperties: false
+      required: [furniture, characters, pets]
+      properties:
+        furniture:
+          type: integer
+        characters:
+          type: integer
+        pets:
+          type: integer
+
+    ExternalAssetLoadedIds:
+      description: >-
+        What it loaded, by the key the office receives each under:
+        `furniture` the catalogue ids in `furnitureAssetsLoaded` (every
+        orientation and state), `characters` positions in
+        `characterSpritesLoaded.characters`, `pets` positions in
+        `petSpritesLoaded.pets`.
+      type: object
+      additionalProperties: false
+      required: [furniture, characters, pets]
+      properties:
+        furniture:
           type: array
           items:
             type: string
+        characters:
+          type: array
+          items:
+            type: integer
+        pets:
+          type: array
+          items:
+            type: integer
 
     DirectoriesLoaded:
       description: |
@@ -2795,30 +2879,48 @@ components:
         type:
           const: openSessionsFolder
 
-    AddExternalAssetDirectory:
+    AddLinkedAsset:
       description: >-
-        Add an external asset directory. In VS Code the host shows a native
-        directory picker and omits `path`; the standalone browser has no native
-        picker, so it supplies an absolute `path` typed by the user.
+        Link an external asset: a pack folder on the host, read where it is.
+        In VS Code the office omits `path` and the host's picker asks for it;
+        the browser has no picker for the host's disk, so it sends the path
+        the user typed. A path already listed is not added twice. Answered by
+        `externalAssetsLoaded` and the office's art, to every office.
       type: object
       additionalProperties: false
       required: [type]
       properties:
         type:
-          const: addExternalAssetDirectory
+          const: addLinkedAsset
         path:
           type: string
-          description: Absolute directory path (standalone browser only; omitted in VS Code).
+          description: Absolute path on the host (omitted in VS Code, where the picker asks).
 
-    RemoveExternalAssetDirectory:
-      description: Remove an external asset directory by path.
+    RemoveExternalAsset:
+      description: >-
+        Remove an external asset by id. A linked asset is only forgotten: its
+        files stay where they are. Furniture already placed from it shows as
+        any furniture whose art is missing.
       type: object
       additionalProperties: false
-      required: [type, path]
+      required: [type, id]
       properties:
         type:
-          const: removeExternalAssetDirectory
-        path:
+          const: removeExternalAsset
+        id:
+          type: string
+
+    ReloadExternalAssets:
+      description: >-
+        Read an external asset's files again (`id`), or every one's (no
+        `id`), so an edit reaches the office without a restart.
+      type: object
+      additionalProperties: false
+      required: [type]
+      properties:
+        type:
+          const: reloadExternalAssets
+        id:
           type: string
 
     SaveAreaMappings:

@@ -20,7 +20,7 @@ import type { AgentState } from './types.js';
  */
 let externalCount = 0;
 
-/** Set after external asset directories are scanned for character sprites. */
+/** Set after the external assets are scanned for character sprites. */
 export function setExternalCharacterCount(count: number): void {
   externalCount = Math.max(0, Math.floor(count));
 }

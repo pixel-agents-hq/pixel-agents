@@ -1277,37 +1277,6 @@ describe('clientMessageHandler: standalone terminal control plane', () => {
     expect(readConfig().directories).toEqual([]);
   });
 
-  it('refuses external asset directory changes from an unprivileged client', () => {
-    // An asset directory is read from outside ~/.pixel-agents/ and its sprites
-    // are sent back over the socket -- an untokened viewer must not choose it.
-    const reloads: number[] = [];
-    const untokened = ctx({ privileged: false, onReloadAssets: async () => void reloads.push(1) });
-    const outside = path.join(tempHome, 'someone-elses-pictures');
-
-    dispatch({ type: 'addExternalAssetDirectory', path: outside }, untokened);
-    dispatch({ type: 'removeExternalAssetDirectory', path: outside }, untokened);
-
-    expect(readConfig().externalAssetDirectories).toEqual([]);
-    expect(reloads).toEqual([]);
-    // Each refusal answers with the real (unchanged) list.
-    expect(sent).toEqual([
-      { type: 'externalAssetDirectoriesUpdated', dirs: [] },
-      { type: 'externalAssetDirectoriesUpdated', dirs: [] },
-    ]);
-  });
-
-  it('applies external asset directory changes from a privileged client', () => {
-    const reloads: number[] = [];
-    const tokened = ctx({ onReloadAssets: async () => void reloads.push(1) });
-    const assets = path.join(tempHome, 'my-assets');
-
-    dispatch({ type: 'addExternalAssetDirectory', path: assets }, tokened);
-    expect(readConfig().externalAssetDirectories).toEqual([assets]);
-    dispatch({ type: 'removeExternalAssetDirectory', path: assets }, tokened);
-    expect(readConfig().externalAssetDirectories).toEqual([]);
-    expect(reloads).toHaveLength(2);
-  });
-
   it('saveDirectory with an invalid path replies directoryRejected and persists nothing', () => {
     const { manager } = workingPtyManager();
     const missing = path.join(tempHome, 'not-there');
@@ -1490,9 +1459,6 @@ describe('clientMessageHandler: read-only (untokened) clients', () => {
       onSetHooksEnabled: () => {
         throw new Error('side effect must not run');
       },
-      onReloadAssets: () => {
-        throw new Error('side effect must not run');
-      },
     };
 
     for (const msg of [
@@ -1507,8 +1473,9 @@ describe('clientMessageHandler: read-only (untokened) clients', () => {
       { type: 'setWatchAllSessions', enabled: true },
       { type: 'setHooksEnabled', providerId: 'claude', enabled: false },
       { type: 'hooksConsentResponse', providerId: 'claude', choice: 'allow' },
-      { type: 'addExternalAssetDirectory', path: directory },
-      { type: 'removeExternalAssetDirectory', path: directory },
+      { type: 'addLinkedAsset', path: directory },
+      { type: 'removeExternalAsset', id: 'asset-0' },
+      { type: 'reloadExternalAssets' },
       { type: 'saveAreaMappings', mappings: { Lab: ['project'] } },
       { type: 'setShowAreas', enabled: true },
       { type: 'setPermissionMode', mode: 'skip' },
@@ -1535,7 +1502,6 @@ describe('clientMessageHandler: read-only (untokened) clients', () => {
     expect([...replyTypes].sort()).toEqual([
       'areaMappingsLoaded',
       'cardOrderLoaded',
-      'externalAssetDirectoriesUpdated',
       'settingsLoaded',
     ]);
   });

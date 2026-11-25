@@ -6,11 +6,7 @@ import * as path from 'path';
 
 import type { AgentRuntime } from './agentRuntime.js';
 import type { AgentStateStore } from './agentStateStore.js';
-import type {
-  AssetCache,
-  ReloadAssetsSideEffect,
-  SetHooksEnabledSideEffect,
-} from './clientMessageHandler.js';
+import type { AssetCache, SetHooksEnabledSideEffect } from './clientMessageHandler.js';
 import {
   OFFICE_MCP_PATH,
   SERVER_JSON_DIR,
@@ -18,6 +14,7 @@ import {
   SERVER_REGISTRY_PROTOCOL_VERSION,
   SERVERS_DIR,
 } from './constants.js';
+import type { ExternalAssets } from './externalAssets.js';
 import { createHttpServer } from './httpServer.js';
 import type { OfficeMcpFeature } from './mcp/composeOfficeMcp.js';
 import type { PcShellRegistry, PcShellView } from './pcShells.js';
@@ -75,7 +72,8 @@ export class PixelAgentsServer {
     staticDir?: string;
     assetCache?: AssetCache;
     onSetHooksEnabled?: SetHooksEnabledSideEffect;
-    onReloadAssets?: ReloadAssetsSideEffect;
+    /** The external assets an office adds, removes and reloads over /ws. */
+    externalAssets?: ExternalAssets;
     ptyManager?: TerminalSessions;
     /** The surface's PC shells as every office sees them (both surfaces). */
     pcShells?: PcShellView;
@@ -157,7 +155,7 @@ export class PixelAgentsServer {
       assetCache: options?.assetCache,
       onHookEvent: (providerId, event) => this.callback?.(providerId, event),
       onSetHooksEnabled: options?.onSetHooksEnabled,
-      onReloadAssets: options?.onReloadAssets,
+      externalAssets: options?.externalAssets,
       ptyManager: options?.ptyManager,
       pcShells: options?.pcShells,
       pcShellControl: options?.pcShellControl,

@@ -168,8 +168,12 @@ export const FEATURE_GUIDE: readonly FeatureGuideTopic[] = [
       'saying what its tools do, and a Set all row; Tools opens a group to switch each of its tools on or off by ' +
       'hand (each marked as reading or changing), and a group switched that way reads Custom until a level is ' +
       'chosen for it again. External ' +
-      'assets: add a folder of furniture, characters or pets (a picker in VS Code, a typed path in the browser) and ' +
-      "remove one. Help: Replay the Intro (it can be closed at any step, on the x beside the greeter's name or Escape), " +
+      'assets: link a pack (a folder of furniture, characters or pets: a picker in VS Code, its full path typed in ' +
+      'the browser), read where it lives; each entry shows its path, how many furniture, characters and pets it ' +
+      'gave, thumbnails of them and every problem the loader found in it (a manifest that does not parse, a dropped ' +
+      'interactive block, an image of the wrong size; Loaded nothing, with why, when it gave nothing). Reload one or ' +
+      'all after editing the files; Remove only forgets the entry, the files stay. ' +
+      "Help: Replay the Intro (it can be closed at any step, on the x beside the greeter's name or Escape), " +
       'Replay the Tutorial, Open Sessions Folder (VS Code) and Debug View. About: the version, who makes Pixel ' +
       'Agents, links to the website, GitHub and Discord, and the contributors. A view-only office has no Settings.',
   },
