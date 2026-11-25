@@ -244,6 +244,14 @@ _Avoid_: animation (too generic), construction
 A placeable item in the layout — desks, chairs, storage, electronics, decor.
 _Avoid_: object, prop, item
 
+**External asset**:
+Art that did not ship with Pixel Agents and the user added: a pack of many, one furniture, or one image (a character, a pet). It is either linked or imported.
+_Avoid_: custom asset, third-party asset, asset directory (a pack is only one of the three)
+
+**Linked asset**:
+An external asset read from where it lives on the host. Removing it only forgets where it is; the user's files stay.
+_Avoid_: folder, source (that's what holds a piece's content)
+
 **Workshop**:
 The host's personal collection of furniture under construction, live in every office on that host as it changes. Furniture leaves the workshop by being promoted into the bundled set that ships with Pixel Agents.
 _Avoid_: sandbox, drafts, custom assets

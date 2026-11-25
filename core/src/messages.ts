@@ -54,7 +54,7 @@ export type ServerMessage =
   | CliSignInStatus
   | UsageBridgeStatus
   | UsageLimits
-  | ExternalAssetDirectoriesUpdated
+  | ExternalAssetsLoaded
   | AreaMappingsLoaded
   | CardOrderLoaded
   | DirectoriesLoaded
@@ -115,8 +115,9 @@ export type ClientMessage =
   | ImportLayout
   | ExportFile
   | OpenSessionsFolder
-  | AddExternalAssetDirectory
-  | RemoveExternalAssetDirectory
+  | AddLinkedAsset
+  | RemoveExternalAsset
+  | ReloadExternalAssets
   | SaveAreaMappings
   | SaveCardOrder
   | SetShowAreas
@@ -528,7 +529,6 @@ export interface SettingsLoaded {
   agentLabel: AgentLabelSetting;
   ghostHeadlessAgents: boolean;
   hooksEnabled: boolean;
-  externalAssetDirectories: string[];
   showAreas: boolean;
   permissionMode: PermissionMode;
   offeredPermissionModes: PermissionMode[];
@@ -702,9 +702,35 @@ export interface UsageWindow {
   resetsAt: number;
 }
 
-export interface ExternalAssetDirectoriesUpdated {
-  type: 'externalAssetDirectoriesUpdated';
-  dirs: string[];
+export interface ExternalAssetsLoaded {
+  type: 'externalAssetsLoaded';
+  assets: ExternalAsset[];
+}
+
+export interface ExternalAsset {
+  id: string;
+  kind: ExternalAssetKind;
+  origin: ExternalAssetOrigin;
+  path: string;
+  counts: ExternalAssetCounts;
+  loaded: ExternalAssetLoadedIds;
+  problems: string[];
+}
+
+export type ExternalAssetKind = 'pack';
+
+export type ExternalAssetOrigin = 'linked';
+
+export interface ExternalAssetCounts {
+  furniture: number;
+  characters: number;
+  pets: number;
+}
+
+export interface ExternalAssetLoadedIds {
+  furniture: string[];
+  characters: number[];
+  pets: number[];
 }
 
 export interface AreaMappingsLoaded {
@@ -1124,14 +1150,19 @@ export interface OpenSessionsFolder {
   type: 'openSessionsFolder';
 }
 
-export interface AddExternalAssetDirectory {
-  type: 'addExternalAssetDirectory';
+export interface AddLinkedAsset {
+  type: 'addLinkedAsset';
   path?: string;
 }
 
-export interface RemoveExternalAssetDirectory {
-  type: 'removeExternalAssetDirectory';
-  path: string;
+export interface RemoveExternalAsset {
+  type: 'removeExternalAsset';
+  id: string;
+}
+
+export interface ReloadExternalAssets {
+  type: 'reloadExternalAssets';
+  id?: string;
 }
 
 export interface SaveAreaMappings {

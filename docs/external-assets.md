@@ -1,19 +1,29 @@
-# External Asset Directories
+# External Assets
 
-Pixel Agents supports loading furniture assets from directories outside the extension. This lets you use custom or third-party pixel art asset packs alongside the built-in furniture.
+Pixel Agents can load art that did not ship with it: furniture, characters and pets you made or downloaded. Each thing you add is an **external asset**. Today an external asset is a **pack** — a folder holding any of `assets/furniture/`, `assets/characters/` and `assets/pets/` — and it is **linked**: the office reads it where it lives on your machine, and never writes to it.
 
-## Adding an External Directory
+## The External assets tab
 
-1. Open the Pixel Agents panel and click **Settings**
-2. Click **Add Asset Directory** and pick a folder
-3. Your custom assets will appear in the furniture palette immediately, merged with the built-ins
-4. The directory path is saved to `~/.pixel-agents/config.json` and reloaded automatically on restart
+Open **Settings → External assets**.
 
-To remove a directory, open Settings and click the **X** next to it.
+- **Link Asset Pack** adds a pack. In VS Code, **Add** opens a folder picker; in the browser (`npx pixel-agents`), type the pack's full path on the host (`~/…` works) and press **Add**. Its furniture appears in the layout editor's palette at once, its characters in the roster and its pets in the editor's Pets tab, in every office open on the host.
+- **Reload All Assets** reads every pack again, so an edit to your files reaches the office without a restart. Each entry has its own **Reload** too.
+- **Remove** forgets the entry. A linked pack's files stay exactly where they are. Furniture already placed from it shows as any furniture whose art is missing does.
 
-## Directory Structure
+Each entry shows:
 
-Your asset directory must follow this structure:
+- its folder's name and **full path**, and **linked pack**;
+- **what it gave the office**: how many furniture (pieces, not their orientations or on/off states), characters and pets, and a row of thumbnails of them (`+N` when there are more);
+- **every problem the loader found** in it, one line each: a `manifest.json` that does not parse, an `interactive` block that was dropped (see below), an image of the wrong size for its manifest (or for a character or pet sheet), a missing image. The rest of the pack still loads. The same lines are written to the server's log;
+- **Loaded nothing** when it gave nothing, with why: **Not found** (a typo in the path, an unmounted drive), **Not readable** (permissions), or **Nothing recognised** (the folder holds none of the three subfolders, or they are empty).
+
+The list is saved in `~/.pixel-agents/config.json` (`externalAssets`) and loaded on every start, by VS Code and the standalone server alike. Asset directories saved by earlier versions are listed as linked packs. A view-only office (the standalone URL without its token) has no Settings: it sees the art, never the list, and cannot add or remove anything.
+
+Later furniture with the same `id` replaces earlier furniture (the built-ins come first, then the packs in the order they were added). Characters (`char_N.png`) are worn after the character profiles, pack by pack.
+
+## Pack Structure
+
+A pack must follow this structure:
 
 ```
 my-assets/
@@ -26,9 +36,16 @@ my-assets/
         manifest.json
         MY_DESK_FRONT.png
         MY_DESK_SIDE.png
+    characters/
+      char_0.png
+      char_1.png
+    pets/
+      my-cat/
+        manifest.json
+        pet.png
 ```
 
-Each furniture item gets its own subfolder containing a `manifest.json` and one or more PNG sprite files. The folder name doesn't matter — the `id` field in the manifest is what identifies the item.
+Any of the three subfolders may be left out. Each furniture item gets its own subfolder containing a `manifest.json` and one or more PNG sprite files. The folder name doesn't matter — the `id` field in the manifest is what identifies the item. A character is a `char_N.png` character sheet (128×96: 8 frames of 16×32 per row, rows down, up, right; a 112×96 sheet from before the seated frame still loads). A pet is a folder holding `manifest.json` (`{ "id": "my-cat", "name": "Whiskers" }`) and `pet.png` (96×96, at most 512 KB).
 
 ## Manifest Format
 
@@ -214,7 +231,7 @@ Furniture can also say how it takes part in the office, with one optional `inter
 
 **What a click on a `terminal` piece opens**, in order: its live PC shell; else the terminal of the agent working at it; else a new PC shell — the user's login shell on the host — in the Directory mapped to the Area the piece stands in (several: a small selector over the piece asks which; none: the home folder, in VS Code the first workspace folder). Only the Directories the office lists count: with Settings → Show host Directories off (the default), the host's own folder is neither offered nor picked. Clicks do nothing while the layout editor is open, and a read-only office offers none.
 
-**Validation**: the block is checked once, where manifests are read (bundled and external directories alike). An unknown key, agent use, panel, condition or placeholder, a state the furniture doesn't declare, or a misplaced placeholder drops the whole block with a `[Furniture] <id>: interactive block dropped (…)` warning in the log, and the furniture loads as plain furniture — never removed from the catalogue.
+**Validation**: the block is checked once, where manifests are read (bundled furniture and external assets alike). An unknown key, agent use, panel, condition or placeholder, a state the furniture doesn't declare, or a misplaced placeholder drops the whole block with a `[Furniture] <id>: interactive block dropped (…)` warning in the log and on the pack's entry in the External assets tab, and the furniture loads as plain furniture — never removed from the catalogue.
 
 **Migrating from earlier versions**: before the `interactive` block, every `electronics` piece paired with seats and turned on while its agent worked, by its category alone. That rule is gone: only a block makes a piece a workstation. To keep an existing laptop or monitor with on/off art working as before, add
 

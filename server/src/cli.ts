@@ -12,18 +12,9 @@ import * as path from 'path';
 
 import { AgentRuntime } from './agentRuntime.js';
 import { AgentStateStore } from './agentStateStore.js';
-import {
-  buildAssetCache,
-  loadAllFurniture,
-  loadAllPets,
-  loadExternalCharacters,
-} from './assetReload.js';
+import { buildAssetCache } from './assetReload.js';
 import { getCharacterProfiles, watchCharacterProfiles } from './characterProfilesPersistence.js';
-import {
-  type AssetCache,
-  type ReloadAssetsSideEffect,
-  sharedCharacterRefsMessages,
-} from './clientMessageHandler.js';
+import { type AssetCache, sharedCharacterRefsMessages } from './clientMessageHandler.js';
 import { cliSignIns } from './cliSignIn.js';
 import {
   getHooksConsent,
@@ -41,6 +32,7 @@ import {
   WORKTREE_SWEEP_DELAY_MS,
 } from './constants.js';
 import { listDirectoryLocations, shownHostDirectories } from './directories.js';
+import { ExternalAssets } from './externalAssets.js';
 import { FileStateAdapter } from './fileStateAdapter.js';
 import { hostDirectory } from './hostDirectory.js';
 import { readLayoutFromFile, writeLayoutToFile } from './layoutPersistence.js';
@@ -313,14 +305,18 @@ async function main(): Promise<void> {
   const staticDir = path.join(distRoot, 'webview');
 
   // ── Load assets on startup (same pipeline as VS Code extension) ──
-  // External asset directories are merged at startup too, so directories added
-  // in a previous session survive a restart. buildAssetCache is the shared
-  // loader used by both the standalone server and the VS Code adapter.
+  // The external assets the user added load at startup too, through the one
+  // load both surfaces share (ExternalAssets); after an office adds, removes or
+  // reloads one, the cache (which every connect reads) is updated in place and
+  // every office is sent the art again (through the store, made just below:
+  // nothing is broadcast before an office connects).
   console.log('[Pixel Agents] Loading assets...');
-  const assetCache: AssetCache = await buildAssetCache(
-    distRoot,
-    readConfig().externalAssetDirectories,
-  );
+  const externalAssets = new ExternalAssets({
+    assetsRoot: () => distRoot,
+    broadcast: (message) => store.broadcast(message),
+    changed: (assets) => Object.assign(assetCache, assets),
+  });
+  const assetCache: AssetCache = await buildAssetCache(distRoot, await externalAssets.load());
   const profileCount = getCharacterProfiles().length;
   const charCount = assetCache.characters.characters.length;
   const petCount = assetCache.pets?.pets.length ?? 0;
@@ -417,41 +413,6 @@ async function main(): Promise<void> {
       }
     };
 
-    // onReloadAssets side effect: re-run the shared loaders (bundled + external
-    // dirs) after an external-asset-directory change, then re-broadcast the
-    // updated sprites to the requesting client. Mutates the assetCache object in
-    // place so already-open sockets (which captured the same reference) and
-    // future webviewReady handshakes both observe the new assets. Only
-    // characters/pets/furniture can come from external dirs, so only those three
-    // are reloaded and re-sent (mirrors the VS Code reload path).
-    const onReloadAssets: ReloadAssetsSideEffect = async (send): Promise<void> => {
-      const externalDirs = readConfig().externalAssetDirectories;
-      const [characters, pets, furniture] = await Promise.all([
-        loadExternalCharacters(externalDirs),
-        loadAllPets(distRoot, externalDirs),
-        loadAllFurniture(distRoot, externalDirs),
-      ]);
-      assetCache.characters = characters;
-      assetCache.pets = pets;
-      assetCache.furniture = furniture;
-      send({ type: 'characterSpritesLoaded', characters: characters.characters });
-      if (pets) {
-        send({
-          type: 'petSpritesLoaded',
-          pets: pets.pets,
-          petNames: pets.manifests.map((m) => m.name),
-        });
-      }
-      if (furniture) {
-        send({
-          type: 'furnitureAssetsLoaded',
-          catalog: furniture.catalog,
-          sprites: Object.fromEntries(furniture.sprites),
-        });
-      }
-      console.log('[Pixel Agents] Assets reloaded (external directory change)');
-    };
-
     // The Pixel Office MCP: served at /mcp, its tools acting on this office;
     // agents launched (or resumed) here get it once the user consents.
     // The office's layout and places, read alike by the MCP and the PC shells.
@@ -544,7 +505,7 @@ async function main(): Promise<void> {
       staticDir,
       assetCache,
       onSetHooksEnabled,
-      onReloadAssets,
+      externalAssets,
       ptyManager,
       pcShells,
       pcShellControl: pcShells,

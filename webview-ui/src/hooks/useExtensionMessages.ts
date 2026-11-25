@@ -11,6 +11,8 @@ import type {
   AgentVisit,
   AgentWorktree,
   Directory,
+  ExternalAsset,
+  ExternalAssetsLoaded,
   GridShift,
   HooksConsentRequest,
   LayoutBuildout,
@@ -178,7 +180,8 @@ interface ExtensionMessageState {
   clearAgentCloseQuestion: () => void;
   /** Distinct directoryNames seen across agents this session — source for the Areas Directory dropdown. */
   agentDirectoryNames: string[];
-  externalAssetDirectories: string[];
+  /** The external assets the user added, as the server lists them (privileged offices only). */
+  externalAssets: ExternalAsset[];
   lastSeenVersion: string;
   extensionVersion: string;
   watchAllSessions: boolean;
@@ -294,7 +297,7 @@ export function useExtensionMessages(
   const [agentCloseQuestion, setAgentCloseQuestion] = useState<AgentCloseQuestion | null>(null);
   const clearAgentCloseQuestion = useCallback(() => setAgentCloseQuestion(null), []);
   const [agentDirectoryNames, setAgentDirectoryNames] = useState<string[]>([]);
-  const [externalAssetDirectories, setExternalAssetDirectories] = useState<string[]>([]);
+  const [externalAssets, setExternalAssets] = useState<ExternalAsset[]>([]);
   const [lastSeenVersion, setLastSeenVersion] = useState('');
   const [extensionVersion, setExtensionVersion] = useState('');
   const [watchAllSessions, setWatchAllSessions] = useState(false);
@@ -994,9 +997,6 @@ export function useExtensionMessages(
         if (typeof msg.uploadDirectory === 'string') {
           setUploadDirectory({ path: msg.uploadDirectory });
         }
-        if (Array.isArray(msg.externalAssetDirectories)) {
-          setExternalAssetDirectories(msg.externalAssetDirectories as string[]);
-        }
         if (typeof msg.lastSeenVersion === 'string') {
           setLastSeenVersion(msg.lastSeenVersion as string);
         }
@@ -1056,9 +1056,9 @@ export function useExtensionMessages(
             return next;
           });
         }
-      } else if (msg.type === 'externalAssetDirectoriesUpdated') {
-        if (Array.isArray(msg.dirs)) {
-          setExternalAssetDirectories(msg.dirs as string[]);
+      } else if (msg.type === 'externalAssetsLoaded') {
+        if (Array.isArray(msg.assets)) {
+          setExternalAssets((msg as ExternalAssetsLoaded).assets);
         }
       } else if (msg.type === 'furnitureAssetsLoaded') {
         try {
@@ -1166,7 +1166,7 @@ export function useExtensionMessages(
     agentCloseQuestion,
     clearAgentCloseQuestion,
     agentDirectoryNames,
-    externalAssetDirectories,
+    externalAssets,
     lastSeenVersion,
     extensionVersion,
     watchAllSessions,

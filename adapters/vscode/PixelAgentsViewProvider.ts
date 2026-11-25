@@ -20,11 +20,6 @@ import { setAgentLabel, storedAgentLabel } from '../../server/src/agentLabels.js
 import { agentCreatedMessage } from '../../server/src/agentMessages.js';
 import { AgentRuntime } from '../../server/src/agentRuntime.js';
 import { AgentStateStore } from '../../server/src/agentStateStore.js';
-import type {
-  LoadedAssets,
-  LoadedCharacterSprites,
-  LoadedPetSprites,
-} from '../../server/src/assetLoader.js';
 import {
   loadCarpetTiles,
   loadDefaultLayout,
@@ -37,11 +32,6 @@ import {
   sendPetSpritesToWebview,
   sendWallTilesToWebview,
 } from '../../server/src/assetLoader.js';
-import {
-  loadAllFurniture,
-  loadAllPets,
-  loadExternalCharacters,
-} from '../../server/src/assetReload.js';
 import { cardOrderMessage, saveCardOrder } from '../../server/src/cardOrder.js';
 import {
   characterProfilesLoadedMessage,
@@ -65,6 +55,7 @@ import {
   listDirectoryLocations,
 } from '../../server/src/directories.js';
 import { collectDirectorySuggestions } from '../../server/src/directorySuggestions.js';
+import { ExternalAssets } from '../../server/src/externalAssets.js';
 import { setDirectoryNameResolver, setTerminalAdapter } from '../../server/src/fileWatcher.js';
 import type { JsonFileWatcher } from '../../server/src/jsonFileWatcher.js';
 import {
@@ -196,6 +187,8 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
   private editingClient: object = {};
   // PC shells: a PC's integrated terminal, tracked until it closes (vscodePcShells.ts).
   private readonly pcShells: VscodePcShells;
+  // External assets: loaded with the office, added through the host's picker (externalAssets.ts).
+  private readonly externalAssets: ExternalAssets;
 
   constructor(
     private readonly context: vscode.ExtensionContext,
@@ -227,6 +220,27 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
     });
     this.store.on('broadcast', (message) => {
       this.sendOrBuffer(message);
+    });
+
+    // The shared add / remove / reload; this window brings only its picker.
+    this.externalAssets = new ExternalAssets({
+      assetsRoot: () => this.assetsRoot,
+      pick: async () => {
+        const uris = await vscode.window.showOpenDialog({
+          canSelectFolders: true,
+          canSelectFiles: false,
+          canSelectMany: false,
+          openLabel: 'Link Asset Pack',
+        });
+        return uris?.[0]?.fsPath;
+      },
+      // Through the store: the panel and the embedded server's /ws clients alike.
+      broadcast: (m) => this.store.broadcast({ ...m }),
+      changed: (assets) => {
+        if (!this.officeAssets) return;
+        this.officeAssets.catalog = assets.furniture?.catalog ?? [];
+        this.officeAssets.pets = assets.pets?.manifests ?? [];
+      },
     });
 
     const terminalAdapter = new VscodeTerminalAdapter();
@@ -654,6 +668,8 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
       }
       // PC shells: open, close, and a shell's card pressed (focusAgent with its id).
       if (handlePcShellMessage(this.pcShells, message, (m) => this.sendOrBuffer({ ...m }))) return;
+      // External assets: add (the host's picker), remove, reload.
+      if (this.externalAssets.handle(message, (m) => this.sendOrBuffer({ ...m }))) return;
       if (message.type === 'launchAgent') {
         const picked = rosterPick(message.palette, getPaletteCount());
         // Every launch comes from a drawer row and carries its Directory's
@@ -926,7 +942,6 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
           GLOBAL_KEY_SHOW_HOST_DIRECTORIES,
           false,
         );
-        const config = readConfig();
         this.webview?.postMessage({
           type: 'settingsLoaded',
           soundEnabled,
@@ -937,7 +952,6 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
           agentLabel: storedAgentLabel(this.adapter),
           ghostHeadlessAgents,
           hooksEnabled,
-          externalAssetDirectories: config.externalAssetDirectories,
           showAreas,
           permissionMode: this.permissionMode(),
           offeredPermissionModes: offeredPermissionModes(claudeProvider),
@@ -984,7 +998,7 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
         // so OfficeState.findFreeSeat has the dict when characters are placed).
         this.webview?.postMessage({
           type: 'areaMappingsLoaded',
-          mappings: config.vscode.areaMappings ?? {},
+          mappings: readConfig().vscode.areaMappings ?? {},
         });
         // Before the agents, so their cards appear in order rather than reshuffle.
         this.webview?.postMessage(cardOrderMessage(this.adapter));
@@ -1112,12 +1126,12 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
             // Load bundled default layout
             this.defaultLayout = loadDefaultLayout(assetsRoot);
 
-            // Character sprites from external directories (the built-in cast is the profiles)
-            const charSprites = await this.loadExternalCharacterSprites();
-            if (this.webview) sendCharacterSpritesToWebview(this.webview, charSprites);
+            // Furniture and pets (bundled + external assets) and the external
+            // characters (the built-in cast is the profiles): the one load.
+            const loaded = await this.externalAssets.load();
+            if (this.webview) sendCharacterSpritesToWebview(this.webview, loaded.characters);
 
-            // Load pet sprites (bundled + external)
-            const petSprites = await this.loadAllPetSprites();
+            const petSprites = loaded.pets;
             if (petSprites && this.webview) {
               console.log(
                 `[Extension] ${petSprites.pets.length} pet sprites loaded, sending to webview`,
@@ -1146,11 +1160,13 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
               sendCarpetTilesToWebview(this.webview, carpetTiles);
             }
 
-            const assets = await this.loadAllFurnitureAssets();
+            const assets = loaded.furniture;
             if (assets && this.webview) {
               console.log('[Extension] ✅ Assets loaded, sending to webview');
               sendAssetsToWebview(this.webview, assets);
             }
+            // What those came from: the list on the External assets tab.
+            this.webview?.postMessage(this.externalAssets.message());
             // What the Pixel Office MCP's tools describe (list_catalog, get_layout, edit_layout).
             this.officeAssets = {
               catalog: assets?.catalog ?? [],
@@ -1200,40 +1216,6 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
           fs.writeFileSync(uri.fsPath, JSON.stringify(layout, null, 2), 'utf-8');
           vscode.window.showInformationMessage('Pixel Agents: Layout exported successfully.');
         }
-      } else if (message.type === 'addExternalAssetDirectory') {
-        const uris = await vscode.window.showOpenDialog({
-          canSelectFolders: true,
-          canSelectFiles: false,
-          canSelectMany: false,
-          openLabel: 'Select Asset Directory',
-        });
-        if (!uris || uris.length === 0) return;
-        const newPath = uris[0].fsPath;
-        const cfg = readConfig();
-        if (!cfg.externalAssetDirectories.includes(newPath)) {
-          cfg.externalAssetDirectories.push(newPath);
-          writeConfig(cfg);
-        }
-        await this.reloadAndSendCharacters();
-        await this.reloadAndSendPets();
-        await this.reloadAndSendFurniture();
-        this.webview?.postMessage({
-          type: 'externalAssetDirectoriesUpdated',
-          dirs: cfg.externalAssetDirectories,
-        });
-      } else if (message.type === 'removeExternalAssetDirectory') {
-        const cfg = readConfig();
-        cfg.externalAssetDirectories = cfg.externalAssetDirectories.filter(
-          (d) => d !== (message.path as string),
-        );
-        writeConfig(cfg);
-        await this.reloadAndSendCharacters();
-        await this.reloadAndSendPets();
-        await this.reloadAndSendFurniture();
-        this.webview?.postMessage({
-          type: 'externalAssetDirectoriesUpdated',
-          dirs: cfg.externalAssetDirectories,
-        });
       } else if (message.type === 'importLayout') {
         const uris = await vscode.window.showOpenDialog({
           filters: { 'JSON Files': ['json'] },
@@ -1334,15 +1316,6 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
     );
   }
 
-  private async loadAllFurnitureAssets(): Promise<LoadedAssets | null> {
-    if (!this.assetsRoot) return null;
-    return loadAllFurniture(this.assetsRoot, readConfig().externalAssetDirectories);
-  }
-
-  private loadExternalCharacterSprites(): Promise<LoadedCharacterSprites> {
-    return loadExternalCharacters(readConfig().externalAssetDirectories);
-  }
-
   /** Save a file the webview generated (character sheet, roster zip, profile JSON) via the save dialog. */
   private async exportFile(filename: unknown, dataBase64: unknown): Promise<void> {
     if (typeof filename !== 'string' || typeof dataBase64 !== 'string') return;
@@ -1361,46 +1334,6 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
       return;
     }
     vscode.window.showInformationMessage(`Pixel Agents: Saved ${path.basename(uri.fsPath)}.`);
-  }
-
-  private async loadAllPetSprites(): Promise<LoadedPetSprites | null> {
-    if (!this.assetsRoot) return null;
-    return loadAllPets(this.assetsRoot, readConfig().externalAssetDirectories);
-  }
-
-  private async reloadAndSendFurniture(): Promise<void> {
-    if (!this.assetsRoot || !this.webview) return;
-    try {
-      const assets = await this.loadAllFurnitureAssets();
-      if (assets) {
-        sendAssetsToWebview(this.webview, assets);
-        if (this.officeAssets) this.officeAssets.catalog = assets.catalog;
-      }
-    } catch (err) {
-      console.error('[Extension] Error reloading furniture assets:', err);
-    }
-  }
-
-  private async reloadAndSendCharacters(): Promise<void> {
-    if (!this.assetsRoot || !this.webview) return;
-    try {
-      sendCharacterSpritesToWebview(this.webview, await this.loadExternalCharacterSprites());
-    } catch (err) {
-      console.error('[Extension] Error reloading character sprites:', err);
-    }
-  }
-
-  private async reloadAndSendPets(): Promise<void> {
-    if (!this.assetsRoot || !this.webview) return;
-    try {
-      const pets = await this.loadAllPetSprites();
-      if (pets) {
-        sendPetSpritesToWebview(this.webview, pets);
-        if (this.officeAssets) this.officeAssets.pets = pets.manifests;
-      }
-    } catch (err) {
-      console.error('[Extension] Error reloading pet sprites:', err);
-    }
   }
 
   private startLayoutWatcher(): void {

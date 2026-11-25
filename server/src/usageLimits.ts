@@ -49,6 +49,9 @@ export const PRIVILEGED_BROADCAST_TYPES: ReadonlySet<string> = new Set([
   // The operator's PC shells (which PC, which Directory): a view-only office
   // sees the agents, never the shells.
   'pcShellsLoaded',
+  // The external assets' paths on the host and what each holds: a view-only
+  // office gets the art they add, never the list.
+  'externalAssetsLoaded',
   // A Pixel Office MCP agent's picture of the layout: drawn by an office that
   // may act, so a read-only one can't answer with a picture of its own making.
   'layoutPictureRequest',

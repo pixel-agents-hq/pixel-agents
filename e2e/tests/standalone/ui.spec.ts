@@ -32,9 +32,6 @@ async function openLayoutFileMenu(page: Page): Promise<Locator> {
 // The DebugView diagnostics block polls every 2s (see DebugView.tsx); allow a
 // few polling rounds plus IPC/render slop.
 const DIAGNOSTICS_POLL_TIMEOUT_MS = 15_000;
-// onReloadAssets does its filesystem work after the externalAssetDirectoriesUpdated
-// reply, so the re-broadcast lands slightly later than the dir-list update.
-const ASSET_RELOAD_TIMEOUT_MS = 15_000;
 // WebSocketTransport reconnects with capped exponential backoff (up to 4s);
 // allow a couple of retry cycles for the state to settle both ways.
 const CONNECTION_STATE_TIMEOUT_MS = 15_000;
@@ -106,36 +103,6 @@ test.describe('Standalone / UI', () => {
     await expect(page.getByText(/JSONL (connected|not found)/)).toBeVisible({
       timeout: DIAGNOSTICS_POLL_TIMEOUT_MS,
     });
-  });
-
-  test('adding an external asset directory triggers a live asset reload @area:standalone', async ({
-    page,
-    standalone,
-  }) => {
-    const modal = await openSettings(page, 'external-assets');
-    await standalone.drainMessages();
-
-    await modal
-      .locator('input[placeholder="Absolute asset directory path"]')
-      .fill(standalone.workspaceDir);
-    await modal.getByRole('button', { name: 'Add', exact: true }).click();
-
-    // getByTitle matches the title attribute literally; a raw CSS
-    // [title="..."] selector would mis-parse the backslashes in a Windows path
-    // as CSS escapes and never match its own title.
-    await expect(modal.getByTitle(standalone.workspaceDir, { exact: true })).toBeVisible();
-
-    // Light depth: prove the onReloadAssets re-broadcast fired, not a
-    // character-count delta (no fixture PNGs staged in workspaceDir).
-    await expect
-      .poll(
-        async () => {
-          const messages = await standalone.drainMessages();
-          return messages.some((message) => message.type === 'characterSpritesLoaded');
-        },
-        { timeout: ASSET_RELOAD_TIMEOUT_MS },
-      )
-      .toBe(true);
   });
 
   test("the layout editor's toolbar has Erase and More, More holding Export Layout and Import Layout @area:standalone", async ({
