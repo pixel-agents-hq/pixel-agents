@@ -764,6 +764,17 @@ export const CHARACTER_PAINT_FALLBACK = '#000000';
 export const CAST_OFFICE_SYNC_MS = 150;
 export const CAST_HISTORY = { mergeMs: 500, limit: 100 } as const;
 
+// ── Settings window (settings/) ─────────────────────────────
+/** The side-panel form's size: the category list beside the chosen page. */
+export const SETTINGS_WINDOW_WIDTH_PX = 680;
+export const SETTINGS_WINDOW_HEIGHT_PX = 540;
+export const SETTINGS_NAV_WIDTH_PX = 190;
+/** Below this much width (a phone, a narrow VS Code panel) the window fills
+ *  the screen instead: the category list, then the chosen page with Back. */
+export const SETTINGS_SIDE_PANEL_MIN_WIDTH_PX = 600;
+/** The provider category's title before the server names the provider. */
+export const DEFAULT_PROVIDER_NAME = 'Claude Code';
+
 // ── Pixel icons ─────────────────────────────────────────────
 /** Screen pixels per icon pixel (whole number, so the icon stays crisp). */
 export const PIXEL_ICON_SCALE = 2;

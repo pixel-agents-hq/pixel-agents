@@ -30,10 +30,10 @@ export interface WebviewSettings {
   showStartDirectory?: boolean;
 }
 
-/** Settings-modal label of the persistent skip-permissions toggle. */
+/** Settings row name of the persistent skip-permissions switch. */
 export const SKIP_PERMISSIONS_LABEL = 'Skip Permissions';
 
-/** Settings-modal label of standalone's host-Directory toggle. */
+/** Settings row name of standalone's host-Directory switch. */
 export const SHOW_START_DIRECTORY_LABEL = 'Show Start Directory';
 
 export async function runCommand(window: Page, command: string, attempts = 3): Promise<void> {
@@ -564,30 +564,80 @@ export function getDirectoryAreas(modal: Locator): Locator {
   return modal.locator('[data-testid="directory-areas"]');
 }
 
-async function setCheckbox(modal: Locator, label: string, checked: boolean): Promise<void> {
-  const button = modal.locator('button', { hasText: label });
-  await expect(button).toBeVisible({ timeout: WEBVIEW_TIMEOUT_MS });
+// ── The Settings window ─────────────────────────────────────────────
+//
+// The window (webview-ui/src/settings/) is found by stable handles, the same
+// in both shells and both forms (side panel, or list-then-page where the
+// surface is narrow): `settings-window`; each category's entry
+// `settings-category-<id>` and page `settings-page-<id>`; each row
+// `settings-row` with `data-name` = its name; a switch by role `switch` and
+// the row's name. These helpers are the one way specs reach a setting.
 
-  const indicator = button.locator('span').last();
-  const isChecked = ((await indicator.textContent()) ?? '').trim().toLowerCase() === 'x';
-  if (isChecked !== checked) {
-    await button.click();
-  }
+/** The Settings window's categories (settingsCategories.ts ids). */
+export type SettingsCategoryId =
+  'general' | 'agents' | 'claude-code' | 'pixel-office-mcp' | 'external-assets' | 'help';
+
+/** The category each setting's row lives in, by the row's name. */
+export const SETTING_CATEGORY: Readonly<Record<string, SettingsCategoryId>> = {
+  'Sound Notifications': 'general',
+  'Music Player': 'general',
+  'Show Areas': 'general',
+  'Display Headless as Ghosts': 'general',
+  [SKIP_PERMISSIONS_LABEL]: 'agents',
+  'Watch All Sessions': 'agents',
+  [SHOW_START_DIRECTORY_LABEL]: 'agents',
+  'Show Workspace Folders': 'agents',
+  'Save Sent Files To': 'agents',
+  'Always Show Labels': 'agents',
+  'Instant Detection (Hooks)': 'claude-code',
+  'Usage Bars': 'claude-code',
+  'Pixel Office MCP': 'pixel-office-mcp',
+  'Read-only': 'pixel-office-mcp',
+  'Add Asset Directory': 'external-assets',
+  'Play the Tutorial': 'help',
+  'Replay the Intro': 'help',
+  'Open Sessions Folder': 'help',
+  'Export Layout': 'help',
+  'Import Layout': 'help',
+  'Debug View': 'help',
+  Version: 'help',
+};
+
+function categoryOf(name: string): SettingsCategoryId {
+  const category = SETTING_CATEGORY[name];
+  if (!category) throw new Error(`No Settings category is known for "${name}" (SETTING_CATEGORY)`);
+  return category;
+}
+
+/** The Settings window (open or not). */
+export function settingsWindow(surface: WebviewSurface): Locator {
+  return surface.getByTestId('settings-window');
+}
+
+/** A row of the Settings window, by its name, within `scope` (the window or a page). */
+export function settingsRow(scope: Locator, name: string): Locator {
+  return scope.locator(`[data-testid="settings-row"][data-name=${JSON.stringify(name)}]`);
+}
+
+/** The switch of the row named `name`, within `scope`. */
+export function settingsSwitch(scope: Locator, name: string): Locator {
+  return scope.getByRole('switch', { name, exact: true });
+}
+
+/** Whether a switch reads on. */
+export async function isSwitchOn(toggle: Locator): Promise<boolean> {
+  return (await toggle.getAttribute('aria-checked')) === 'true';
 }
 
 /**
- * Width the webview surface needs for the Settings modal to fit inside it.
- *
- * The modal is `position: fixed`, centered, and ~440 px wide, so in a narrower
- * surface it overflows symmetrically and its edges — including the close 'x' —
- * land OUTSIDE the iframe, where VS Code's editor watermark takes the pointer.
- * Measured failure: panel 300 px, modal x = -70 px, close button at page
- * x ≈ 630 against an iframe spanning 300–600.
+ * Width the webview surface needs for the Settings window's side-panel form.
+ * Narrower, the window fills the surface (list-then-page), which works too;
+ * this only keeps the VS Code specs in the form they were written against.
  */
 const SETTINGS_MODAL_MIN_SURFACE_WIDTH_PX = 520;
 
 /**
- * Make sure the Settings modal will fit in the surface before opening it.
+ * Make sure the Settings window will fit in the surface before opening it.
  *
  * The fixture arranges the layout once, before the test body, but the sash
  * drag is ±px sensitive and gives up after its repair rounds (warning as it
@@ -595,11 +645,6 @@ const SETTINGS_MODAL_MIN_SURFACE_WIDTH_PX = 520;
  * seam every Settings interaction passes through, rather than in each spec.
  * A standalone browser Page is always wide enough, and an already-arranged
  * panel costs one evaluate.
- *
- * Measured without this (under the retired native consent modal, which also
- * blocked the arrange pass): 2 consent specs fail in closeSettingsModal,
- * where `editor-group-watermark-wrapper` takes the pointer aimed at the
- * close 'x'.
  */
 async function ensureSettingsModalFits(surface: WebviewSurface): Promise<void> {
   if (!('parentFrame' in surface)) return; // a Page: standalone browser, full width
@@ -608,66 +653,110 @@ async function ensureSettingsModalFits(surface: WebviewSurface): Promise<void> {
   await arrangeReviewLayout(surface.page());
 }
 
-export async function openSettingsModal(frame: WebviewSurface): Promise<Locator> {
-  await ensureSettingsModalFits(frame);
-  const settingsButton = frame.locator('button', { hasText: 'Settings' });
-  await expect(settingsButton).toBeVisible({ timeout: WEBVIEW_TIMEOUT_MS });
-  await settingsButton.click();
-
-  const settingsModal = frame
-    .locator('div.fixed')
-    .filter({ has: frame.getByText('Settings', { exact: true }) });
-  await expect(settingsModal).toBeVisible({ timeout: WEBVIEW_TIMEOUT_MS });
-  return settingsModal;
+/**
+ * Open Settings from wherever this office keeps it (the toolbar, the
+ * conversation sidebar's foot, the phone's menu) and, given a category, go
+ * to its page. Returns the page, or the window when no category is named.
+ */
+export async function openSettings(
+  surface: WebviewSurface,
+  category?: SettingsCategoryId,
+): Promise<Locator> {
+  await ensureSettingsModalFits(surface);
+  const window = settingsWindow(surface);
+  if (!(await window.isVisible())) {
+    const settingsButton = surface.getByRole('button', { name: 'Settings', exact: true });
+    // The phone keeps Settings at the foot of its menu.
+    const menuButton = surface.getByRole('button', { name: 'Menu', exact: true });
+    if (!(await settingsButton.isVisible()) && (await menuButton.isVisible())) {
+      await menuButton.click();
+    }
+    await expect(settingsButton).toBeVisible({ timeout: WEBVIEW_TIMEOUT_MS });
+    await settingsButton.click();
+    await expect(window).toBeVisible({ timeout: WEBVIEW_TIMEOUT_MS });
+  }
+  return category ? openSettingsCategory(window, category) : window;
 }
 
-async function closeSettingsModal(settingsModal: Locator): Promise<void> {
-  const closeButton = settingsModal.getByRole('button', { name: 'Close', exact: true });
+/** In an open Settings window, go to a category's page (through Back to the
+ *  list first in the list-then-page form) and return the page. */
+export async function openSettingsCategory(
+  window: Locator,
+  category: SettingsCategoryId,
+): Promise<Locator> {
+  const page = window.getByTestId(`settings-page-${category}`);
+  if (await page.isVisible()) return page;
+  const entry = window.getByTestId(`settings-category-${category}`);
+  if (!(await entry.isVisible())) {
+    await window.getByRole('button', { name: 'Back', exact: true }).click();
+  }
+  await expect(entry).toBeVisible({ timeout: WEBVIEW_TIMEOUT_MS });
+  await entry.click();
+  await expect(page).toBeVisible({ timeout: WEBVIEW_TIMEOUT_MS });
+  return page;
+}
+
+/** Open Settings on the page that holds the row named `name`; returns that row. */
+export async function openSettingsRow(surface: WebviewSurface, name: string): Promise<Locator> {
+  const page = await openSettings(surface, categoryOf(name));
+  const row = settingsRow(page, name);
+  await expect(row).toBeVisible({ timeout: WEBVIEW_TIMEOUT_MS });
+  return row;
+}
+
+/** Close the Settings window with its close button. */
+export async function closeSettings(surface: WebviewSurface): Promise<void> {
+  const window = settingsWindow(surface);
+  const closeButton = window.getByRole('button', { name: 'Close', exact: true });
   await expect(closeButton).toBeVisible({ timeout: WEBVIEW_TIMEOUT_MS });
   await closeButton.click();
-  await expect(settingsModal).toBeHidden({ timeout: WEBVIEW_TIMEOUT_MS });
+  await expect(window).toBeHidden({ timeout: WEBVIEW_TIMEOUT_MS });
+}
+
+async function setSwitch(window: Locator, name: string, on: boolean): Promise<void> {
+  const page = await openSettingsCategory(window, categoryOf(name));
+  const toggle = settingsSwitch(page, name);
+  await expect(toggle).toBeVisible({ timeout: WEBVIEW_TIMEOUT_MS });
+  if ((await isSwitchOn(toggle)) !== on) await toggle.click();
 }
 
 /**
- * Read the checked state of a Settings modal toggle without changing it.
+ * Read the state of a Settings switch without changing it.
  * Used by the settings-persistence test to assert state survives a panel reload.
  */
 export async function getSettingChecked(frame: WebviewSurface, label: string): Promise<boolean> {
-  const settingsModal = await openSettingsModal(frame);
-  const button = settingsModal.locator('button', { hasText: label });
-  await expect(button).toBeVisible({ timeout: WEBVIEW_TIMEOUT_MS });
-  const indicator = button.locator('span').last();
-  const checked = ((await indicator.textContent()) ?? '').trim().toLowerCase() === 'x';
-  await closeSettingsModal(settingsModal);
+  const row = await openSettingsRow(frame, label);
+  const checked = await isSwitchOn(settingsSwitch(row, label));
+  await closeSettings(frame);
   return checked;
 }
 
 export async function setSettings(frame: WebviewSurface, settings: WebviewSettings): Promise<void> {
-  const settingsModal = await openSettingsModal(frame);
+  const window = await openSettings(frame);
 
   if (settings.watchAllSessions !== undefined) {
-    await setCheckbox(settingsModal, 'Watch All Sessions', settings.watchAllSessions);
+    await setSwitch(window, 'Watch All Sessions', settings.watchAllSessions);
   }
   if (settings.hooksEnabled !== undefined) {
-    await setCheckbox(settingsModal, 'Instant Detection (Hooks)', settings.hooksEnabled);
+    await setSwitch(window, 'Instant Detection (Hooks)', settings.hooksEnabled);
   }
   if (settings.alwaysShowLabels !== undefined) {
-    await setCheckbox(settingsModal, 'Always Show Labels', settings.alwaysShowLabels);
+    await setSwitch(window, 'Always Show Labels', settings.alwaysShowLabels);
   }
   if (settings.ghostHeadlessAgents !== undefined) {
-    await setCheckbox(settingsModal, 'Display Headless as Ghosts', settings.ghostHeadlessAgents);
+    await setSwitch(window, 'Display Headless as Ghosts', settings.ghostHeadlessAgents);
   }
   if (settings.debugView !== undefined) {
-    await setCheckbox(settingsModal, 'Debug View', settings.debugView);
+    await setSwitch(window, 'Debug View', settings.debugView);
   }
   if (settings.bypassPermissions !== undefined) {
-    await setCheckbox(settingsModal, SKIP_PERMISSIONS_LABEL, settings.bypassPermissions);
+    await setSwitch(window, SKIP_PERMISSIONS_LABEL, settings.bypassPermissions);
   }
   if (settings.showStartDirectory !== undefined) {
-    await setCheckbox(settingsModal, SHOW_START_DIRECTORY_LABEL, settings.showStartDirectory);
+    await setSwitch(window, SHOW_START_DIRECTORY_LABEL, settings.showStartDirectory);
   }
 
-  await closeSettingsModal(settingsModal);
+  await closeSettings(frame);
 
   // Allow the extension host to process settings updates before the test continues.
   await frame.waitForTimeout(500);

@@ -11,7 +11,7 @@ import {
   expectOverlayCount,
   expectOverlayVisible,
 } from '../../helpers/office';
-import { openSettingsModal, setSettings } from '../../helpers/webview';
+import { openSettings, setSettings } from '../../helpers/webview';
 
 // The DebugView diagnostics block polls every 2s (see DebugView.tsx); allow a
 // few polling rounds plus IPC/render slop.
@@ -96,13 +96,13 @@ test.describe('Standalone / UI', () => {
     page,
     standalone,
   }) => {
-    const modal = await openSettingsModal(page);
+    const modal = await openSettings(page, 'external-assets');
     await standalone.drainMessages();
 
     await modal
       .locator('input[placeholder="Absolute asset directory path"]')
       .fill(standalone.workspaceDir);
-    await modal.locator('button', { hasText: 'Add' }).click();
+    await modal.getByRole('button', { name: 'Add', exact: true }).click();
 
     // getByTitle matches the title attribute literally; a raw CSS
     // [title="..."] selector would mis-parse the backslashes in a Windows path
@@ -127,11 +127,11 @@ test.describe('Standalone / UI', () => {
     standalone,
   }) => {
     await standalone.drainMessages();
-    const modal = await openSettingsModal(page);
+    const modal = await openSettings(page, 'help');
 
     const [download] = await Promise.all([
       page.waitForEvent('download'),
-      modal.locator('button', { hasText: 'Export Layout' }).click(),
+      modal.getByRole('button', { name: 'Export Layout', exact: true }).click(),
     ]);
 
     expect(download.suggestedFilename()).toBe('pixel-agents-layout.json');
@@ -152,7 +152,7 @@ test.describe('Standalone / UI', () => {
     fs.writeFileSync(tmpFile, JSON.stringify(layout));
 
     try {
-      const modal = await openSettingsModal(page);
+      const modal = await openSettings(page, 'help');
       // Set the hidden import input directly rather than clicking "Import
       // Layout" (which would open the OS file dialog Playwright can't drive).
       await page.setInputFiles('input[type="file"]', tmpFile);

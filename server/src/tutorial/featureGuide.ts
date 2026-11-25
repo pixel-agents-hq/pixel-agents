@@ -23,7 +23,7 @@ export const FEATURE_GUIDE: readonly FeatureGuideTopic[] = [
       'Click a character to select it (white outline) and the camera follows it; click a free chair to give it that seat. ' +
       'Middle-drag pans, the zoom buttons (top-left) zoom. Pets wander too and belong to nobody. ' +
       'Agents are launched from the office or adopted: a Claude Code session started in a terminal of your own ' +
-      'in one of the office\'s folders joins on its own ("Watch All Sessions" in Settings adopts sessions from every folder).',
+      "in one of the office's folders joins on its own (Settings → Agents → Watch All Sessions adopts sessions from every folder).",
   },
   {
     id: 'cards',
@@ -42,7 +42,7 @@ export const FEATURE_GUIDE: readonly FeatureGuideTopic[] = [
     body:
       'An amber "…" bubble means a permission request: it stays until the user answers in the terminal. ' +
       'A green checkmark means the turn finished; it fades by itself after a couple of seconds, with a two-note chime ' +
-      '(Settings → Sound Notifications turns it off). When one agent messages another, its character walks over ' +
+      '(Settings → General → Sound Notifications turns it off). When one agent messages another, its character walks over ' +
       "with the message's gist in its bubble.",
   },
   {
@@ -112,7 +112,7 @@ export const FEATURE_GUIDE: readonly FeatureGuideTopic[] = [
       'Top-left, beside the zoom buttons: how much of the Claude Code plan is left — a weekly bar over a 5-hour ' +
       'bar (the weekly bar alone on a plan with no 5-hour limit; none for an API account, which has no plan), ' +
       "the share left in each, a pixel heart beside them; they appear once a session has replied. Hover (tap on a phone) to see each bar's reset time. " +
-      "They need Settings → Usage Bars, which wraps the user's Claude Code status line to read the plan limits " +
+      "They need Settings → Claude Code → Usage Bars, which wraps the user's Claude Code status line to read the plan limits " +
       '(disclosed before it is turned on, undone exactly when turned off).',
   },
   {
@@ -121,7 +121,7 @@ export const FEATURE_GUIDE: readonly FeatureGuideTopic[] = [
     body:
       'Bottom-right (on a phone, swipe up from the bottom): procedural 8-bit background music. Play/pause, skip, ' +
       'volume, a mood (Auto or one of several), and a song code to share a tune or play a shared one. It never plays ' +
-      'by itself. Settings → Music Player hides it.',
+      'by itself. Settings → General → Music Player hides it.',
   },
   {
     id: 'subagents',
@@ -136,12 +136,21 @@ export const FEATURE_GUIDE: readonly FeatureGuideTopic[] = [
     id: 'settings',
     title: 'Settings',
     body:
-      'Settings (desktop standalone: at the foot of the conversation sidebar; elsewhere a toolbar button) holds: ' +
-      'Sound Notifications, Music Player, Watch All Sessions, Instant Detection (Hooks: Claude Code tells the office ' +
-      'what happens instead of the office reading transcripts), Usage Bars, Pixel Office MCP and its Read-only switch, ' +
-      "Always Show Labels, Display Headless as Ghosts, Show Areas, Skip Permissions (launches skip Claude Code's " +
-      'permission prompts — a warning sign marks it), Show Start Directory / Workspace Folders, Debug View, external ' +
-      'asset directories, layout import and export, and Play the tutorial.',
+      'Settings (desktop standalone: at the foot of the conversation sidebar; on a phone: at the foot of the menu; ' +
+      "elsewhere a toolbar button) is a window: a list of categories beside the chosen one's settings, each with a " +
+      'line saying what it does, on/off settings as switches. A change applies at once (no Save); Escape or a click ' +
+      'outside closes it, and it reopens on the category left open. Where it is too narrow for the list beside the ' +
+      'page (a phone, a narrow VS Code panel) it fills the screen: the categories first, then a page with Back. ' +
+      'General: Sound Notifications, Music Player, Show Areas (once the layout has Areas), Display Headless as Ghosts ' +
+      "(VS Code). Agents: Skip Permissions (launches skip Claude Code's permission prompts — a warning sign marks it), " +
+      "Watch All Sessions, Show Start Directory / Show Workspace Folders (the host's own folders in the launch " +
+      'drawer), Save Sent Files To (standalone), Always Show Labels. Claude Code: Instant Detection (Hooks: Claude Code ' +
+      'tells the office what happens instead of the office reading transcripts) and Usage Bars; each says under it ' +
+      'when a change failed, and Usage Bars shows what it changes before it turns on. Pixel Office MCP (where the ' +
+      'office offers it): the MCP itself (its terms shown before it turns on) and its Read-only switch. External ' +
+      'assets: add a folder of furniture, characters or pets (a picker in VS Code, a typed path in the browser) and ' +
+      'remove one. Help: Play the Tutorial, Replay the Intro, Open Sessions Folder (VS Code), Export Layout, Import ' +
+      'Layout, Debug View and the version. A view-only office has no Settings.',
   },
   {
     id: 'mcp',
@@ -155,14 +164,14 @@ export const FEATURE_GUIDE: readonly FeatureGuideTopic[] = [
       "edit_directories) — reads and types into other agents' terminals (read_agent_terminal, send_message), and on standalone " +
       'launches and closes agents (launch_agent, close_agent) and opens, reads, types into and closes PC shells — the ' +
       'plain terminals a PC opens on this machine, shown to the user as a card and a lit PC (list_pc_shells, ' +
-      'open_pc_shell, read_pc_shell, type_in_pc_shell, close_pc_shell). Agents adopted from outside never get it. Settings turns ' +
-      'it off, or read-only (look but change nothing). Claude Code still asks permission for each tool.',
+      'open_pc_shell, read_pc_shell, type_in_pc_shell, close_pc_shell). Agents adopted from outside never get it. Settings → Pixel ' +
+      'Office MCP turns it off, or read-only (look but change nothing). Claude Code still asks permission for each tool.',
   },
   {
     id: 'tutorial',
     title: 'The tutorial',
     body:
-      'Offered at the end of the Intro (and from Settings → Play the tutorial): the greeter (Byte, unless renamed) ' +
+      'Offered at the end of the Intro (and from Settings → Help → Play the Tutorial): the greeter (Byte, unless renamed) ' +
       'sits down at a desk and becomes the Guide, a real Claude Code agent that shows the user around in its ' +
       'terminal, as a conversation (its onboarding skill). A short checklist (top-right, collapsed) holds four first ' +
       'steps done in any order: create your first character, add a project (a Directory), put an agent to work, ' +

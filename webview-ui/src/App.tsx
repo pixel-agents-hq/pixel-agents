@@ -16,7 +16,6 @@ import { IntroDialog } from './components/IntroDialog.js';
 import { LoadingScene } from './components/LoadingScene.js';
 import { MigrationNotice } from './components/MigrationNotice.js';
 import { NewWorktreeModal } from './components/NewWorktreeModal.js';
-import { SettingsModal } from './components/SettingsModal.js';
 import { TerminalDrawer } from './components/TerminalDrawer.js';
 import { TerminalHideRibbon } from './components/TerminalHideRibbon.js';
 import { VersionIndicator } from './components/VersionIndicator.js';
@@ -72,6 +71,7 @@ import { PcShellRejectedModal } from './pcShells/PcShellRejectedModal.js';
 import { closePcShell } from './pcShells/pcShellStore.js';
 import { usePcShellPanels } from './pcShells/usePcShellPanels.js';
 import { isBrowserRuntime, isE2E } from './runtime.js';
+import { SettingsWindow } from './settings/SettingsWindow.js';
 import { installTestHooks } from './testHooks.js';
 import { transport } from './transport/index.js';
 import { TutorialPanel } from './tutorial/TutorialPanel.js';
@@ -1142,66 +1142,81 @@ function App() {
         <CharactersView phone={isMobile} onClose={closeCharacters} />
       )}
 
-      <SettingsModal
-        isOpen={isSettingsOpen}
-        onClose={() => setIsSettingsOpen(false)}
-        isDebugMode={isDebugMode}
-        onToggleDebugMode={handleToggleDebugMode}
-        alwaysShowOverlay={alwaysShowOverlay}
-        onToggleAlwaysShowOverlay={handleToggleAlwaysShowOverlay}
-        ghostHeadlessAgents={ghostHeadlessAgents}
-        onToggleGhostHeadlessAgents={handleToggleGhostHeadlessAgents}
-        externalAssetDirectories={externalAssetDirectories}
-        watchAllSessions={watchAllSessions}
-        onToggleWatchAllSessions={() => {
-          const newVal = !watchAllSessions;
-          setWatchAllSessions(newVal);
-          transport.send({ type: 'setWatchAllSessions', enabled: newVal });
-        }}
-        hooksInstalled={claudeHooksInstalled}
-        onToggleHooksEnabled={() => {
-          // Toggle the DISPLAYED state (actual install), not the preference: when the two disagree — preference on,
-          // nothing installed while consent is pending — toggling the preference would turn hooks OFF for a user
-          // asking for ON. No optimistic local update either; both backends answer with the truthful hooksStatus this
-          // checkbox renders, so it lands correct instead of flickering when an install fails. The providerId is
-          // ECHOED from that row (never originated here), so nothing sends until the row has arrived.
-          const [rowProviderId] =
-            Object.entries(hooksInstalled).find(([id]) => id === 'claude') ?? [];
-          if (rowProviderId !== undefined) {
-            transport.send({
-              type: 'setHooksEnabled',
-              providerId: rowProviderId,
-              enabled: !claudeHooksInstalled,
-            });
-          }
-        }}
-        showAreas={showAreas}
-        onToggleShowAreas={onToggleShowAreas}
-        showAreasAvailable={areasAvailable}
-        bypassPermissions={bypassPermissions}
-        onToggleBypassPermissions={() => {
-          const newVal = !bypassPermissions;
-          setBypassPermissions(newVal);
-          transport.send({ type: 'setBypassPermissions', enabled: newVal });
-        }}
-        showHostDirectories={showHostDirectories}
-        onToggleShowHostDirectories={() => {
-          const newVal = !showHostDirectories;
-          setShowHostDirectories(newVal);
-          transport.send({ type: 'setShowHostDirectories', enabled: newVal });
-        }}
-        uploadDirectory={terminalAvailable ? uploadDirectory : null}
-        onExportLayout={handleExportLayout}
-        onImportLayout={handleImportLayout}
-        onPlayTutorial={
-          tutorial.status && !tutorial.status.run ? () => setTutorialRequested(true) : undefined
-        }
-        onReplayIntro={
-          !officeReadOnly && !introUnfinished
-            ? () => transport.send({ type: 'replayIntro' })
-            : undefined
-        }
-      />
+      {/* A read-only office has no Settings: every change would be refused. */}
+      {!officeReadOnly && (
+        <SettingsWindow
+          isOpen={isSettingsOpen}
+          onClose={() => setIsSettingsOpen(false)}
+          env={{
+            general: {
+              showAreas: areasAvailable ? { on: showAreas, toggle: onToggleShowAreas } : null,
+              ghostHeadlessAgents: {
+                on: ghostHeadlessAgents,
+                toggle: handleToggleGhostHeadlessAgents,
+              },
+            },
+            agents: {
+              bypassPermissions: {
+                on: bypassPermissions,
+                toggle: () => {
+                  const newVal = !bypassPermissions;
+                  setBypassPermissions(newVal);
+                  transport.send({ type: 'setBypassPermissions', enabled: newVal });
+                },
+              },
+              watchAllSessions: {
+                on: watchAllSessions,
+                toggle: () => {
+                  const newVal = !watchAllSessions;
+                  setWatchAllSessions(newVal);
+                  transport.send({ type: 'setWatchAllSessions', enabled: newVal });
+                },
+              },
+              showHostDirectories: {
+                on: showHostDirectories,
+                toggle: () => {
+                  const newVal = !showHostDirectories;
+                  setShowHostDirectories(newVal);
+                  transport.send({ type: 'setShowHostDirectories', enabled: newVal });
+                },
+              },
+              uploadDirectory: terminalAvailable ? uploadDirectory : null,
+              alwaysShowLabels: { on: alwaysShowOverlay, toggle: handleToggleAlwaysShowOverlay },
+            },
+            provider: {
+              hooksInstalled: claudeHooksInstalled,
+              hooksStatusSeq: hooksStatusSeq['claude'] ?? 0,
+              setHooksEnabled: (enabled) => {
+                // Sets the DISPLAYED state (actual install), not the preference: when the two disagree — preference
+                // on, nothing installed while consent is pending — toggling the preference would turn hooks OFF for a
+                // user asking for ON. No optimistic local update either; both backends answer with the truthful
+                // hooksStatus the switch renders, so it lands correct instead of flickering when an install fails.
+                // The providerId is ECHOED from that row (never originated here), so nothing sends until the row
+                // has arrived.
+                const [rowProviderId] =
+                  Object.entries(hooksInstalled).find(([id]) => id === 'claude') ?? [];
+                if (rowProviderId === undefined) return false;
+                transport.send({ type: 'setHooksEnabled', providerId: rowProviderId, enabled });
+                return true;
+              },
+            },
+            externalAssets: { directories: externalAssetDirectories },
+            help: {
+              playTutorial:
+                tutorial.status && !tutorial.status.run
+                  ? () => setTutorialRequested(true)
+                  : undefined,
+              replayIntro: !introUnfinished
+                ? () => transport.send({ type: 'replayIntro' })
+                : undefined,
+              debugView: { on: isDebugMode, toggle: handleToggleDebugMode },
+              exportLayout: handleExportLayout,
+              importLayout: handleImportLayout,
+              version: extensionVersion,
+            },
+          }}
+        />
+      )}
 
       {showMigrationNotice && (
         <MigrationNotice onDismiss={() => setMigrationNoticeDismissed(true)} />

@@ -24,7 +24,13 @@ import {
 import { expectContextGauge, expectOverlayCount, expectOverlayVisible } from '../../helpers/office';
 import type { RecordedServerMessage } from '../../helpers/standalone';
 import { getClaudeProjectDir } from '../../helpers/team';
-import { openSettingsModal, setSettings } from '../../helpers/webview';
+import {
+  isSwitchOn,
+  openSettings,
+  setSettings,
+  settingsRow,
+  settingsSwitch,
+} from '../../helpers/webview';
 
 test.describe('Standalone / hooks', () => {
   test('propagates hook-driven lifecycle into the browser UI @area:standalone', async ({
@@ -302,17 +308,13 @@ test.describe('Standalone / hooks consent', () => {
     expect(readConsentFrom(standalone.tmpHome)).toBe(false);
 
     // Everything below drives ONE open modal: the checkbox is clicked
-    // UNCONDITIONALLY rather than through setSettings(), whose setCheckbox only
+    // UNCONDITIONALLY rather than through setSettings(), whose setSwitch only
     // clicks when the current state differs from the target — if a hooksStatus
     // ever raced ahead, that would click nothing and every assertion below
     // would pass vacuously over a state this test never caused.
-    const settingsModal = await openSettingsModal(page);
-    const hooksCheckbox = settingsModal.locator('button', {
-      hasText: 'Instant Detection (Hooks)',
-    });
-    const isChecked = async (): Promise<boolean> =>
-      ((await hooksCheckbox.locator('span').last().textContent()) ?? '').trim().toLowerCase() ===
-      'x';
+    const settingsPage = await openSettings(page, 'claude-code');
+    const hooksCheckbox = settingsSwitch(settingsPage, 'Instant Detection (Hooks)');
+    const isChecked = (): Promise<boolean> => isSwitchOn(hooksCheckbox);
 
     expect(await isChecked()).toBe(false);
 
@@ -423,17 +425,13 @@ test.describe('Standalone / Pixel Office MCP step alone', () => {
     await expect.poll(() => readOfficeMcpConsent(standalone.tmpHome)).toBe('granted');
 
     // Settings shows the switch on, with the read-only switch beside it.
-    const settingsModal = await openSettingsModal(page);
-    const mcpRow = settingsModal.locator('button', { hasText: /^Pixel Office MCP/ }).first();
+    const settingsPage = await openSettings(page, 'pixel-office-mcp');
+    const mcpRow = settingsSwitch(settingsPage, 'Pixel Office MCP');
     await expect(mcpRow).toBeVisible();
-    await expect(
-      settingsModal.locator('button', { hasText: 'Pixel Office MCP Read-only' }),
-    ).toBeVisible();
+    await expect(settingsRow(settingsPage, 'Read-only')).toBeVisible();
     // Off applies at once (no confirm).
     await mcpRow.click();
     await expect.poll(() => readOfficeMcpConsent(standalone.tmpHome)).toBe('declined');
-    await expect(
-      settingsModal.locator('button', { hasText: 'Pixel Office MCP Read-only' }),
-    ).toHaveCount(0);
+    await expect(settingsRow(settingsPage, 'Read-only')).toHaveCount(0);
   });
 });

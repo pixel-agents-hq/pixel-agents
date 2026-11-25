@@ -185,7 +185,7 @@ webview-ui/                          React 19 + Canvas UI (depends only on core/
       IntroOptions.tsx, introOptionsSlot.ts  The Intro's menu pieces: the options (stacked, or inline in the dialog box), a panel
       introDialogRules.ts, introSpeech.ts  The dialog's messages and camera target (pure); a menu's lines for the greeter (`useSay`)
       LoadingScene.tsx + loadingScene*.ts  The loading screen (dev preview: /loading.html)
-      ui/                            Button, pixelIcons (8×8), pixelGrid, PixelSvg, PixelIcon, PixelText, pixelFont
+      ui/                            Button, Switch, pixelIcons (8×8), pixelGrid, PixelSvg, PixelIcon, PixelText, pixelFont
       AgentCard.tsx, PcShellCard.tsx One card per agent / PC shell
       AgentCardList.tsx              The card bar's cards for BOTH shells
       cardBar.ts                     Pure card-bar rules (order, variant, close mode)
@@ -196,6 +196,12 @@ webview-ui/                          React 19 + Canvas UI (depends only on core/
       MobileAgentBar.tsx             Mobile bottom bar
       CharacterPicker.tsx            Roster carousel
       MobileTerminalPage.tsx, MobileKeyBar.tsx  Phone terminal page + accessory keys
+    settings/                        The Settings window
+      SettingsWindow.tsx             Frame: category list + page, side panel or full-screen list-then-page by width
+      settingsCategories.ts          SETTINGS_CATEGORIES: the categories as data (id, title, exists, Page)
+      settingsEnv.ts                 What each page needs from App, one part per page
+      rows.tsx                       SettingRow + the primitives: SwitchRow, ChoiceRow, ActionRow
+      pages/                         One file per category: General, Agents, Provider, OfficeMcp, ExternalAssets, Help
     officeMcp/                       The MCP in the office: agent edit status + undo bars, consent store
     pcShells/                        PC shells in the office: store, panels, Directory selector, close dialog
     tutorial/                        The tutorial in the office: store, ask, checklist panel
@@ -590,6 +596,7 @@ An optional hands-on tour on top of the Pixel Office MCP (glossary: **Tutorial**
 - **Sub-agents** have negative ids, copy their parent's look, are never persisted and never wander.
 - **Visits, Message shows and Buildouts** take a character out of its usual FSM through its errand stack (`engine/visitsController.ts`); the server's Visit wins over local errands.
 - **Mobile shell** (standalone only, `mobile/`): `useIsMobile` is gated on `isBrowserRuntime` — a narrow VS Code panel must never get it. Gestures are pure reducers with thin DOM adapters, tracking ONE finger by identifier. Viewport overlays mount at App's top level, never inside the sliding track.
+- **Settings is a window of categories** (`settings/`): the categories are data (`settingsCategories.ts`), each page its own file built from three row primitives (`rows.tsx`: switch, choice, action) with a visible one-line description per row. Its form follows the available width, never the adapter (a narrow VS Code panel gets the full-screen list-then-page form without the mobile shell). Specs reach a setting only through `e2e/helpers/webview.ts` (`openSettings`, `setSettings`).
 - **Terminal copy is verbatim by default**; re-flow is opt-in (Alt+C, "Copy as text").
 - **The office radio**: the order of every random draw in the composer is part of the song-code format (`musicComposer.test.ts` pins it).
 
