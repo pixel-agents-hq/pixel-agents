@@ -84,7 +84,7 @@ test.describe('Standalone / worktrees', () => {
     page,
     standalone,
   }) => {
-    await setSettings(page, { alwaysShowLabels: true });
+    await setSettings(page, { labelsAtRest: true });
     await waitForClaudeHookSetup(standalone.tmpHome);
 
     // A git repo with one commit, and a plain folder beside it.
@@ -380,7 +380,7 @@ test.describe('Standalone / worktrees', () => {
     page,
     standalone,
   }) => {
-    await setSettings(page, { alwaysShowLabels: true });
+    await setSettings(page, { labelsAtRest: true });
     await waitForClaudeHookSetup(standalone.tmpHome);
     const repo = makeRepo(standalone.workspaceDir);
     await addDirectory(page, { name: 'Repo', path: repo });
@@ -464,7 +464,7 @@ test.describe('Standalone / worktrees', () => {
     page,
     standalone,
   }) => {
-    await setSettings(page, { alwaysShowLabels: true });
+    await setSettings(page, { labelsAtRest: true });
     await waitForClaudeHookSetup(standalone.tmpHome);
     const repo = makeRepo(standalone.workspaceDir);
     // The worktree EnterWorktree makes: Claude Code's own, never retired by us.

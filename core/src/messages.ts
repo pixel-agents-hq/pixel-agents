@@ -44,6 +44,7 @@ export type ServerMessage =
   | SettingsLoaded
   | SoundUpdated
   | PermissionModeUpdated
+  | AgentLabelUpdated
   | HooksStatus
   | HooksConsentRequest
   | OfficeMcpConsentRequest
@@ -93,7 +94,7 @@ export type ClientMessage =
   | SetSoundEnabled
   | SetSound
   | SetLastSeenVersion
-  | SetAlwaysShowLabels
+  | SetAgentLabel
   | SetGhostHeadlessAgents
   | SetHooksEnabled
   | HooksConsentResponse
@@ -522,7 +523,7 @@ export interface SettingsLoaded {
   lastSeenVersion: string;
   extensionVersion: string;
   watchAllSessions: boolean;
-  alwaysShowLabels: boolean;
+  agentLabel: AgentLabelSetting;
   ghostHeadlessAgents: boolean;
   hooksEnabled: boolean;
   externalAssetDirectories: string[];
@@ -540,6 +541,16 @@ export interface SoundSetting {
   permissionRequest: boolean;
 }
 
+export interface AgentLabelSetting {
+  resting: RestingAgentLabel;
+}
+
+export interface RestingAgentLabel {
+  statuses: AgentLabelStatus[];
+}
+
+export type AgentLabelStatus = 'active' | 'permissionRequest' | 'waitingForInput' | 'done';
+
 export type PermissionMode = 'ask' | 'auto' | 'skip';
 
 export interface SoundUpdated {
@@ -551,6 +562,11 @@ export interface SoundUpdated {
 export interface PermissionModeUpdated {
   type: 'permissionModeUpdated';
   mode: PermissionMode;
+}
+
+export interface AgentLabelUpdated {
+  type: 'agentLabelUpdated';
+  agentLabel: AgentLabelSetting;
 }
 
 export interface HooksStatus {
@@ -950,9 +966,9 @@ export interface SetLastSeenVersion {
   version: string;
 }
 
-export interface SetAlwaysShowLabels {
-  type: 'setAlwaysShowLabels';
-  enabled: boolean;
+export interface SetAgentLabel {
+  type: 'setAgentLabel';
+  agentLabel: AgentLabelSetting;
 }
 
 export interface SetGhostHeadlessAgents {

@@ -18,8 +18,11 @@ export const FEATURE_GUIDE: readonly FeatureGuideTopic[] = [
     body:
       'Every AI coding session the office tracks is an agent, drawn as a pixel-art character. ' +
       'An active agent sits at its seat and types (or reads, for reading tools); one that is done wanders the office; ' +
-      'one waiting for input or a permission stays seated. Above each character: its activity label ' +
-      '("Reading foo.ts") and a context gauge, a small health bar of the context window left. ' +
+      'one waiting for input or a permission stays seated. Hovering or selecting a character shows its agent label: ' +
+      'its activity label ("Reading foo.ts"), its Directory, Nickname and worktree branch, its team role, and a context ' +
+      'gauge under it, a small health bar of the context window left. Settings → Agents → Agent Labels keeps a fainter ' +
+      'resting label up without hovering, in the statuses switched on there (Active, Permission Request, Waiting for ' +
+      'Input, Done); all off (the default) shows none until hovered. ' +
       'Click a character to select it (white outline) and the camera follows it; click a free chair to give it that seat. ' +
       'Middle-drag pans, the zoom buttons (top-left) zoom. Pets wander too and belong to nobody. ' +
       'Agents are launched from the office or adopted: a Claude Code session started in a terminal of your own ' +
@@ -151,7 +154,8 @@ export const FEATURE_GUIDE: readonly FeatureGuideTopic[] = [
       'every edit and command; Auto: safe actions go through, risky ones still ask; Skip: never asks; ' +
       'an agent launching another through the Pixel Office MCP may ask for no looser mode; ' +
       "the tutorial's Guide always runs in Auto), " +
-      'Save Sent Files To (standalone), Always Show Labels. Claude Code: Instant Detection (Hooks: Claude Code ' +
+      'Save Sent Files To (standalone), Agent Labels (in which statuses a resting label stays over each ' +
+      'character: Active, Permission Request, Waiting for Input, Done). Claude Code: Instant Detection (Hooks: Claude Code ' +
       'tells the office what happens instead of the office reading transcripts) and Usage Bars; each says under it ' +
       'when a change failed, and both say what they change behind a Read more. Pixel Office MCP (where the ' +
       'office offers it): the MCP itself (its terms behind a Read more) and its Read-only switch. External ' +

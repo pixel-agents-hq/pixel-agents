@@ -43,13 +43,15 @@ describe('FileStateAdapter', () => {
 
     adapter.setSetting('pixel-agents.soundEnabled', false);
     adapter.setSetting('pixel-agents.lastSeenVersion', '1.3');
-    adapter.setSetting('pixel-agents.alwaysShowLabels', true);
+    adapter.setSetting('pixel-agents.agentLabel', { resting: { statuses: ['done'] } });
     adapter.setSetting('pixel-agents.watchAllSessions', true);
     adapter.setSetting('pixel-agents.permissionMode', 'auto');
 
     expect(adapter.getSetting('pixel-agents.soundEnabled', true)).toBe(false);
     expect(adapter.getSetting('pixel-agents.lastSeenVersion', '')).toBe('1.3');
-    expect(adapter.getSetting('pixel-agents.alwaysShowLabels', false)).toBe(true);
+    expect(adapter.getSetting('pixel-agents.agentLabel', null)).toEqual({
+      resting: { statuses: ['done'] },
+    });
     expect(adapter.getSetting('pixel-agents.watchAllSessions', false)).toBe(true);
 
     // hooksEnabled is deliberately NOT an adapter key any more: it is

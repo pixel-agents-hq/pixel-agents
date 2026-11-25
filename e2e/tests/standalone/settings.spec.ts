@@ -160,7 +160,10 @@ test.describe('Standalone / Settings window', () => {
     expect(await rowNames(agents)).toEqual([
       'Permission Mode',
       'Save Sent Files To',
-      'Always Show Labels',
+      'Active',
+      'Permission Request',
+      'Waiting for Input',
+      'Done',
     ]);
 
     // Closed and opened again: back on Agents, the category left open.

@@ -1502,7 +1502,7 @@ describe('clientMessageHandler: read-only (untokened) clients', () => {
       { type: 'saveAgentSeats', seats: { 1: { palette: 1 } } },
       { type: 'setSoundEnabled', enabled: false },
       { type: 'setLastSeenVersion', version: '9.9' },
-      { type: 'setAlwaysShowLabels', enabled: true },
+      { type: 'setAgentLabel', agentLabel: { resting: { statuses: ['active'] } } },
       { type: 'setGhostHeadlessAgents', enabled: true },
       { type: 'setWatchAllSessions', enabled: true },
       { type: 'setHooksEnabled', providerId: 'claude', enabled: false },

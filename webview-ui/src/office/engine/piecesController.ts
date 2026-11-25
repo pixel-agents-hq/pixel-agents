@@ -267,8 +267,8 @@ export class PiecesController {
   }
 
   /**
-   * The pieces whose labels show with nobody hovering them, under Always Show
-   * Labels: every piece whose panel is in use (a PC with a live shell — "Busy" in
+   * The pieces whose labels show with nobody hovering them, while labels stay
+   * up at rest (agents' resting labels show in some status): every piece whose panel is in use (a PC with a live shell — "Busy" in
    * an office that isn't sent the shells), as the office shows each now. A shell
    * whose piece left the layout has no label.
    */

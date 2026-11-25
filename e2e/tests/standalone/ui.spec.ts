@@ -42,7 +42,7 @@ const CONNECTION_STATE_TIMEOUT_MS = 15_000;
 test.describe('Standalone / UI', () => {
   test('closeAgent despawns the character @area:standalone', async ({ page, standalone }) => {
     await setSettings(page, {
-      alwaysShowLabels: true,
+      labelsAtRest: true,
       hooksEnabled: true,
       watchAllSessions: true,
       debugView: false,
@@ -82,7 +82,7 @@ test.describe('Standalone / UI', () => {
       debugView: true,
       hooksEnabled: true,
       watchAllSessions: true,
-      alwaysShowLabels: true,
+      labelsAtRest: true,
     });
 
     const sessionId = 'standalone-debug-view-session';
