@@ -151,6 +151,7 @@ function labelFactsOf(
       !isSub && ch.contextReported === true
         ? { tokens: ch.contextTokens, maxTokens: ch.maxContextTokens }
         : null,
+    checkmarkShowing: hasWaitingBubble && !ch.waitingAwaitingInput,
   };
 }
 

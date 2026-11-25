@@ -25,12 +25,12 @@ export const AGENT_LABEL_STATUSES: readonly AgentLabelStatus[] = [
  *  selected (the default, as before the setting existed). */
 export const DEFAULT_AGENT_LABEL: AgentLabelSetting = { resting: { statuses: [] } };
 
-/** What the retired "Always Show Labels" flag becomes: on = resting while
- *  Active, on a Permission request and while Waiting for input; off = the
- *  default. */
+/** What the retired "Always Show Labels" flag becomes, so an office looks as
+ *  it did: on = resting in every status (the flag kept the label up on Done
+ *  agents too, except while their checkmark showed); off = the default. */
 export function agentLabelFromAlwaysShowLabels(alwaysShowLabels: boolean): AgentLabelSetting {
   return alwaysShowLabels
-    ? { resting: { statuses: ['active', 'permissionRequest', 'waitingForInput'] } }
+    ? { resting: { statuses: [...AGENT_LABEL_STATUSES] } }
     : DEFAULT_AGENT_LABEL;
 }
 
