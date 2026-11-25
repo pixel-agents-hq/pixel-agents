@@ -26,6 +26,7 @@ const FULL: AgentLabelFacts = {
   name: 'Ada',
   branch: 'feat/x',
   gauge: { tokens: 50_000, maxTokens: 200_000 },
+  checkmarkShowing: false,
 };
 
 /** An agent with nothing beside its activity. */
@@ -66,11 +67,11 @@ describe('agentLabelView: the resting label, by status', () => {
   const migratedOff = agentLabelFromAlwaysShowLabels(false);
 
   it.each<[string, AgentLabelSetting, AgentLabelStatus, boolean]>([
-    // Always Show Labels on, migrated: every status but Done.
+    // Always Show Labels on, migrated: every status, as the flag drew them.
     ['migrated on', migratedOn, 'active', true],
     ['migrated on', migratedOn, 'permissionRequest', true],
     ['migrated on', migratedOn, 'waitingForInput', true],
-    ['migrated on', migratedOn, 'done', false],
+    ['migrated on', migratedOn, 'done', true],
     // Always Show Labels off, migrated (and the default): none.
     ['migrated off', migratedOff, 'active', false],
     ['migrated off', migratedOff, 'permissionRequest', false],
@@ -86,6 +87,28 @@ describe('agentLabelView: the resting label, by status', () => {
   ])('%s, %s: resting label shown = %s', (_, setting, status, shown) => {
     const view = agentLabelView(setting, { ...FULL, status }, AT_REST);
     expect(view).toEqual(shown ? { form: 'resting', parts: EVERY_PART, close: false } : null);
+  });
+
+  it('gives way to the Done checkmark while it shows, at rest only', () => {
+    const justDone = {
+      ...FULL,
+      status: 'done' as const,
+      dot: 'attention' as const,
+      checkmarkShowing: true,
+    };
+    const setting = restingIn(...ALL_STATUSES);
+    expect(agentLabelView(setting, justDone, AT_REST)).toEqual({
+      form: 'resting',
+      parts: [],
+      close: false,
+    });
+    expect(agentLabelView(setting, justDone, HOVERED)?.parts).toEqual(EVERY_PART);
+    // Done off: no label at all, only the checkmark.
+    expect(agentLabelView(restingIn('active'), justDone, AT_REST)).toBeNull();
+    // Once it fades, the resting label is back.
+    expect(
+      agentLabelView(setting, { ...justDone, checkmarkShowing: false }, AT_REST)?.parts,
+    ).toEqual(EVERY_PART);
   });
 
   it('hides resting labels in the layout editor', () => {

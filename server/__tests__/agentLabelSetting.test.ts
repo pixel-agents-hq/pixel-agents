@@ -99,9 +99,9 @@ describe('agent label setting: migrated from Always Show Labels on', () => {
     prepare: ({ home }) => seedAlwaysShowLabels(home, true),
   });
 
-  it('rests while Active, on a Permission request and while Waiting for input', async () => {
+  it('rests in every status, as the flag drew labels', async () => {
     expect(settingsOf(h.received).agentLabel).toEqual({
-      resting: { statuses: ['active', 'permissionRequest', 'waitingForInput'] },
+      resting: { statuses: ['active', 'permissionRequest', 'waitingForInput', 'done'] },
     });
     expect(settingsOf(h.received)).not.toHaveProperty('alwaysShowLabels');
 

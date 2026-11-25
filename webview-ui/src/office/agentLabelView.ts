@@ -45,6 +45,8 @@ export interface AgentLabelFacts {
   branch: string | null;
   /** Its context gauge, once the server reported one (sub-agents never have one). */
   gauge: { tokens: number; maxTokens: number } | null;
+  /** Its finished turn's checkmark bubble is showing (the first moments of Done). */
+  checkmarkShowing: boolean;
 }
 
 /** How the user is looking at the character, and where. */
@@ -60,7 +62,8 @@ export interface AgentLabelLook {
 /**
  * The label to draw. `resting`: the short form, faint; `hovered`: the full
  * form, on a hovered or selected character. No `parts` = the label gives way
- * (a sub-agent at rest, a lead whose sub-agent is hovered): an empty marker
+ * (a sub-agent at rest, a lead whose sub-agent is hovered, a resting label
+ * while the Done checkmark shows over the head): an empty marker
  * where it would stand, nothing visible. `close`: its close button (a selected
  * agent's, never a sub-agent's).
  */
@@ -80,8 +83,9 @@ export function agentLabelView(
   const form = lookedAt ? 'hovered' : 'resting';
   if (!lookedAt && (look.editing || !setting.resting.statuses.includes(facts.status))) return null;
   // A sub-agent's label only while it is looked at (its lead's already names
-  // the subtask); a hovered sub-agent's lead steps aside so it isn't covered.
-  if (look.subagentHovered || (facts.isSubagent && !lookedAt)) {
+  // the subtask); a hovered sub-agent's lead steps aside so it isn't covered;
+  // a resting label leaves the Done checkmark alone until it fades.
+  if (look.subagentHovered || (!lookedAt && (facts.isSubagent || facts.checkmarkShowing))) {
     return { form, parts: [], close: false };
   }
   return {
