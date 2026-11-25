@@ -12,6 +12,7 @@ export const readPcShell = defineTool({
   input: {
     shell_id: z.number().int().describe('The shell (list_pc_shells / open_pc_shell).'),
   },
+  group: 'shells',
   changes: false,
   uses: ['shells'],
   run: async ({ shell_id }, { office }) => {

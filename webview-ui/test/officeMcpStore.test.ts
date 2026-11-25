@@ -20,10 +20,10 @@ import {
 } from '../src/officeMcp/officeMcpStore.js';
 
 const ask = { type: 'officeMcpConsentRequest', headline: 'h', summary: 's', disclosure: 'd' };
-const status = (consent: string, readOnly = false) => ({
+const status = (consent: string, level = 'full') => ({
   type: 'officeMcpStatus',
   consent,
-  readOnly,
+  toolGroups: [{ id: 'help', title: 'Help', description: 'd', level, tools: [] }],
   headline: 'h',
   disclosure: 'd',
 });
@@ -32,8 +32,8 @@ beforeEach(() => resetOfficeMcpStoreForTests());
 
 test('no status = no MCP on this server; a status is kept', () => {
   assert.equal(officeMcpEntry().status, undefined);
-  assert.equal(handleOfficeMcpMessage(status('unanswered', true)), true);
-  assert.equal(officeMcpEntry().status?.readOnly, true);
+  assert.equal(handleOfficeMcpMessage(status('unanswered', 'readOnly')), true);
+  assert.equal(officeMcpEntry().status?.toolGroups[0].level, 'readOnly');
   assert.equal(handleOfficeMcpMessage({ type: 'somethingElse' }), false);
 });
 

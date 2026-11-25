@@ -212,18 +212,14 @@ describe('PC shells over the Pixel Office MCP', () => {
     }
   });
 
-  it('read-only: the agent may list and read shells, not open, type into or close one', async () => {
+  it('the PC shells group at read-only: the agent may list and read shells, not open, type into or close one', async () => {
     const agent = await h.launchAgent();
     const id = (await call(agent.client, 'open_pc_shell', { furniture_uid: FRONT_PC }))
       .shell_id as number;
     await call(agent.client, 'type_in_pc_shell', { shell_id: id, text: 'echo before-read-only' });
     await readUntil(agent.client, id, /^before-read-only$/m);
 
-    h.send({ type: 'setOfficeMcpReadOnly', readOnly: true });
-    await waitFor(
-      () => h.received.find((m) => m.type === 'officeMcpStatus' && m.readOnly === true),
-      'read-only',
-    );
+    await h.setToolGroup('shells', 'readOnly');
     for (const [tool, args] of [
       ['open_pc_shell', { furniture_uid: OTHER_PC }],
       ['type_in_pc_shell', { shell_id: id, text: 'touch pwned' }],
@@ -231,7 +227,7 @@ describe('PC shells over the Pixel Office MCP', () => {
     ] as const) {
       const reply = await h.callToolCaught(agent.client, tool, args);
       expect(reply.isError, tool).toBe(true);
-      expect(reply.text).toContain('read-only in Pixel Agents settings');
+      expect(reply.text).toContain(`${tool} is turned off in Pixel Agents settings`);
     }
     expect((await call(agent.client, 'list_pc_shells')).shells).toHaveLength(1);
     expect((await call(agent.client, 'read_pc_shell', { shell_id: id })).screen).toMatch(

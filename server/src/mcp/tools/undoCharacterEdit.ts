@@ -12,6 +12,7 @@ export const undoCharacterEdit = defineTool({
     'someone has unsaved changes in the Characters view. The reply pictures the characters it ' +
     `brought back (PNG after the JSON; at most ${CHARACTER_PREVIEW_LIMIT}).`,
   input: {},
+  group: 'characters',
   changes: true,
   uses: ['characters'],
   run: (_args, { office }) => {

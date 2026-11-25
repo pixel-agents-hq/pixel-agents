@@ -23,12 +23,13 @@ import { useStandaloneOffice, waitFor } from './helpers/officeMcpHarness.js';
 const AREA_COLOR = ['#', '0000ff'].join('');
 const SESSION_ID = '6f0d6c1e-58a5-4f53-9a3c-2f5e0a7b9c11';
 
-/** A changing tool, to pin the read-only gate before any real one exists. */
+/** A changing tool, to pin the tool-group gate apart from any real one. */
 const pokeTool = defineTool({
   name: 'poke',
   title: 'Poke',
   description: 'Test-only changing tool.',
   input: { agent_id: z.number().int().optional() },
+  group: 'help',
   changes: true,
   uses: [],
   run: ({ agent_id }, { target }) => ok({ poked: target(agent_id) }),
@@ -94,7 +95,10 @@ describe('Pixel Office MCP (composed server, mock-claude launches)', () => {
   it('asks a privileged office (after the hooks ask) and never a read-only one', async () => {
     await waitFor(() => h.received.find((m) => m.type === 'officeMcpConsentRequest'), 'the ask');
     const status = h.received.find((m) => m.type === 'officeMcpStatus');
-    expect(status).toMatchObject({ consent: 'unanswered', readOnly: false });
+    expect(status).toMatchObject({ consent: 'unanswered' });
+    expect((status!.toolGroups as Array<{ level: string }>).every((g) => g.level === 'full')).toBe(
+      true,
+    );
     // The hooks ask (nothing installed here) comes first: the tour opens on it.
     const types = h.received.map((m) => m.type);
     expect(types.indexOf('hooksConsentRequest')).toBeGreaterThan(-1);
@@ -321,7 +325,7 @@ describe('Pixel Office MCP (composed server, mock-claude launches)', () => {
     expect((await rawInitialize({ Authorization: `Bearer ${b}` })).status).toBe(401);
   });
 
-  it('read-only keeps list tools working and refuses changing ones with a reason, at once', async () => {
+  it('a group at read-only keeps list tools working and refuses changing ones with a reason, at once', async () => {
     await answer('allow');
     const { id, args } = await launch();
     const client = await mcpClient(tokenIn(mcpConfigPath(args)!));
@@ -331,24 +335,15 @@ describe('Pixel Office MCP (composed server, mock-claude launches)', () => {
     // The target defaults to the caller.
     expect(JSON.parse((poked.content as Array<{ text: string }>)[0].text)).toEqual({ poked: id });
 
-    send({ type: 'setOfficeMcpReadOnly', readOnly: true });
-    await waitFor(
-      () => h.received.find((m) => m.type === 'officeMcpStatus' && m.readOnly === true),
-      'read-only',
-    );
+    await h.setToolGroup('help', 'readOnly');
     expect((await listAgents(client)).length).toBe(1);
     const refused = await client.callTool({ name: 'poke', arguments: { agent_id: 7 } });
     expect(refused.isError).toBe(true);
     expect((refused.content as Array<{ text: string }>)[0].text).toContain(
-      'read-only in Pixel Agents settings',
+      'poke is turned off in Pixel Agents settings',
     );
 
-    send({ type: 'setOfficeMcpReadOnly', readOnly: false });
-    await waitFor(
-      () =>
-        h.received.filter((m) => m.type === 'officeMcpStatus' && m.readOnly === false).length > 1,
-      'read-only off',
-    );
+    await h.setToolGroup('help', 'full');
     const again = await client.callTool({ name: 'poke', arguments: { agent_id: 7 } });
     expect(JSON.parse((again.content as Array<{ text: string }>)[0].text)).toEqual({ poked: 7 });
   });

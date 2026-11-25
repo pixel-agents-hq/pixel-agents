@@ -15,6 +15,7 @@ import * as path from 'path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { getCharacterProfiles } from '../src/characterProfilesStore.js';
+import { getOfficeMcpTools } from '../src/configPersistence.js';
 
 interface FakeTerminal {
   name: string;
@@ -226,7 +227,22 @@ describe('the Pixel Office MCP in a VS Code office (composed embedded server, fa
       'tutorialStatus',
       'officeMcpConsentRequest',
     ]);
-    expect(asked[0]).toMatchObject({ consent: 'unanswered', readOnly: false });
+    expect(asked[0]).toMatchObject({ consent: 'unanswered' });
+    // Only the groups and tools this adapter offers: no PC shells, no launch or close.
+    const groups = asked[0].toolGroups as Array<{ id: string; tools: Array<{ name: string }> }>;
+    expect(groups.map((g) => g.id)).toEqual([
+      'layout',
+      'characters',
+      'agents',
+      'directories',
+      'help',
+    ]);
+    expect(groups.find((g) => g.id === 'agents')!.tools.map((t) => t.name)).toEqual([
+      'list_agents',
+      'read_agent_terminal',
+      'send_message',
+      'visit',
+    ]);
 
     // Unanswered: a launch runs the CLI with no MCP.
     const before = await launchTerminal();
@@ -237,9 +253,21 @@ describe('the Pixel Office MCP in a VS Code office (composed embedded server, fa
     const after = await launchTerminal();
     expect(after.terminal.commands[0]).toMatch(/^claude --session-id \S+ --mcp-config \S+$/);
 
-    // Settings' read-only switch, then turning it off: every office hears each.
-    expect(fromWebview({ type: 'setOfficeMcpReadOnly', readOnly: true }).handled).toBe(true);
-    expect(lastStatus()).toMatchObject({ readOnly: true });
+    // A tool group set in Settings, then Set all, then turning it off: every office hears each.
+    expect(
+      fromWebview({ type: 'setOfficeMcpToolGroup', group: 'layout', level: 'off' }).handled,
+    ).toBe(true);
+    expect(lastStatus()).toMatchObject({
+      toolGroups: expect.arrayContaining([expect.objectContaining({ id: 'layout', level: 'off' })]),
+    });
+    expect(fromWebview({ type: 'setAllOfficeMcpToolGroups', level: 'readOnly' }).handled).toBe(
+      true,
+    );
+    expect(
+      (lastStatus()!.toolGroups as Array<{ level: string }>).every((g) => g.level === 'readOnly'),
+    ).toBe(true);
+    // One config for both adapters: what VS Code set is what standalone reads.
+    expect(getOfficeMcpTools().levels).toMatchObject({ layout: 'readOnly', shells: 'readOnly' });
     expect(fromWebview({ type: 'setOfficeMcpEnabled', enabled: false }).handled).toBe(true);
     expect(lastStatus()).toMatchObject({ consent: 'declined' });
     // No tutorial without the MCP (this VS Code test office has no tutorial surface either).

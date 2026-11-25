@@ -15,6 +15,7 @@ export const readAgentTerminal = defineTool({
   input: {
     agent_id: z.number().int().optional().describe('The agent to read (default: you).'),
   },
+  group: 'agents',
   changes: false,
   uses: ['agents', 'messaging'],
   run: async ({ agent_id }, { office, target }) => {

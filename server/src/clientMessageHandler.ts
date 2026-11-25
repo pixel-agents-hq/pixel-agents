@@ -396,7 +396,8 @@ export function handleClientMessage(
     case 'undoAgentCharacterEdit':
     case 'officeMcpConsentResponse':
     case 'setOfficeMcpEnabled':
-    case 'setOfficeMcpReadOnly':
+    case 'setOfficeMcpToolGroup':
+    case 'setAllOfficeMcpToolGroups':
     case 'startTutorial':
     case 'skipTutorialQuest':
     case 'quitTutorial':

@@ -19,6 +19,7 @@ export const getFeatureGuide = defineTool({
   input: {
     topic: z.string().min(1).optional().describe(`A topic id: ${TOPIC_IDS}.`),
   },
+  group: 'help',
   changes: false,
   uses: [],
   run: (args) => {

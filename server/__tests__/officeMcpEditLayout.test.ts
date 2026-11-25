@@ -472,16 +472,14 @@ describe('edit_layout and undo_layout_edit (composed server, seeded layout.json)
     expect((onDisk().furniture as Json[]).some((f) => f.type === 'CLOCK')).toBe(false);
   });
 
-  it('read-only refuses edit_layout and undo_layout_edit', async () => {
+  it('the Layout group at read-only refuses edit_layout and undo_layout_edit', async () => {
     const { client } = await agentClient();
     const bytes = fs.readFileSync(layoutFile(), 'utf8');
-    send({ type: 'setOfficeMcpReadOnly', readOnly: true });
-    await waitFor(
-      () => h.received.find((m) => m.type === 'officeMcpStatus' && m.readOnly === true),
-      'read-only',
+    await h.setToolGroup('layout', 'readOnly');
+    expect((await edit(client, [{ op: 'place_pet', pet_type: 0 }])).error).toMatch(
+      /edit_layout is turned off in Pixel Agents settings/,
     );
-    expect((await edit(client, [{ op: 'place_pet', pet_type: 0 }])).error).toMatch(/read-only/);
-    expect((await call(client, 'undo_layout_edit')).error).toMatch(/read-only/);
+    expect((await call(client, 'undo_layout_edit')).error).toMatch(/turned off/);
     expect(fs.readFileSync(layoutFile(), 'utf8')).toBe(bytes);
   });
 });

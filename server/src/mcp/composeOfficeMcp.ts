@@ -24,7 +24,7 @@ import {
 } from '../directories.js';
 import type { AgentTerminals } from '../terminal/agentTerminals.js';
 import { Tutorial, type TutorialSurface } from '../tutorial/tutorial.js';
-import { GUIDE_FALLBACK_NAME } from '../tutorial/tutorialCopy.js';
+import { GUIDE_FALLBACK_NAME, TUTORIAL_PREAPPROVED_TOOLS } from '../tutorial/tutorialCopy.js';
 import { describeTutorialQuest } from '../tutorial/tutorialDetails.js';
 import { layoutSignature } from '../tutorial/tutorialSightings.js';
 import { invalidateAttributionDirectories } from '../worktreeAttribution.js';
@@ -216,6 +216,8 @@ export function composeOfficeMcp(surface: OfficeMcpSurface): OfficeMcpFeature {
       configFor: (agentId) => officeMcp.configFor(agentId),
       revoke: (agentId) => officeMcp.revoke(agentId),
     },
+    // Never pre-approved for a tool the user switched off.
+    preapprovedTools: () => officeMcp.toolsOn(TUTORIAL_PREAPPROVED_TOOLS),
     readFacts: () => ({
       characterIds: getCharacterProfiles().flatMap((p) => (p.id ? [p.id] : [])),
       directoryPaths: readConfig().directories.map((d) => d.path),

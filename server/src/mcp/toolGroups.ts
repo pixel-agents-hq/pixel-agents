@@ -1,0 +1,136 @@
+/**
+ * The Pixel Office MCP's tool groups (docs/adr/0010; glossary: Tool group):
+ * the parts of the office a tool acts on, which the user sets as one to off,
+ * read-only or full in Settings, and the ONE rule that says whether a tool is
+ * on. Pure: the stored settings are read and written by configPersistence.ts,
+ * and the MCP module (officeMcp.ts) asks `toolOn` per request.
+ *
+ * What is stored is each group's level and the tools switched by hand, never
+ * a list of allowed tools: a tool added by a later release follows its group.
+ */
+
+import { isRecord } from '../../../core/src/isRecord.js';
+
+/** The groups, in the order Settings shows them. */
+export const TOOL_GROUPS = [
+  'layout',
+  'characters',
+  'agents',
+  'directories',
+  'shells',
+  'help',
+] as const;
+export type ToolGroup = (typeof TOOL_GROUPS)[number];
+
+/** off = none of its tools; readOnly = its reading tools alone; full = all of them. */
+export const TOOL_LEVELS = ['off', 'readOnly', 'full'] as const;
+export type ToolLevel = (typeof TOOL_LEVELS)[number];
+
+/** A group with no stored level is at this one. */
+export const DEFAULT_TOOL_LEVEL: ToolLevel = 'full';
+
+/** The Pixel Office MCP's tool settings as stored (config.json `officeMcpTools`). */
+export interface ToolSettings {
+  /** Each group's level; a group absent here is at DEFAULT_TOOL_LEVEL. */
+  levels: Partial<Record<ToolGroup, ToolLevel>>;
+  /** Tools switched by hand, by name (on = true): each wins over its group's
+   *  level. A name no tool has is ignored. */
+  byHand: Record<string, boolean>;
+}
+
+/** What the rule reads of a tool (OfficeTool's declaration). */
+export interface GroupedTool {
+  name: string;
+  /** null: not a setting (the `tutorial` tool), on whenever the MCP is. */
+  group: ToolGroup | null;
+  changes: boolean;
+}
+
+/** Each group's name and line in Settings (and in the off tool's refusal). */
+export const TOOL_GROUP_COPY: Readonly<Record<ToolGroup, { title: string; description: string }>> =
+  {
+    layout: {
+      title: 'Layout',
+      description:
+        'See the floor plan and the furniture catalogue; edit the layout and undo that edit.',
+    },
+    characters: {
+      title: 'Characters',
+      description: 'See the wardrobe and the cast; make or restyle characters and undo that edit.',
+    },
+    agents: {
+      title: 'Agents',
+      description:
+        'List the agents and read their terminals; message them, walk over to things, launch and close agents.',
+    },
+    directories: {
+      title: 'Directories',
+      description: 'See the Directories agents launch into; add, change or remove them.',
+    },
+    shells: {
+      title: 'PC shells',
+      description:
+        'List and read PC shells (plain terminals on this machine); open, type into and close them.',
+    },
+    help: {
+      title: 'Help',
+      description: "Read Pixel Agents' feature guide.",
+    },
+  };
+
+export function isToolGroup(value: unknown): value is ToolGroup {
+  return typeof value === 'string' && (TOOL_GROUPS as readonly string[]).includes(value);
+}
+
+export function isToolLevel(value: unknown): value is ToolLevel {
+  return typeof value === 'string' && (TOOL_LEVELS as readonly string[]).includes(value);
+}
+
+/** A group's level: as stored, else the default. */
+export function levelOf(settings: ToolSettings, group: ToolGroup): ToolLevel {
+  return settings.levels[group] ?? DEFAULT_TOOL_LEVEL;
+}
+
+/** Whether `tool` is on: its hand switch if it has one, else its group's
+ *  level against whether it changes. A tool with no group is always on. */
+export function toolOn(tool: GroupedTool, settings: ToolSettings): boolean {
+  if (tool.group === null) return true;
+  const hand = settings.byHand[tool.name];
+  if (hand !== undefined) return hand;
+  const level = levelOf(settings, tool.group);
+  return level === 'full' || (level === 'readOnly' && !tool.changes);
+}
+
+/** What a call to a tool that is off answers: why, and where the user changes it. */
+export function toolOffReason(tool: GroupedTool): string {
+  const where = tool.group ? ` → ${TOOL_GROUP_COPY[tool.group].title}` : '';
+  return (
+    `${tool.name} is turned off in Pixel Agents settings (Settings → Pixel Office MCP${where}). ` +
+    'Ask the user to turn it on there if this is needed.'
+  );
+}
+
+/** Stored settings as read from disk: anything malformed is dropped (a group
+ *  at the default, a tool following its group). */
+export function parseToolSettings(raw: unknown): ToolSettings | undefined {
+  if (!isRecord(raw)) return undefined;
+  const levels: ToolSettings['levels'] = {};
+  if (isRecord(raw.levels)) {
+    for (const group of TOOL_GROUPS) {
+      const level = raw.levels[group];
+      if (isToolLevel(level)) levels[group] = level;
+    }
+  }
+  const byHand: ToolSettings['byHand'] = {};
+  if (isRecord(raw.byHand)) {
+    for (const [name, on] of Object.entries(raw.byHand)) {
+      if (typeof on === 'boolean') byHand[name] = on;
+    }
+  }
+  return { levels, byHand };
+}
+
+/** Every group at one level (the old read-only switch's migration; Set all). */
+export function everyGroupAt(level: ToolLevel): ToolSettings['levels'] {
+  return Object.fromEntries(TOOL_GROUPS.map((group) => [group, level]));
+}

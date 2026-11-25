@@ -458,14 +458,15 @@ test.describe('Standalone / Pixel Office MCP step alone', () => {
     await finishIntro(dialog, { mcp: true });
     await expect.poll(() => readOfficeMcpConsent(standalone.tmpHome)).toBe('granted');
 
-    // Settings shows the switch on, with the read-only switch beside it.
+    // Settings shows the switch on, with the tool groups under it.
     const settingsPage = await openSettings(page, 'pixel-office-mcp');
     const mcpRow = settingsSwitch(settingsPage, 'Pixel Office MCP');
     await expect(mcpRow).toBeVisible();
-    await expect(settingsRow(settingsPage, 'Read-only')).toBeVisible();
+    await expect(settingsRow(settingsPage, 'Set all')).toBeVisible();
+    await expect(settingsRow(settingsPage, 'Layout')).toBeVisible();
     // Off applies at once.
     await mcpRow.click();
     await expect.poll(() => readOfficeMcpConsent(standalone.tmpHome)).toBe('declined');
-    await expect(settingsRow(settingsPage, 'Read-only')).toHaveCount(0);
+    await expect(settingsRow(settingsPage, 'Set all')).toHaveCount(0);
   });
 });

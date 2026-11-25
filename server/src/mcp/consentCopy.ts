@@ -16,4 +16,5 @@ export const OFFICE_MCP_DISCLOSURE =
   'with them: they can see the office and its agents, edit the layout, launch and close agents, ' +
   'read or type into other agents’ terminals, and open, read and type into PC shells (plain ' +
   'terminals on this machine). Nothing is written to ~/.claude, and Claude ' +
-  'Code’s permission prompts still apply. Turn it off or make it read-only in Settings.';
+  'Code’s permission prompts still apply. In Settings, turn it off or limit ' +
+  'agents per tool group (layout, characters, agents, Directories, PC shells, help) to read-only or none.';
