@@ -16,6 +16,7 @@ import {
 } from '../../core/src/permissionMode.js';
 import type { HookProvider } from '../../core/src/provider.js';
 import { buildAgentDiagnostics } from '../../server/src/agentDiagnostics.js';
+import { setAgentLabel, storedAgentLabel } from '../../server/src/agentLabels.js';
 import { agentCreatedMessage } from '../../server/src/agentMessages.js';
 import { AgentRuntime } from '../../server/src/agentRuntime.js';
 import { AgentStateStore } from '../../server/src/agentStateStore.js';
@@ -111,7 +112,6 @@ import {
 import {
   CONFIG_KEY_AUTO_SHOW_PANEL,
   CONFIG_KEY_AUTO_SPAWN_AGENT,
-  GLOBAL_KEY_ALWAYS_SHOW_LABELS,
   GLOBAL_KEY_GHOST_HEADLESS_AGENTS,
   GLOBAL_KEY_LAST_SEEN_VERSION,
   GLOBAL_KEY_PERMISSION_MODE,
@@ -763,8 +763,13 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
         );
       } else if (message.type === 'setLastSeenVersion') {
         this.adapter.setSetting(GLOBAL_KEY_LAST_SEEN_VERSION, message.version as string);
-      } else if (message.type === 'setAlwaysShowLabels') {
-        this.adapter.setSetting(GLOBAL_KEY_ALWAYS_SHOW_LABELS, message.enabled);
+      } else if (message.type === 'setAgentLabel') {
+        // Through the store, like the permission posture: its broadcast also
+        // reaches offices on the embedded server's /ws, the same adapter.
+        setAgentLabel(this.adapter, message.agentLabel, {
+          broadcast: (m) => this.store.broadcast({ ...m }),
+          reply: (m) => void this.webview?.postMessage(m),
+        });
       } else if (message.type === 'setGhostHeadlessAgents') {
         this.adapter.setSetting(GLOBAL_KEY_GHOST_HEADLESS_AGENTS, message.enabled);
       } else if (message.type === 'setHooksEnabled') {
@@ -907,10 +912,6 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
           GLOBAL_KEY_WATCH_ALL_SESSIONS,
           false,
         );
-        const alwaysShowLabels = this.adapter.getSetting<boolean>(
-          GLOBAL_KEY_ALWAYS_SHOW_LABELS,
-          false,
-        );
         const ghostHeadlessAgents = this.adapter.getSetting<boolean>(
           GLOBAL_KEY_GHOST_HEADLESS_AGENTS,
           false,
@@ -933,7 +934,7 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
           lastSeenVersion,
           extensionVersion,
           watchAllSessions,
-          alwaysShowLabels,
+          agentLabel: storedAgentLabel(this.adapter),
           ghostHeadlessAgents,
           hooksEnabled,
           externalAssetDirectories: config.externalAssetDirectories,

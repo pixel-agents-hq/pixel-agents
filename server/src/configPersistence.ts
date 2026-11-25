@@ -3,6 +3,11 @@ import * as os from 'os';
 import * as path from 'path';
 
 import {
+  type AgentLabelSetting,
+  DEFAULT_AGENT_LABEL,
+  readAgentLabelSetting,
+} from '../../core/src/agentLabelSetting.js';
+import {
   parseCharacterOrder,
   parseDirectoryCharacters,
 } from '../../core/src/directoryCharacters.js';
@@ -25,7 +30,8 @@ export interface AdapterSettings {
   /** The chime's volume and which moments play it (core/src/soundSetting.ts). */
   sound: SoundSetting;
   lastSeenVersion: string;
-  alwaysShowLabels: boolean;
+  /** How the label over each character is shown (core agentLabelSetting.ts). */
+  agentLabel: AgentLabelSetting;
   ghostHeadlessAgents: boolean;
   watchAllSessions: boolean;
   showAreas: boolean;
@@ -50,7 +56,7 @@ export const ADAPTER_SETTING_KEYS = [
   'soundEnabled',
   'sound',
   'lastSeenVersion',
-  'alwaysShowLabels',
+  'agentLabel',
   'ghostHeadlessAgents',
   'watchAllSessions',
   'showAreas',
@@ -139,7 +145,7 @@ const DEFAULT_ADAPTER_SETTINGS: AdapterSettings = {
   soundEnabled: true,
   sound: DEFAULT_SOUND_SETTING,
   lastSeenVersion: '',
-  alwaysShowLabels: false,
+  agentLabel: DEFAULT_AGENT_LABEL,
   ghostHeadlessAgents: false,
   watchAllSessions: false,
   showAreas: false,
@@ -317,10 +323,9 @@ function parseAdapterSettings(raw: unknown): AdapterSettings {
       typeof obj.lastSeenVersion === 'string'
         ? obj.lastSeenVersion
         : DEFAULT_ADAPTER_SETTINGS.lastSeenVersion,
-    alwaysShowLabels:
-      typeof obj.alwaysShowLabels === 'boolean'
-        ? obj.alwaysShowLabels
-        : DEFAULT_ADAPTER_SETTINGS.alwaysShowLabels,
+    // The retired `alwaysShowLabels` flag is migrated here, on read; the
+    // next write leaves it behind.
+    agentLabel: readAgentLabelSetting(obj),
     ghostHeadlessAgents:
       typeof obj.ghostHeadlessAgents === 'boolean'
         ? obj.ghostHeadlessAgents

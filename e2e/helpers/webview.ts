@@ -21,7 +21,9 @@ const PIXEL_AGENTS_FRAME_MARKER = 'button[aria-label="New agent"], [role="dialog
 export interface WebviewSettings {
   watchAllSessions?: boolean;
   hooksEnabled?: boolean;
-  alwaysShowLabels?: boolean;
+  /** Settings → Agents → Agent Labels: the statuses the resting label shows
+   *  in (true = every one, false = none). */
+  labelsAtRest?: boolean | readonly LabelStatusRow[];
   ghostHeadlessAgents?: boolean;
   debugView?: boolean;
   /** The host's Permission mode, applied to every launch. */
@@ -45,6 +47,16 @@ export const PERMISSION_MODE_OPTION: Readonly<Record<PermissionModeSetting, stri
 
 /** Settings row name of standalone's host-Directory switch. */
 export const SHOW_START_DIRECTORY_LABEL = 'Show Start Directory';
+
+/** The Agent Labels section's switches: the statuses an agent's resting label
+ *  stays up in, by row name. */
+export const LABEL_STATUS_ROWS = [
+  'Active',
+  'Permission Request',
+  'Waiting for Input',
+  'Done',
+] as const;
+export type LabelStatusRow = (typeof LABEL_STATUS_ROWS)[number];
 
 export async function runCommand(window: Page, command: string, attempts = 3): Promise<void> {
   // Retry the full command palette interaction up to 3 times.
@@ -600,8 +612,9 @@ export const SETTING_CATEGORY: Readonly<Record<string, SettingsCategoryId>> = {
   'Sound Notifications': 'sound',
   'Chime Volume': 'sound',
   'Turn Done': 'sound',
-  'Waiting for Input': 'sound',
-  'Permission Request': 'sound',
+  // 'Waiting for Input' and 'Permission Request' name both a sound moment's
+  // switch (Sound) and an agent label status's (Agents): listed once, under
+  // Agents; specs reach the sound moments' switches on the Sound page itself.
   'Music Player': 'sound',
   'Show Areas': 'general',
   'Watch All Sessions': 'general',
@@ -610,7 +623,10 @@ export const SETTING_CATEGORY: Readonly<Record<string, SettingsCategoryId>> = {
   [SHOW_START_DIRECTORY_LABEL]: 'general',
   'Show Workspace Folders': 'general',
   'Save Sent Files To': 'agents',
-  'Always Show Labels': 'agents',
+  Active: 'agents',
+  'Permission Request': 'agents',
+  'Waiting for Input': 'agents',
+  Done: 'agents',
   'Instant Detection (Hooks)': 'claude-code',
   'Usage Bars': 'claude-code',
   'Pixel Office MCP': 'pixel-office-mcp',
@@ -797,8 +813,13 @@ export async function closeSettings(surface: WebviewSurface): Promise<void> {
   await expect(window).toBeHidden({ timeout: WEBVIEW_TIMEOUT_MS });
 }
 
-async function setSwitch(window: Locator, name: string, on: boolean): Promise<void> {
-  const page = await openSettingsCategory(window, categoryOf(name));
+async function setSwitch(
+  window: Locator,
+  name: string,
+  on: boolean,
+  category: SettingsCategoryId = categoryOf(name),
+): Promise<void> {
+  const page = await openSettingsCategory(window, category);
   const toggle = settingsSwitch(page, name);
   await expect(toggle).toBeVisible({ timeout: WEBVIEW_TIMEOUT_MS });
   if ((await isSwitchOn(toggle)) === on) return;
@@ -842,8 +863,16 @@ export async function setSettings(frame: WebviewSurface, settings: WebviewSettin
   if (settings.hooksEnabled !== undefined) {
     await setSwitch(window, 'Instant Detection (Hooks)', settings.hooksEnabled);
   }
-  if (settings.alwaysShowLabels !== undefined) {
-    await setSwitch(window, 'Always Show Labels', settings.alwaysShowLabels);
+  if (settings.labelsAtRest !== undefined) {
+    const shown = settings.labelsAtRest;
+    for (const row of LABEL_STATUS_ROWS) {
+      await setSwitch(
+        window,
+        row,
+        shown === true || (shown !== false && shown.includes(row)),
+        'agents',
+      );
+    }
   }
   if (settings.ghostHeadlessAgents !== undefined) {
     await setSwitch(window, 'Display Headless as Ghosts', settings.ghostHeadlessAgents);
@@ -866,7 +895,7 @@ export async function setSettings(frame: WebviewSurface, settings: WebviewSettin
 
 /**
  * Enable Watch All Sessions so hooks-only external sessions are adopted.
- * (Always Show Labels and hooks are already on via the fixture-seeded
+ * (Labels at rest and hooks are already on via the fixture-seeded
  * config.json and the product default — see e2e/helpers/launch.ts.)
  */
 export async function configureHookServerTestSettings(frame: WebviewSurface): Promise<void> {
