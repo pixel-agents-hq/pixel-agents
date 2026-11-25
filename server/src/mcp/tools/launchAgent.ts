@@ -58,6 +58,7 @@ export const launchAgent = defineTool({
         "A permission mode of the CLI (e.g. default, acceptEdits, plan), no looser than the office's.",
       ),
   },
+  group: 'agents',
   changes: true,
   uses: ['launch'],
   run: async (args, { office }) => {

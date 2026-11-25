@@ -18,6 +18,7 @@ export const listCatalog = defineTool({
       .optional()
       .describe('Only furniture of this category.'),
   },
+  group: 'layout',
   changes: false,
   uses: ['layout'],
   run: ({ category }, { office }) => ok(catalogListing(office.layout.getAssets(), category)),

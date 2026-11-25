@@ -193,7 +193,8 @@ components:
         - $ref: '#/components/schemas/SubmitCliSignInCode'
         - $ref: '#/components/schemas/OfficeMcpConsentResponse'
         - $ref: '#/components/schemas/SetOfficeMcpEnabled'
-        - $ref: '#/components/schemas/SetOfficeMcpReadOnly'
+        - $ref: '#/components/schemas/SetOfficeMcpToolGroup'
+        - $ref: '#/components/schemas/SetAllOfficeMcpToolGroups'
         - $ref: '#/components/schemas/StartTutorial'
         - $ref: '#/components/schemas/SkipTutorialQuest'
         - $ref: '#/components/schemas/QuitTutorial'
@@ -1307,6 +1308,58 @@ components:
       type: string
       enum: [unanswered, granted, declined]
 
+    OfficeMcpToolGroupId:
+      description: |
+        A tool group of the Pixel Office MCP: the part of the office its tools
+        act on. `shells` = the PC shells.
+      type: string
+      enum: [layout, characters, agents, directories, shells, help]
+
+    OfficeMcpToolLevel:
+      description: |
+        A tool group's level: `off` = none of its tools, `readOnly` = its
+        reading tools alone, `full` = all of them. A group never set is `full`.
+      type: string
+      enum: ['off', readOnly, full]
+
+    OfficeMcpToolGroup:
+      description: One tool group as the office's Settings shows it, with its tools.
+      type: object
+      additionalProperties: false
+      required: [id, title, description, level, tools]
+      properties:
+        id:
+          $ref: '#/components/schemas/OfficeMcpToolGroupId'
+        title:
+          type: string
+        description:
+          type: string
+          description: One line saying what its tools do.
+        level:
+          $ref: '#/components/schemas/OfficeMcpToolLevel'
+        tools:
+          type: array
+          description: Its tools this office serves, in the order agents see them.
+          items:
+            $ref: '#/components/schemas/OfficeMcpToolState'
+
+    OfficeMcpToolState:
+      description: One Pixel Office MCP tool and whether agents are offered it now.
+      type: object
+      additionalProperties: false
+      required: [name, title, changes, 'on']
+      properties:
+        name:
+          type: string
+          description: The tool's name (agents see it as `mcp__pixel-office__<name>`).
+        title:
+          type: string
+        changes:
+          type: boolean
+          description: Whether it changes anything (false = it only reads).
+        'on':
+          type: boolean
+
     OfficeMcpConsentRequest:
       description: |
         Ask this client the Intro's Pixel Office MCP step: may the agents this
@@ -1335,20 +1388,27 @@ components:
       description: |
         The Pixel Office MCP's settings as recorded: the consent answer
         (`unanswered` until one is given; `granted` = launches and resumes get
-        the MCP, `declined` = they don't) and whether it is read-only (agents
-        may list and read, nothing else). Sent on connect and broadcast after
-        every change, privileged connections of a server that offers the MCP
-        only. Carries the disclosure behind the Settings switch's Read more.
+        the MCP, `declined` = they don't) and its tool groups (docs/adr/0010).
+        Sent on connect and broadcast after every change, privileged
+        connections of a server that offers the MCP only. Carries the
+        disclosure behind the Settings switch's Read more.
       type: object
       additionalProperties: false
-      required: [type, consent, readOnly, headline, disclosure]
+      required: [type, consent, toolGroups, headline, disclosure]
       properties:
         type:
           const: officeMcpStatus
         consent:
           $ref: '#/components/schemas/OfficeMcpConsentState'
-        readOnly:
-          type: boolean
+        toolGroups:
+          type: array
+          description: >-
+            Each tool group this office offers (a group none of whose tools
+            this adapter serves is left out: VS Code has no PC shells), in
+            Settings' order. The levels are machine-wide and kept while the
+            MCP is off.
+          items:
+            $ref: '#/components/schemas/OfficeMcpToolGroup'
         headline:
           type: string
         disclosure:
@@ -2574,20 +2634,35 @@ components:
         enabled:
           type: boolean
 
-    SetOfficeMcpReadOnly:
+    SetOfficeMcpToolGroup:
       description: |
-        Settings → Pixel Office MCP read-only: while on, agents may list and
-        read through it, and every tool that would change something refuses.
-        Takes effect at once for running agents. Answered with an
+        Settings → Pixel Office MCP: one tool group's level. Machine-wide,
+        and takes effect at once for running agents (their next request is
+        offered only the tools that are on). Answered with an
         `officeMcpStatus` broadcast.
       type: object
       additionalProperties: false
-      required: [type, readOnly]
+      required: [type, group, level]
       properties:
         type:
-          const: setOfficeMcpReadOnly
-        readOnly:
-          type: boolean
+          const: setOfficeMcpToolGroup
+        group:
+          $ref: '#/components/schemas/OfficeMcpToolGroupId'
+        level:
+          $ref: '#/components/schemas/OfficeMcpToolLevel'
+
+    SetAllOfficeMcpToolGroups:
+      description: |
+        Settings → Pixel Office MCP → Set all: every tool group at one level,
+        in one write. Answered with an `officeMcpStatus` broadcast.
+      type: object
+      additionalProperties: false
+      required: [type, level]
+      properties:
+        type:
+          const: setAllOfficeMcpToolGroups
+        level:
+          $ref: '#/components/schemas/OfficeMcpToolLevel'
 
     HooksConsentResponse:
       description: |

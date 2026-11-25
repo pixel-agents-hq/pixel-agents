@@ -149,6 +149,27 @@ describe('the tutorial (composed server, the Guide in a PTY)', () => {
     expect(run.finished).toBe(false);
   });
 
+  it('stays available whatever the tool groups, and pre-approves the Guide only the reading tools that are on', async () => {
+    await h.answer('allow');
+    await h.setToolGroup('all', 'off');
+    await h.setToolGroup('layout', 'readOnly');
+    const { start, client } = await startGuide();
+    const args = start.args;
+    const tools = args.indexOf('--allowedTools');
+    expect(args.slice(tools + 1, tools + 4)).toEqual([
+      'mcp__pixel-office__tutorial',
+      'mcp__pixel-office__get_layout',
+      'mcp__pixel-office__list_catalog',
+    ]);
+    expect(args[tools + 4]).toBe('--');
+    // And the Guide is offered exactly what the user set, plus its own tool.
+    expect((await client.listTools()).tools.map((t) => t.name).sort()).toEqual([
+      'get_layout',
+      'list_catalog',
+      'tutorial',
+    ]);
+  });
+
   for (const mode of ['ask', 'auto', 'skip'] as const) {
     it(`launches the Guide in auto mode, never skipping prompts, while the office's Permission mode is ${mode}`, async () => {
       if (mode === 'skip') await skipPermissions(h);

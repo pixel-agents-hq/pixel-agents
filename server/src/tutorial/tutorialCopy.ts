@@ -13,7 +13,9 @@ import { DISCORD_INVITE_URL } from '../../../core/src/constants.js';
 import type { SkillPackaging } from '../../../core/src/provider.js';
 
 /** The Pixel Office MCP tools the tutorial agent may use without a prompt:
- *  the ones that only read. Everything else still asks. */
+ *  the reading tools it needs, those of them that are on at its launch (the
+ *  Tool groups in Settings; `tutorial` is always on). Everything else still
+ *  asks. Never a PC shell tool: a shell's screen can hold secrets. */
 export const TUTORIAL_PREAPPROVED_TOOLS: readonly string[] = [
   'tutorial',
   'get_feature_guide',

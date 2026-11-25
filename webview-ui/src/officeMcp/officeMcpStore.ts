@@ -29,7 +29,7 @@ const listeners = new Set<() => void>();
 /** Take an officeMcp* message (useExtensionMessages). Returns whether it was one. */
 export function handleOfficeMcpMessage(msg: { type?: unknown; [key: string]: unknown }): boolean {
   if (msg.type === 'officeMcpStatus') {
-    if (typeof msg.consent !== 'string' || typeof msg.readOnly !== 'boolean') return true;
+    if (typeof msg.consent !== 'string' || !Array.isArray(msg.toolGroups)) return true;
     const status = msg as unknown as OfficeMcpStatus;
     const moot = entry.ask !== null && !entry.answered && status.consent !== 'unanswered';
     update({ ...entry, status, ...(moot ? { ask: null } : {}) });

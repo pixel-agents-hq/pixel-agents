@@ -13,7 +13,7 @@ import { describe, expect, it } from 'vitest';
 
 import { createAgentState } from '../src/agentState.js';
 import { getCharacterProfiles } from '../src/characterProfilesStore.js';
-import { setOfficeMcpReadOnly } from '../src/configPersistence.js';
+import { setOfficeMcpToolLevels } from '../src/configPersistence.js';
 import { type Launched, useStandaloneOffice, waitFor } from './helpers/officeMcpHarness.js';
 
 const ESC = '\x1b';
@@ -291,11 +291,11 @@ describe('Messages (composed server, mock-claude in a PTY)', () => {
     expect(unknown.isError).toBe(true);
   });
 
-  it('read-only: reading works, messaging is refused', async () => {
+  it('the Agents group at read-only: reading works, messaging is refused', async () => {
     const a = await launch();
     const b = await launch();
     const { token } = await settled(a.client, b.id);
-    setOfficeMcpReadOnly(true); // Settings' switch: read per call
+    setOfficeMcpToolLevels(['agents'], 'readOnly'); // as Settings writes it: read per request
     expect((await read(a.client, b.id)).screen_token).toBe(token);
     const refused = await call(a.client, 'send_message', {
       to: [b.id],
@@ -304,6 +304,6 @@ describe('Messages (composed server, mock-claude in a PTY)', () => {
       screen_tokens: { [b.id]: token },
     });
     expect(refused.isError).toBe(true);
-    expect(refused.text).toMatch(/read-only/);
+    expect(refused.text).toMatch(/send_message is turned off/);
   });
 });

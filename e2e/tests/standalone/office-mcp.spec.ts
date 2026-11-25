@@ -8,7 +8,7 @@ import {
   claudeScenario,
   waitForClaudeHookSetup,
 } from '../../helpers/mock-claude';
-import { clickAddAgent } from '../../helpers/webview';
+import { clickAddAgent, closeSettings, openSettings, settingsRow } from '../../helpers/webview';
 
 /**
  * The Pixel Office MCP's whole loop in a browser: the user allows it in the
@@ -160,5 +160,56 @@ test.describe('Standalone / Pixel Office MCP', () => {
 
     // And the text reached the helper's terminal, tagged with who sent it.
     await expect(helperTerminal).toContainText(`agent 1] ${text}`, { timeout: 15_000 });
+  });
+});
+
+test.describe('Standalone / Pixel Office MCP tool groups', () => {
+  test.skip(process.platform === 'win32', 'PTY spawn of the .cmd mock shim is untested on Windows');
+  // The MCP allowed long ago: no Intro step, Settings shows its groups.
+  test.use({
+    standaloneOptions: { mockClaude: true, seedConfig: { officeMcpConsent: 'granted' } },
+  });
+
+  test("a tool group set to Off in Settings is refused to an agent's call, while the other groups still answer @area:standalone", async ({
+    page,
+    standalone,
+  }) => {
+    test.setTimeout(90_000);
+    const mcpPage = await openSettings(page, 'pixel-office-mcp');
+    const layout = settingsRow(mcpPage, 'Layout');
+    await expect(layout).toContainText('edit the layout');
+    const off = layout.getByRole('radio', { name: 'Off', exact: true });
+    await expect(layout.getByRole('radio', { name: 'Full', exact: true })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    await off.click();
+    // The control follows the server's status, not the click.
+    await expect(off).toHaveAttribute('aria-checked', 'true');
+    // Set all reads no one level now.
+    await expect(settingsRow(mcpPage, 'Set all').getByRole('radio', { checked: true })).toHaveCount(
+      0,
+    );
+    await closeSettings(page);
+
+    await arrangeNextClaudeInvocation(
+      standalone.tmpHome,
+      claudeScenario('office mcp tool groups')
+        .at(1_000)
+        .callOfficeMcp('get_layout', {})
+        .at(2_000)
+        .callOfficeMcp('list_agents', {})
+        .holdOpenFor(60_000)
+        .build(),
+    );
+    await clickAddAgent(page);
+    const card = page.getByTitle('Agent 1', { exact: true });
+    await expect(card).toBeVisible({ timeout: 15_000 });
+    await card.click();
+    const terminal = page.locator('.xterm:visible');
+    await expect(terminal).toContainText('get_layout → error: get_layout is turned off', {
+      timeout: 15_000,
+    });
+    await expect(terminal).toContainText('list_agents → ok', { timeout: 15_000 });
   });
 });

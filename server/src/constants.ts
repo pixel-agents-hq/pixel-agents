@@ -380,9 +380,6 @@ export const OFFICE_MCP_CONFIG_DIR = 'mcp';
 export const OFFICE_MCP_MAX_BODY_SIZE = 1_048_576; // 1MB
 /** Bytes of randomness in an agent's MCP token. */
 export const OFFICE_MCP_TOKEN_BYTES = 32;
-/** What a changing tool answers while the MCP is read-only. */
-export const OFFICE_MCP_READ_ONLY_REASON =
-  'The Pixel Office MCP is read-only in Pixel Agents settings: listing and reading work, changes are refused. Ask the user to turn read-only off in Settings if this change is needed.';
 
 // ── Messages (read_agent_terminal / send_message) ───────────
 /** A Message's gist (shown in the sender's speech bubble) is at most this long. */

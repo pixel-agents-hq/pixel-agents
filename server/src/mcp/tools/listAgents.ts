@@ -41,6 +41,7 @@ export const listAgents = defineTool({
     'or on a visit (`visit`: the tile it was sent to, its facing, and whether it stays), character, ' +
     'and whether it can be messaged (has a terminal of this office).',
   input: {},
+  group: 'agents',
   changes: false,
   uses: ['agents'],
   run: (_args, { caller, office }) => {

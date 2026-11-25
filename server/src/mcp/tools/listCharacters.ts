@@ -39,6 +39,7 @@ export const listCharacters = defineTool({
       .optional()
       .describe('Characters to picture: ids, exact names or palette indices.'),
   },
+  group: 'characters',
   changes: false,
   uses: ['characters'],
   run: ({ preview }, { office }) => {

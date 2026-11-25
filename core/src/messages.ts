@@ -102,7 +102,8 @@ export type ClientMessage =
   | SubmitCliSignInCode
   | OfficeMcpConsentResponse
   | SetOfficeMcpEnabled
-  | SetOfficeMcpReadOnly
+  | SetOfficeMcpToolGroup
+  | SetAllOfficeMcpToolGroups
   | StartTutorial
   | SkipTutorialQuest
   | QuitTutorial
@@ -596,12 +597,32 @@ export interface OfficeMcpConsentRequest {
 export interface OfficeMcpStatus {
   type: 'officeMcpStatus';
   consent: OfficeMcpConsentState;
-  readOnly: boolean;
+  toolGroups: OfficeMcpToolGroup[];
   headline: string;
   disclosure: string;
 }
 
 export type OfficeMcpConsentState = 'unanswered' | 'granted' | 'declined';
+
+export interface OfficeMcpToolGroup {
+  id: OfficeMcpToolGroupId;
+  title: string;
+  description: string;
+  level: OfficeMcpToolLevel;
+  tools: OfficeMcpToolState[];
+}
+
+export type OfficeMcpToolGroupId =
+  'layout' | 'characters' | 'agents' | 'directories' | 'shells' | 'help';
+
+export type OfficeMcpToolLevel = 'off' | 'readOnly' | 'full';
+
+export interface OfficeMcpToolState {
+  name: string;
+  title: string;
+  changes: boolean;
+  on: boolean;
+}
 
 export interface TutorialStatus {
   type: 'tutorialStatus';
@@ -1020,9 +1041,15 @@ export interface SetOfficeMcpEnabled {
   enabled: boolean;
 }
 
-export interface SetOfficeMcpReadOnly {
-  type: 'setOfficeMcpReadOnly';
-  readOnly: boolean;
+export interface SetOfficeMcpToolGroup {
+  type: 'setOfficeMcpToolGroup';
+  group: OfficeMcpToolGroupId;
+  level: OfficeMcpToolLevel;
+}
+
+export interface SetAllOfficeMcpToolGroups {
+  type: 'setAllOfficeMcpToolGroups';
+  level: OfficeMcpToolLevel;
 }
 
 export interface StartTutorial {

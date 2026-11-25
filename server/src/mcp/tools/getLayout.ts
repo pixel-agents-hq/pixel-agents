@@ -47,6 +47,7 @@ export const getLayout = defineTool({
       .describe('Only furniture of this category.'),
     rect: rect.optional(),
   },
+  group: 'layout',
   changes: false,
   uses: ['layout'],
   run: ({ detail = 'summary', area, category, rect: box }, { office }) => {

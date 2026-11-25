@@ -288,8 +288,8 @@ test.describe('Standalone / Settings window', () => {
     const mcpPage = await openSettings(page, 'pixel-office-mcp');
     const mcp = settingsSwitch(mcpPage, 'Pixel Office MCP');
     expect(await isSwitchOn(mcp)).toBe(false);
-    // Read-only shows only while the MCP is on.
-    await expect(settingsRow(mcpPage, 'Read-only')).toHaveCount(0);
+    // The tool groups show only while the MCP is on.
+    await expect(settingsRow(mcpPage, 'Set all')).toHaveCount(0);
 
     // Read more shows the server's terms, to read and close: nothing is asked.
     await settingsReadMore(mcpPage, 'Pixel Office MCP').click();
@@ -311,7 +311,7 @@ test.describe('Standalone / Settings window', () => {
     await expect(page.getByRole('button', { name: 'Allow', exact: true })).toHaveCount(0);
     await expect.poll(() => readOfficeMcpConsent(standalone.tmpHome)).toBe('granted');
     await expect(mcp).toHaveAttribute('aria-checked', 'true');
-    await expect(settingsRow(mcpPage, 'Read-only')).toBeVisible();
+    await expect(settingsRow(mcpPage, 'Set all')).toBeVisible();
 
     // Off applies at once too.
     await mcp.click();

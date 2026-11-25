@@ -26,7 +26,6 @@ import type { AgentLaunchOutcome } from '../mcp/officeOperations.js';
 import { writeOnboardingPlugin } from './onboardingPlugin.js';
 import {
   TUTORIAL_NICKNAME,
-  TUTORIAL_PREAPPROVED_TOOLS,
   tutorialBrief,
   tutorialDisclosure,
   tutorialFirstMessage,
@@ -79,6 +78,10 @@ export interface TutorialDeps {
   mcpGranted(): boolean;
   /** The MCP access the Guide's launch is given. */
   mcp: AgentMcpAccess;
+  /** The Pixel Office MCP tools the Guide may call without a permission
+   *  prompt, as the tool groups stand at its launch: the reading tools among
+   *  TUTORIAL_PREAPPROVED_TOOLS that are on (`tutorial` always is). */
+  preapprovedTools(): readonly string[];
   /** The office's facts its server quests are judged on (tutorialSightings.ts). */
   readFacts(): TutorialFacts;
   /** The Guide's name: the character `palette` names, else the greeter's. */
@@ -230,7 +233,7 @@ export class Tutorial {
           seatId,
           firstMessage: tutorialFirstMessage(this.deps.skills),
           nickname: TUTORIAL_NICKNAME,
-          preapprovedTools: TUTORIAL_PREAPPROVED_TOOLS,
+          preapprovedTools: this.deps.preapprovedTools(),
           // The onboarding skill, written for this launch (as `name`).
           pluginDir: this.deps.skills ? writeOnboardingPlugin(this.deps.skills, name) : undefined,
         },

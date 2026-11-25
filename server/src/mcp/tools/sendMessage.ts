@@ -42,6 +42,7 @@ export const sendMessage = defineTool({
         "Each recipient's screen token from read_agent_terminal, keyed by its id (none to give where screens can't be read).",
       ),
   },
+  group: 'agents',
   changes: true,
   uses: ['messaging'],
   run: async ({ to, text, keys, submit, gist, screen_tokens }, { caller, office }) => {

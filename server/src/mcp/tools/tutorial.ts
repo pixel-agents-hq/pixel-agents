@@ -20,7 +20,9 @@ export const tutorial = defineTool({
       .optional()
       .describe("status: also return the tutorial's brief (only for the agent running it)."),
   },
-  // Only the tutorial's own progress, which its user asked for: allowed while read-only.
+  // The Tutorial's plumbing, not a setting: on whenever the MCP is (docs/adr/0010).
+  // Only the tutorial's own progress, which its user asked for.
+  group: null,
   changes: false,
   uses: ['tutorial'],
   run: (args, { caller, office }) => {

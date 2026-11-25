@@ -21,6 +21,7 @@ export const openPcShell = defineTool({
         "A Directory name, one of the PC's Area's (default: the Area's only one, else home).",
       ),
   },
+  group: 'shells',
   changes: true,
   uses: ['shells'],
   run: ({ furniture_uid, directory }, { office }) => {

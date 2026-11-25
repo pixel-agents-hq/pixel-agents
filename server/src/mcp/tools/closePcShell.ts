@@ -15,6 +15,7 @@ export const closePcShell = defineTool({
       .optional()
       .describe('Close it even while a command runs (default false).'),
   },
+  group: 'shells',
   changes: true,
   uses: ['shells'],
   run: async ({ shell_id, confirmed }, { office }) => {
