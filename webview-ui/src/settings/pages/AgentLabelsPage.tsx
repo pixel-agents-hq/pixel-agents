@@ -16,6 +16,7 @@ import {
 } from '../../../../core/src/agentLabelSetting.js';
 import { Checkbox } from '../../components/ui/Checkbox.js';
 import { ActionRow, ChoiceRow, SettingRow, SwitchRow } from '../rows.js';
+import type { SettingsPageProps } from '../settingsEnv.js';
 import { AgentLabelPreview } from './AgentLabelPreview.js';
 
 /** The agent label setting, as the office holds it and changes it. */
@@ -63,12 +64,13 @@ function toggled<T>(order: readonly T[], values: readonly T[], value: T, on: boo
 }
 
 /**
- * The Agents page's label designer: in which statuses an agent's short
+ * Agents → Labels, the Agent Labels page: in which statuses an agent's short
  * resting label stays over its character (all off: no label until the
  * character is hovered or selected), the parts of each form, the size and how
  * faint a resting label is. A hovered or selected label is always opaque.
  */
-export function AgentLabelSection({ label }: { label: AgentLabelEnv }) {
+export function AgentLabelsPage({ env }: SettingsPageProps) {
+  const label = env.agents.agentLabel;
   const setting = label.setting;
   const { statuses } = setting.resting;
   const setShown = (status: AgentLabelStatus, on: boolean) =>
@@ -80,10 +82,9 @@ export function AgentLabelSection({ label }: { label: AgentLabelEnv }) {
       },
     });
   return (
-    <section aria-label="Agent Labels" className="pt-8">
-      <h3 className="m-0 pt-4 px-12 text-lg font-normal text-accent-bright">Agent Labels</h3>
+    <>
       <AgentLabelPreview setting={label.setting} />
-      <p className="m-0 px-12 pb-4 text-sm text-text-muted leading-tight">
+      <p className="m-0 px-12 pt-8 pb-4 text-sm text-text-muted leading-tight">
         The label over each character. At rest it shows in the statuses switched on, faint; hovered
         or selected, it shows in full. Sub-agents&apos; labels follow only the size.
       </p>
@@ -134,7 +135,7 @@ export function AgentLabelSection({ label }: { label: AgentLabelEnv }) {
         action="Reset"
         onAction={() => label.change(DEFAULT_AGENT_LABEL)}
       />
-    </section>
+    </>
   );
 }
 

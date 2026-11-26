@@ -30,6 +30,7 @@ const CATEGORIES = [
   ['general', 'General'],
   ['sound', 'Sound'],
   ['agents', 'Agents'],
+  ['agent-labels', 'Labels'],
   ['claude-code', 'Claude Code'],
   ['pixel-office-mcp', 'Pixel Office MCP'],
   ['external-assets', 'External assets'],
@@ -44,10 +45,16 @@ const A_ROW_OF: Record<Exclude<CategoryId, 'about'>, string> = {
   general: 'Show Areas',
   sound: 'Sound Notifications',
   agents: 'Permission Mode',
+  'agent-labels': 'Label Size',
   'claude-code': 'Instant Detection (Hooks)',
   'pixel-office-mcp': 'Pixel Office MCP',
   'external-assets': 'Add Asset Directory',
   help: 'Debug View',
+};
+
+/** A page titled other than its entry: Labels, under Agents, is the Agent Labels page. */
+const PAGE_TITLE: Partial<Record<(typeof CATEGORIES)[number][0], string>> = {
+  'agent-labels': 'Agent Labels',
 };
 
 /** The Pixel Office MCP answer recorded in config.json (absent = unanswered). */
@@ -107,6 +114,13 @@ test.describe('Standalone / Settings window', () => {
       .getByRole('button');
     await expect(entries).toHaveText(CATEGORIES.map(([, title]) => title));
 
+    // Labels is Agents' sub-category: listed right after it, marked as its child.
+    for (const [id] of CATEGORIES) {
+      const entry = window.getByTestId(`settings-category-${id}`);
+      if (id === 'agent-labels') await expect(entry).toHaveAttribute('data-parent', 'agents');
+      else await expect(entry).not.toHaveAttribute('data-parent');
+    }
+
     for (const [id, title] of CATEGORIES) {
       const categoryPage = await openSettingsCategory(window, id);
       if (id === 'about') {
@@ -115,9 +129,17 @@ test.describe('Standalone / Settings window', () => {
         await expect(categoryPage.getByRole('heading', { name: 'Pixel Agents' })).toBeVisible();
         await expect(categoryPage.getByRole('heading', { name: 'About' })).toHaveCount(0);
       } else {
-        await expect(categoryPage.getByRole('heading', { name: title })).toBeVisible();
+        await expect(
+          categoryPage.getByRole('heading', { name: PAGE_TITLE[id] ?? title, exact: true }),
+        ).toBeVisible();
         await expect(settingsRow(categoryPage, A_ROW_OF[id])).toBeVisible();
       }
+      // Only the chosen entry is lit (Agents is not while Labels is chosen).
+      await expect(window.locator('[aria-current="page"]')).toHaveCount(1);
+      await expect(window.getByTestId(`settings-category-${id}`)).toHaveAttribute(
+        'aria-current',
+        'page',
+      );
       // One page at a time.
       await expect(window.locator('[data-testid^="settings-page-"]')).toHaveCount(1);
     }
@@ -157,20 +179,7 @@ test.describe('Standalone / Settings window', () => {
       "Bring in sessions started anywhere on this machine, not only in the office's folders.",
     );
     const agents = await openSettingsCategory(window, 'agents');
-    expect(await rowNames(agents)).toEqual([
-      'Permission Mode',
-      'Save Sent Files To',
-      'Preview Status',
-      'Active',
-      'Permission Request',
-      'Waiting for Input',
-      'Done',
-      'Resting Parts',
-      'Hovered Parts',
-      'Label Size',
-      'Resting Opacity',
-      'Reset Agent Labels',
-    ]);
+    expect(await rowNames(agents)).toEqual(['Permission Mode', 'Save Sent Files To']);
 
     // Closed and opened again: back on Agents, the category left open.
     await closeSettings(page);

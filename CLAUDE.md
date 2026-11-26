@@ -203,11 +203,12 @@ webview-ui/                          React 19 + Canvas UI (depends only on core/
       MobileTerminalPage.tsx, MobileKeyBar.tsx  Phone terminal page + accessory keys
     settings/                        The Settings window
       SettingsWindow.tsx             Frame: category list + page, side panel or full-screen list-then-page by width
-      settingsCategories.ts          SETTINGS_CATEGORIES: the categories as data (id, title, exists, Page)
+      settingsCategories.ts          SETTINGS_CATEGORIES: the categories as data (id, title, exists, parent, Page)
       settingsEnv.ts                 What each page needs from App, one part per page
       rows.tsx                       SettingRow + the primitives: SwitchRow, ChoiceRow, ActionRow; SubRows
       pages/                         One file per category: General, Sound, Agents, Provider, OfficeMcp, ExternalAssets, Help
       pages/PermissionModeRow.tsx    Agents → Permission Mode: ask / auto / skip
+      pages/AgentLabelsPage.tsx      Agents → Labels, the Agent Labels page: statuses, parts, size, opacity
       pages/AgentLabelPreview.tsx    The agent label preview: two sample characters wearing the office's own label
     officeMcp/                       The MCP in the office: agent edit status + undo bars, consent store
     pcShells/                        PC shells in the office: store, panels, Directory selector, close dialog
