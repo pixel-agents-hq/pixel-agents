@@ -24,9 +24,16 @@ import {
   EXTERNAL_ASSET_IMPORT_MAX_BYTES,
 } from '../../core/src/constants.js';
 import { EXTERNAL_ASSET_IMPORT_MAX_LIST_BYTES } from './constants.js';
-import { receiveImport } from './externalAssetImport.js';
+import { type ImportRefusalKind, receiveImport } from './externalAssetImport.js';
 import type { ExternalAssets } from './externalAssets.js';
 import { standaloneRequestRefusal } from './wsAuth.js';
+
+/** The status each kind of refused import is answered with. */
+const REFUSAL_STATUS: Record<ImportRefusalKind, 400 | 413 | 422> = {
+  malformed: 400,
+  tooLarge: 413,
+  notAnAsset: 422,
+};
 
 export interface ExternalAssetRoutesOptions {
   token: string;
@@ -84,7 +91,9 @@ export function registerExternalAssetRoutes(
           if ('collision' in outcome) {
             return await reply.code(409).send({ collision: outcome.collision });
           }
-          return await reply.code(outcome.status).send({ error: outcome.refused });
+          return await reply
+            .code(REFUSAL_STATUS[outcome.refused.kind])
+            .send({ error: outcome.refused.reason });
         } catch (err) {
           console.error('[Pixel Agents] Importing an external asset failed:', err);
           return reply
