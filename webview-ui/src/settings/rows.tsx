@@ -232,7 +232,7 @@ export function ChoiceRow<T extends string>({
 /**
  * Something to do rather than a state to set (open a folder, start the
  * tutorial). The button shows a short verb (`action`) and is named by the
- * row's name, so "Export" reads as "Export Layout".
+ * row's name, so "Play" reads as "Play the Tutorial".
  */
 export function ActionRow({
   name,

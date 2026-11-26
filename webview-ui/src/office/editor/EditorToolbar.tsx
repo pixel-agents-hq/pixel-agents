@@ -31,10 +31,17 @@ import {
 } from '../sprites/carpetTiles.js';
 import { getPetName, getPetSprites } from '../sprites/petSpriteData.js';
 import { getCachedSprite } from '../sprites/spriteCache.js';
-import type { AreaDefinition, CarpetTile, SpriteData, TileType as TileTypeVal } from '../types.js';
+import type {
+  AreaDefinition,
+  CarpetTile,
+  OfficeLayout,
+  SpriteData,
+  TileType as TileTypeVal,
+} from '../types.js';
 import { EditTool } from '../types.js';
 import { getWallSetCount, getWallSetPreviewSprites } from '../wallTiles.js';
 import { sectionKindOf } from './editorState.js';
+import { LayoutFileButtons } from './LayoutFileButtons.js';
 import type { SectionKind } from './tileSections.js';
 
 /** Synthetic category id used to show the carpet sub-panel inside the Furniture tab. */
@@ -91,6 +98,10 @@ interface EditorToolbarProps {
   onRenameArea: (oldLabel: string, newLabel: string) => void;
   onAreaColorChange: (label: string, color: string) => void;
   onAreaMappingChange: (directoryName: string, areaLabel: string, action: 'add' | 'remove') => void;
+  /** The layout on screen, for Export Layout. */
+  getLayout: () => OfficeLayout;
+  /** Applies a layout file the browser's picker chose (Import Layout). */
+  onImportLayout: (file: File) => void;
 }
 
 const THUMB_ZOOM = 2;
@@ -138,6 +149,8 @@ export function EditorToolbar({
   onRenameArea,
   onAreaColorChange,
   onAreaMappingChange,
+  getLayout,
+  onImportLayout,
   className = '',
 }: EditorToolbarProps) {
   const [activeCategory, setActiveCategory] = useState<FurniturePanelCategory>('desks');
@@ -309,11 +322,12 @@ export function EditorToolbar({
         <Button
           variant={isEraseActive ? 'active' : 'default'}
           size="md"
+          icon="erase"
+          aria-label="Erase"
           onClick={() => onToolChange(EditTool.ERASE)}
           title="Erase tiles to void"
-        >
-          Erase
-        </Button>
+        />
+        <LayoutFileButtons getLayout={getLayout} onImportFile={onImportLayout} />
       </div>
 
       {/* Sub-panel: Floor tiles — stacked bottom-to-top via column-reverse */}

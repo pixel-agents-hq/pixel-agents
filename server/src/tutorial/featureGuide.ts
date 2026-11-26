@@ -104,8 +104,10 @@ export const FEATURE_GUIDE: readonly FeatureGuideTopic[] = [
       'catalogue tabs and place it (R rotates, T toggles on/off); in Select, drag to move, Alt-drag copies, drag on ' +
       'empty floor to box-select, Shift+click to select several; a selected item shows colour sliders, rotate and ' +
       'delete buttons. Desks carry what stands on them. The dashed border outside the grid grows it. Ctrl+Z / Ctrl+Y ' +
-      'undo and redo; nothing is kept until Save. Areas are named, coloured regions ("the blue room"): Directories ' +
-      'mapped to an Area seat their agents there. Chairs make seats.',
+      'undo and redo; nothing is kept until Save. Beside Erase in the tool row, Export Layout saves the layout on ' +
+      'screen to a file (unsaved changes included) and Import Layout replaces it with one from a file. Areas are ' +
+      'named, coloured regions ("the blue room"): Directories mapped to an Area seat their agents there. Chairs make ' +
+      'seats.',
   },
   {
     id: 'usage',
@@ -154,8 +156,8 @@ export const FEATURE_GUIDE: readonly FeatureGuideTopic[] = [
       'when a change failed, and Usage Bars shows what it changes before it turns on. Pixel Office MCP (where the ' +
       'office offers it): the MCP itself (its terms shown before it turns on) and its Read-only switch. External ' +
       'assets: add a folder of furniture, characters or pets (a picker in VS Code, a typed path in the browser) and ' +
-      'remove one. Help: Play the Tutorial, Replay the Intro, Open Sessions Folder (VS Code), Export Layout, Import ' +
-      'Layout, Debug View and the version. A view-only office has no Settings.',
+      'remove one. Help: Play the Tutorial, Replay the Intro, Open Sessions Folder (VS Code), Debug View and the ' +
+      'version. A view-only office has no Settings.',
   },
   {
     id: 'mcp',

@@ -2523,13 +2523,19 @@ components:
           type: boolean
 
     ExportLayout:
-      description: Trigger layout export via host-native save dialog.
+      description: |
+        Save the layout on screen, unsaved changes included, through the host-native
+        save dialog (the layout editor's Export Layout). Embedded hosts only; a browser
+        client downloads it itself.
       type: object
       additionalProperties: false
-      required: [type]
+      required: [type, layout]
       properties:
         type:
           const: exportLayout
+        layout:
+          type: object
+          description: The layout to write, as the editor holds it; format owned by the rendering layer.
 
     ExportFile:
       description: |
