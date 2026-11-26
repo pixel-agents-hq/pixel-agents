@@ -16,6 +16,7 @@ import {
 } from '../../../../core/src/agentLabelSetting.js';
 import { Checkbox } from '../../components/ui/Checkbox.js';
 import { ActionRow, ChoiceRow, SettingRow, SwitchRow } from '../rows.js';
+import { AgentLabelPreview } from './AgentLabelPreview.js';
 
 /** The agent label setting, as the office holds it and changes it. */
 export interface AgentLabelEnv {
@@ -81,6 +82,7 @@ export function AgentLabelSection({ label }: { label: AgentLabelEnv }) {
   return (
     <section aria-label="Agent Labels" className="pt-8">
       <h3 className="m-0 pt-4 px-12 text-lg font-normal text-accent-bright">Agent Labels</h3>
+      <AgentLabelPreview setting={label.setting} />
       <p className="m-0 px-12 pb-4 text-sm text-text-muted leading-tight">
         The label over each character. At rest it shows in the statuses switched on, faint; hovered
         or selected, it shows in full. Sub-agents&apos; labels follow only the size.
