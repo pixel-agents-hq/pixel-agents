@@ -14,13 +14,14 @@
  * the Active sample's typing frames and, where it has any, its PC's.
  */
 
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 import type {
   AgentLabelSetting,
   AgentLabelStatus,
 } from '../../../../core/src/agentLabelSetting.js';
 import { AGENT_LABEL_STATUSES } from '../../../../core/src/agentLabelSetting.js';
+import { Button } from '../../components/ui/Button.js';
 import {
   BUBBLE_SITTING_OFFSET_PX,
   BUBBLE_VERTICAL_OFFSET_PX,
@@ -28,6 +29,8 @@ import {
   CHARACTER_Z_SORT_OFFSET,
   FURNITURE_ANIM_INTERVAL_SEC,
   HOVERED_OUTLINE_ALPHA,
+  LABEL_PREVIEW_NOTE_GAP_PX,
+  LABEL_PREVIEW_NOTE_MAX_WIDTH_PX,
   LABEL_PREVIEW_ZOOM_DPR_FACTOR,
   TOOL_OVERLAY_GAP_PX,
   TOOL_OVERLAY_VERTICAL_OFFSET,
@@ -49,7 +52,6 @@ import {
   subscribeCharacterTemplates,
 } from '../../office/sprites/spriteData.js';
 import { Direction, type SpriteData, TILE_SIZE } from '../../office/types.js';
-import { ChoiceRow } from '../rows.js';
 import {
   labelPreviewPcFrames,
   type LabelPreviewScene,
@@ -146,6 +148,69 @@ function previewZoom(dpr: number): number {
   return Math.max(1, Math.round(LABEL_PREVIEW_ZOOM_DPR_FACTOR * dpr));
 }
 
+/** What a sample shows in one status: its facts, each form's label and bubble,
+ *  and the line under the samples, if any. */
+function samplesIn(setting: AgentLabelSetting, status: AgentLabelStatus) {
+  const facts: AgentLabelFacts = {
+    ...SAMPLE_AGENT_LABEL_FACTS,
+    status,
+    activity: SAMPLE_STATUS[status].activity,
+    dot: SAMPLE_STATUS[status].dot,
+  };
+  const resting = agentLabelView(setting, facts, AT_REST);
+  const hovered = agentLabelView(setting, facts, HOVERED);
+  // The office's bubbles: a Permission request's over every such agent; the
+  // Done checkmark where it is all a Done agent shows (its resting label off).
+  const permission = status === 'permissionRequest';
+  const restingBubble = permission
+    ? BUBBLE_PERMISSION_SPRITE
+    : status === 'done' && !resting
+      ? BUBBLE_WAITING_SPRITE
+      : null;
+  const hoveredBubble = permission ? BUBBLE_PERMISSION_SPRITE : null;
+  let note: string | null = null;
+  if (!resting) note = `No label at rest while ${SAMPLE_STATUS[status].label}.`;
+  else if (resting.parts.length === 0) note = 'The resting label has nothing to show.';
+  return {
+    facts,
+    note,
+    resting: { view: resting, bubble: restingBubble },
+    hovered: { view: hovered, bubble: hoveredBubble },
+  };
+}
+
+type Form = 'resting' | 'hovered';
+
+/** The resting sample's line (and its hidden copy, measured for the room it takes). */
+const NOTE_CLASS = 'm-0 text-sm text-text-muted text-center leading-tight';
+const FORMS: readonly Form[] = ['resting', 'hovered'];
+
+/**
+ * Where the office stands a label's foot over a seated sample, in CSS px below
+ * the stage's top: TOOL_OVERLAY_GAP_PX from the bubble's top where one shows,
+ * else from the sprite's top edge.
+ */
+function labelFoot(
+  box: StageBox,
+  anchor: { x: number; y: number },
+  bubble: SpriteData | null,
+  scale: number,
+): number {
+  const top = Math.min(
+    anchor.y + SPRITE_TOP,
+    bubble ? anchor.y + BUBBLE_FOOT - bubble.length : Infinity,
+  );
+  return (top - box.top) * scale - TOOL_OVERLAY_GAP_PX;
+}
+
+/**
+ * The preview, pinned at the top of the page while the rows under it scroll
+ * (its own background and a rule under it): the samples, and the status
+ * picker on one line. Where the resting sample shows no label, a line says so
+ * where its label would stand. The samples' head room is reserved for the
+ * tallest label (or line) the current setting gives in any status, so the
+ * rows never move as the status changes.
+ */
 export function AgentLabelPreview({ setting }: { setting: AgentLabelSetting }) {
   const [status, setStatus] = useState<AgentLabelStatus>('active');
   const typing = status === 'active';
@@ -159,52 +224,113 @@ export function AgentLabelPreview({ setting }: { setting: AgentLabelSetting }) {
   const scene = labelPreviewScene(typing, pcFrame);
   const dpr = window.devicePixelRatio || 1;
   const zoom = previewZoom(dpr);
+  const scale = zoom / dpr;
+  const { box, anchor } = stageBox(scene);
 
-  const facts: AgentLabelFacts = {
-    ...SAMPLE_AGENT_LABEL_FACTS,
-    status,
-    activity: SAMPLE_STATUS[status].activity,
-    dot: SAMPLE_STATUS[status].dot,
-  };
-  const resting = agentLabelView(setting, facts, AT_REST);
-  const hovered = agentLabelView(setting, facts, HOVERED);
+  const shown = samplesIn(setting, status);
+  const every = AGENT_LABEL_STATUSES.map((s) => samplesIn(setting, s));
 
-  // The office's bubbles: a Permission request's over every such agent; the
-  // Done checkmark where it is all a Done agent shows (its resting label off).
-  const permission = status === 'permissionRequest';
-  const restingBubble = permission
-    ? BUBBLE_PERMISSION_SPRITE
-    : status === 'done' && !resting
-      ? BUBBLE_WAITING_SPRITE
-      : null;
-  const hoveredBubble = permission ? BUBBLE_PERMISSION_SPRITE : null;
-
-  let restingNote: string | null = null;
-  if (!resting) restingNote = `No label at rest while ${SAMPLE_STATUS[status].label}.`;
-  else if (resting.parts.length === 0) restingNote = 'The resting label has nothing to show.';
+  // Each form's label height (the same in every status: the status changes
+  // its words and its dot, never its lines), measured off a hidden copy drawn
+  // for a status in which that form shows; and the resting sample's line, in
+  // its longest wording, which stands where its label would.
+  const sizers = FORMS.map((form) => every.find((sample) => sample[form].view));
+  const notes = every.map((sample) => sample.note).filter((note): note is string => !!note);
+  const longestNote = notes.reduce<string | null>(
+    (longest, note) => (longest && longest.length >= note.length ? longest : note),
+    null,
+  );
+  const sizerRefs = useRef<Array<HTMLElement | null>>([]);
+  const [heights, setHeights] = useState<number[]>([0, 0, 0]);
+  useLayoutEffect(() => {
+    const measure = () => {
+      const next = [0, 1, 2].map((i) => sizerRefs.current[i]?.offsetHeight ?? 0);
+      setHeights((prev) => (prev.every((h, i) => h === next[i]) ? prev : next));
+    };
+    measure();
+    // The copies' boxes stay; a setting that changes what they hold resizes them.
+    const observer = new ResizeObserver(measure);
+    for (const el of sizerRefs.current) if (el) observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  // The head room each form needs over its stage in the status that needs most.
+  const headRoom = FORMS.map((form, i) =>
+    Math.max(
+      0,
+      form === 'resting' && longestNote ? heights[2] + LABEL_PREVIEW_NOTE_GAP_PX : 0,
+      ...every
+        .filter((sample) => sample[form].view)
+        .map((sample) => heights[i] - labelFoot(box, anchor, sample[form].bubble, scale)),
+    ),
+  );
 
   const drawing = { scene, typing, frame, zoom, dpr, redraw: `${sprites}/${catalog}` };
   return (
-    <div data-testid="agent-label-preview">
-      <div className="flex flex-wrap items-end justify-center gap-x-24 gap-y-12 px-12 pt-8">
-        <Sample form="resting" view={resting} facts={facts} bubble={restingBubble} {...drawing} />
-        <Sample form="hovered" view={hovered} facts={facts} bubble={hoveredBubble} {...drawing} />
+    <div
+      data-testid="agent-label-preview"
+      className="sticky top-0 z-2 bg-bg border-b-2 border-border"
+    >
+      <div className="flex flex-wrap items-end justify-center gap-x-24 gap-y-8 px-12">
+        {FORMS.map((form, i) => (
+          <Sample
+            key={form}
+            form={form}
+            view={shown[form].view}
+            facts={shown.facts}
+            bubble={shown[form].bubble}
+            note={form === 'resting' ? shown.note : null}
+            headRoom={headRoom[i]}
+            foot={labelFoot(box, anchor, shown[form].bubble, scale)}
+            box={box}
+            {...drawing}
+          />
+        ))}
       </div>
-      {restingNote && (
+      <div
+        role="radiogroup"
+        aria-label="Preview Status"
+        className="flex flex-wrap justify-center gap-4 px-12 pt-2 pb-4"
+      >
+        {STATUS_OPTIONS.map((option) => (
+          <Button
+            key={option.value}
+            role="radio"
+            aria-checked={option.value === status}
+            variant={option.value === status ? 'active' : 'default'}
+            size="sm"
+            onClick={() => setStatus(option.value)}
+          >
+            {option.label}
+          </Button>
+        ))}
+      </div>
+      {/* The hidden copies the head room is measured off: out of flow, out of
+          the accessibility tree, never seen. */}
+      <div aria-hidden="true" className="absolute left-0 top-0 w-0 h-0 overflow-hidden invisible">
+        {FORMS.map((form, i) => {
+          const sample = sizers[i];
+          return (
+            <div
+              key={form}
+              ref={(el) => {
+                sizerRefs.current[i] = el;
+              }}
+              className="w-max"
+            >
+              {sample?.[form].view && <AgentLabel view={sample[form].view} facts={sample.facts} />}
+            </div>
+          );
+        })}
         <p
-          data-testid="agent-label-preview-note"
-          className="m-0 px-12 pt-4 text-sm text-text-muted text-center"
+          ref={(el) => {
+            sizerRefs.current[2] = el;
+          }}
+          className={NOTE_CLASS}
+          style={{ width: LABEL_PREVIEW_NOTE_MAX_WIDTH_PX }}
         >
-          {restingNote}
+          {longestNote}
         </p>
-      )}
-      <ChoiceRow
-        name="Preview Status"
-        description="The status the samples above are shown in."
-        value={status}
-        options={STATUS_OPTIONS}
-        onChange={setStatus}
-      />
+      </div>
     </div>
   );
 }
@@ -235,25 +361,24 @@ function Sample({
   view,
   facts,
   bubble,
+  note,
+  headRoom,
+  foot,
+  box,
   ...drawing
 }: {
-  form: 'resting' | 'hovered';
+  form: Form;
   view: ReturnType<typeof agentLabelView>;
   facts: AgentLabelFacts;
   bubble: SpriteData | null;
+  /** The line saying why the sample shows no label, where its label would stand. */
+  note: string | null;
+  /** The room kept over the stage for the label (CSS px), whatever the status. */
+  headRoom: number;
+  /** Where the label's foot stands, in CSS px below the stage's top. */
+  foot: number;
+  box: StageBox;
 } & Drawing) {
-  const { zoom, dpr } = drawing;
-  // CSS px per sprite px.
-  const scale = zoom / dpr;
-  const { box, anchor } = stageBox(drawing.scene);
-  // Where the office stands the label: TOOL_OVERLAY_GAP_PX from the bubble's
-  // top where one shows, else from the sprite's top edge — measured here from
-  // the stage's top, in CSS px.
-  const labelFoot =
-    (Math.min(anchor.y + SPRITE_TOP, bubble ? anchor.y + BUBBLE_FOOT - bubble.length : Infinity) -
-      box.top) *
-      scale -
-    TOOL_OVERLAY_GAP_PX;
   return (
     <div
       data-testid="agent-label-preview-sample"
@@ -261,17 +386,34 @@ function Sample({
       className="flex flex-col items-center min-w-0 max-w-full"
     >
       {/* In flow over the stage, its foot where the office puts it. */}
-      {view && (
-        <div
-          data-testid="agent-label-preview-label"
-          className="relative z-1 max-w-full"
-          style={{ marginBottom: -labelFoot }}
-        >
-          <AgentLabel view={view} facts={facts} />
-        </div>
-      )}
+      <div
+        className="flex flex-col justify-end items-center max-w-full"
+        style={{ minHeight: headRoom }}
+      >
+        {view && (
+          <div
+            data-testid="agent-label-preview-label"
+            className="relative z-1 max-w-full"
+            style={{ marginBottom: -foot }}
+          >
+            <AgentLabel view={view} facts={facts} />
+          </div>
+        )}
+        {note && (
+          <p
+            data-testid="agent-label-preview-note"
+            className={NOTE_CLASS}
+            style={{
+              maxWidth: LABEL_PREVIEW_NOTE_MAX_WIDTH_PX,
+              marginBottom: LABEL_PREVIEW_NOTE_GAP_PX,
+            }}
+          >
+            {note}
+          </p>
+        )}
+      </div>
       <Stage form={form} bubble={bubble} box={box} {...drawing} />
-      <span className="pt-4 text-sm text-text-muted">
+      <span className="text-sm text-text-muted leading-tight">
         {form === 'hovered' ? 'Hovered' : 'At rest'}
       </span>
     </div>
@@ -297,7 +439,7 @@ function Stage({
   dpr,
   redraw,
 }: {
-  form: 'resting' | 'hovered';
+  form: Form;
   bubble: SpriteData | null;
   box: StageBox;
 } & Drawing) {
@@ -355,23 +497,43 @@ function Stage({
     drawables.sort((a, b) => a.zY - b.zY);
     for (const d of drawables) d.draw();
 
-    // The bubble over everything, its foot one sprite pixel above the sitter's bubble anchor.
-    if (bubble) {
-      const cached = getCachedSprite(bubble, zoom);
-      ctx.drawImage(
-        cached,
-        Math.round(px(anchor.x) - cached.width / 2),
-        py(anchor.y + BUBBLE_FOOT) - cached.height,
-      );
-    }
     // `redraw` names what the sprites were read from; the effect reads them through the caches.
     void redraw;
-  }, [form, bubble, box, scene, typing, frame, zoom, redraw]);
+  }, [form, box, scene, typing, frame, zoom, redraw]);
+
+  // The bubble, over the label as the office stacks it, its foot one sprite
+  // pixel above the sitter's bubble anchor; on a canvas of its own.
+  const bubbleRef = useRef<HTMLCanvasElement>(null);
+  const cachedBubble = bubble ? getCachedSprite(bubble, zoom) : null;
+  useEffect(() => {
+    const canvas = bubbleRef.current;
+    const ctx = canvas?.getContext('2d');
+    if (!canvas || !ctx || !cachedBubble) return;
+    canvas.width = cachedBubble.width;
+    canvas.height = cachedBubble.height;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(cachedBubble, 0, 0);
+  }, [cachedBubble]);
+  const anchor = scene?.seat ?? { x: CHARACTER_W / 2, y: 0 };
   return (
-    <canvas
-      ref={ref}
-      className="block"
-      style={{ width: (box.width * zoom) / dpr, height: (box.height * zoom) / dpr }}
-    />
+    <div className="relative">
+      <canvas
+        ref={ref}
+        className="block"
+        style={{ width: (box.width * zoom) / dpr, height: (box.height * zoom) / dpr }}
+      />
+      {cachedBubble && (
+        <canvas
+          ref={bubbleRef}
+          className="absolute z-2 block"
+          style={{
+            left: Math.round((anchor.x - box.left) * zoom - cachedBubble.width / 2) / dpr,
+            top: ((anchor.y + BUBBLE_FOOT - box.top) * zoom - cachedBubble.height) / dpr,
+            width: cachedBubble.width / dpr,
+            height: cachedBubble.height / dpr,
+          }}
+        />
+      )}
+    </div>
   );
 }
