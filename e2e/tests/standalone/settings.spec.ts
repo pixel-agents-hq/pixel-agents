@@ -164,6 +164,11 @@ test.describe('Standalone / Settings window', () => {
       'Permission Request',
       'Waiting for Input',
       'Done',
+      'Resting Parts',
+      'Hovered Parts',
+      'Label Size',
+      'Resting Opacity',
+      'Reset Agent Labels',
     ]);
 
     // Closed and opened again: back on Agents, the category left open.

@@ -8,9 +8,21 @@
  */
 
 import { isRecord } from './isRecord.js';
-import type { AgentLabelSetting, AgentLabelStatus } from './messages.js';
+import type {
+  AgentLabelOpacity,
+  AgentLabelPart,
+  AgentLabelSetting,
+  AgentLabelSize,
+  AgentLabelStatus,
+} from './messages.js';
 
-export type { AgentLabelSetting, AgentLabelStatus };
+export type {
+  AgentLabelOpacity,
+  AgentLabelPart,
+  AgentLabelSetting,
+  AgentLabelSize,
+  AgentLabelStatus,
+};
 
 /** The glossary's statuses, in the order the Settings page lists them. An
  *  agent that has not taken a turn yet counts as Done. */
@@ -21,34 +33,87 @@ export const AGENT_LABEL_STATUSES: readonly AgentLabelStatus[] = [
   'done',
 ];
 
-/** No resting label in any status: none until a character is hovered or
- *  selected (the default, as before the setting existed). */
-export const DEFAULT_AGENT_LABEL: AgentLabelSetting = { resting: { statuses: [] } };
+/** A label's seven parts, in the order the Settings page lists them. */
+export const AGENT_LABEL_PARTS: readonly AgentLabelPart[] = [
+  'dot',
+  'name',
+  'teamRole',
+  'activity',
+  'directory',
+  'branch',
+  'gauge',
+];
+
+/** The label's sizes, smallest first. */
+export const AGENT_LABEL_SIZES: readonly AgentLabelSize[] = ['small', 'normal', 'large'];
+
+/** A resting label's opacity steps, in percent, faintest first. */
+export const AGENT_LABEL_OPACITIES: readonly AgentLabelOpacity[] = [50, 75, 100];
+
+/** The default: no resting label in any status (none until a character is
+ *  hovered or selected, as before the setting existed), every part in both
+ *  forms, the normal size, resting labels at 75%. */
+export const DEFAULT_AGENT_LABEL: AgentLabelSetting = {
+  resting: { statuses: [], parts: [...AGENT_LABEL_PARTS] },
+  hovered: { parts: [...AGENT_LABEL_PARTS] },
+  size: 'normal',
+  restingOpacity: 75,
+};
 
 /** What the retired "Always Show Labels" flag becomes, so an office looks as
  *  it did: on = resting in every status (the flag kept the label up on Done
- *  agents too, except while their checkmark showed); off = the default. */
+ *  agents too, except while their checkmark showed), with every part, at 75%;
+ *  off = the default. */
 export function agentLabelFromAlwaysShowLabels(alwaysShowLabels: boolean): AgentLabelSetting {
   return alwaysShowLabels
-    ? { resting: { statuses: [...AGENT_LABEL_STATUSES] } }
+    ? {
+        ...DEFAULT_AGENT_LABEL,
+        resting: { ...DEFAULT_AGENT_LABEL.resting, statuses: [...AGENT_LABEL_STATUSES] },
+      }
     : DEFAULT_AGENT_LABEL;
 }
 
-function isAgentLabelStatus(value: unknown): value is AgentLabelStatus {
-  return (AGENT_LABEL_STATUSES as readonly unknown[]).includes(value);
+/** `raw` as a subset of `known`, canonical (each once, in `known`'s order);
+ *  `fallback` when it is absent; null when it is not a list of known values. */
+function parseSubset<T>(raw: unknown, known: readonly T[], fallback: readonly T[]): T[] | null {
+  if (raw === undefined) return [...fallback];
+  if (!Array.isArray(raw) || !raw.every((v) => (known as readonly unknown[]).includes(v))) {
+    return null;
+  }
+  return known.filter((value) => raw.includes(value));
+}
+
+/** `raw` when it is one of `known`; `fallback` when absent; null otherwise. */
+function parseOneOf<T>(raw: unknown, known: readonly T[], fallback: T): T | null {
+  if (raw === undefined) return fallback;
+  return (known as readonly unknown[]).includes(raw) ? (raw as T) : null;
 }
 
 /**
  * The setting `raw` holds, or null when it is malformed (not the shape, or a
- * status the setting does not know). A valid one comes back canonical: each
- * status once, in `AGENT_LABEL_STATUSES` order.
+ * status, part, size or opacity the setting does not know). A field left out
+ * takes its default, so a setting saved before the parts, size and opacity
+ * existed (`{ resting: { statuses } }`) reads with the defaults for them. A
+ * valid one comes back canonical: each status and part once, in
+ * `AGENT_LABEL_STATUSES` / `AGENT_LABEL_PARTS` order.
  */
 export function parseAgentLabelSetting(raw: unknown): AgentLabelSetting | null {
-  if (!isRecord(raw) || !isRecord(raw.resting)) return null;
-  const statuses = raw.resting.statuses;
-  if (!Array.isArray(statuses) || !statuses.every(isAgentLabelStatus)) return null;
+  // The statuses were the setting's first field: never optional.
+  if (!isRecord(raw) || !isRecord(raw.resting) || raw.resting.statuses === undefined) return null;
+  const hovered = raw.hovered === undefined ? {} : raw.hovered;
+  if (!isRecord(hovered)) return null;
+  const d = DEFAULT_AGENT_LABEL;
+  const statuses = parseSubset(raw.resting.statuses, AGENT_LABEL_STATUSES, []);
+  const restingParts = parseSubset(raw.resting.parts, AGENT_LABEL_PARTS, d.resting.parts);
+  const hoveredParts = parseSubset(hovered.parts, AGENT_LABEL_PARTS, d.hovered.parts);
+  const size = parseOneOf(raw.size, AGENT_LABEL_SIZES, d.size);
+  const restingOpacity = parseOneOf(raw.restingOpacity, AGENT_LABEL_OPACITIES, d.restingOpacity);
+  if (!statuses || !restingParts || !hoveredParts || !size || !restingOpacity) return null;
   return {
-    resting: { statuses: AGENT_LABEL_STATUSES.filter((status) => statuses.includes(status)) },
+    resting: { statuses, parts: restingParts },
+    hovered: { parts: hoveredParts },
+    size,
+    restingOpacity,
   };
 }
 

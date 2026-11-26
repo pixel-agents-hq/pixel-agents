@@ -10,6 +10,7 @@ import {
 import {
   type AgentLabelFacts,
   type AgentLabelLook,
+  agentLabelName,
   agentLabelView,
 } from '../src/office/agentLabelView.js';
 
@@ -23,7 +24,8 @@ const FULL: AgentLabelFacts = {
   dot: 'active',
   teamRole: { text: 'LEAD', lead: true },
   directory: 'web',
-  name: 'Ada',
+  nickname: 'Ada',
+  characterName: 'Byte',
   branch: 'feat/x',
   gauge: { tokens: 50_000, maxTokens: 200_000 },
   checkmarkShowing: false,
@@ -35,7 +37,8 @@ const BARE: AgentLabelFacts = {
   dot: null,
   teamRole: null,
   directory: null,
-  name: null,
+  nickname: null,
+  characterName: null,
   branch: null,
   gauge: null,
 };
@@ -57,7 +60,8 @@ const HOVERED: AgentLabelLook = { ...AT_REST, hovered: true };
 const SELECTED: AgentLabelLook = { ...AT_REST, selected: true };
 
 const restingIn = (...statuses: AgentLabelStatus[]): AgentLabelSetting => ({
-  resting: { statuses },
+  ...DEFAULT_AGENT_LABEL,
+  resting: { ...DEFAULT_AGENT_LABEL.resting, statuses },
 });
 
 const EVERY_PART = ['dot', 'teamRole', 'activity', 'directory', 'name', 'branch', 'gauge'];
@@ -86,7 +90,11 @@ describe('agentLabelView: the resting label, by status', () => {
     ['every status', restingIn(...ALL_STATUSES), 'done', true],
   ])('%s, %s: resting label shown = %s', (_, setting, status, shown) => {
     const view = agentLabelView(setting, { ...FULL, status }, AT_REST);
-    expect(view).toEqual(shown ? { form: 'resting', parts: EVERY_PART, close: false } : null);
+    expect(view).toEqual(
+      shown
+        ? { form: 'resting', parts: EVERY_PART, close: false, size: 'normal', opacity: 0.75 }
+        : null,
+    );
   });
 
   it('gives way to the Done checkmark while it shows, at rest only', () => {
@@ -97,7 +105,7 @@ describe('agentLabelView: the resting label, by status', () => {
       checkmarkShowing: true,
     };
     const setting = restingIn(...ALL_STATUSES);
-    expect(agentLabelView(setting, justDone, AT_REST)).toEqual({
+    expect(agentLabelView(setting, justDone, AT_REST)).toMatchObject({
       form: 'resting',
       parts: [],
       close: false,
@@ -124,6 +132,8 @@ describe('agentLabelView: hovered or selected', () => {
       form: 'hovered',
       parts: EVERY_PART,
       close: false,
+      size: 'normal',
+      opacity: 1,
     });
   });
 
@@ -149,7 +159,7 @@ describe('agentLabelView: hovered or selected', () => {
     for (const look of [AT_REST, SELECTED]) {
       expect(
         agentLabelView(restingIn(...ALL_STATUSES), FULL, { ...look, subagentHovered: true }),
-      ).toEqual({ form: look.selected ? 'hovered' : 'resting', parts: [], close: false });
+      ).toMatchObject({ form: look.selected ? 'hovered' : 'resting', parts: [], close: false });
     }
   });
 });
@@ -158,7 +168,7 @@ describe('agentLabelView: sub-agents', () => {
   it('shows nothing at rest, whatever the setting', () => {
     expect(agentLabelView(DEFAULT_AGENT_LABEL, SUB, AT_REST)).toBeNull();
     // Where its status rests, it gives way: a marker with nothing in it.
-    expect(agentLabelView(restingIn(...ALL_STATUSES), SUB, AT_REST)).toEqual({
+    expect(agentLabelView(restingIn(...ALL_STATUSES), SUB, AT_REST)).toMatchObject({
       form: 'resting',
       parts: [],
       close: false,
@@ -168,7 +178,7 @@ describe('agentLabelView: sub-agents', () => {
   it('shows its label while hovered or selected, never a gauge or a close button', () => {
     const withGauge = { ...SUB, gauge: { tokens: 1, maxTokens: 2 } };
     for (const look of [HOVERED, SELECTED]) {
-      expect(agentLabelView(DEFAULT_AGENT_LABEL, withGauge, look)).toEqual({
+      expect(agentLabelView(DEFAULT_AGENT_LABEL, withGauge, look)).toMatchObject({
         form: 'hovered',
         parts: ['activity', 'branch'],
         close: false,
@@ -178,19 +188,140 @@ describe('agentLabelView: sub-agents', () => {
 });
 
 describe('parseAgentLabelSetting', () => {
-  it('reads a setting canonically: each status once, in the listed order', () => {
+  it('reads a setting saved before the parts, size and opacity existed with their defaults', () => {
     expect(parseAgentLabelSetting({ resting: { statuses: ['done', 'active', 'done'] } })).toEqual(
       restingIn('active', 'done'),
     );
   });
 
+  it('reads a setting canonically: each status and part once, in the listed order', () => {
+    expect(
+      parseAgentLabelSetting({
+        resting: { statuses: ['done'], parts: ['gauge', 'dot', 'gauge'] },
+        hovered: { parts: ['name', 'activity'] },
+        size: 'large',
+        restingOpacity: 50,
+      }),
+    ).toEqual({
+      resting: { statuses: ['done'], parts: ['dot', 'gauge'] },
+      hovered: { parts: ['name', 'activity'] },
+      size: 'large',
+      restingOpacity: 50,
+    });
+  });
+
   it.each([
     ['an unknown status', { resting: { statuses: ['sleeping'] } }],
+    ['an unknown part', { resting: { statuses: [], parts: ['avatar'] } }],
+    ['an unknown hovered part', { resting: { statuses: [] }, hovered: { parts: ['x'] } }],
+    ['hovered not an object', { resting: { statuses: [] }, hovered: ['name'] }],
+    ['an unknown size', { resting: { statuses: [] }, size: 'huge' }],
+    ['an opacity off the steps', { resting: { statuses: [] }, restingOpacity: 60 }],
+    ['no statuses', { resting: { parts: ['dot'] } }],
     ['statuses not a list', { resting: { statuses: 'active' } }],
     ['no resting form', {}],
     ['null', null],
     ['the old flag', true],
   ])('refuses %s', (_, raw) => {
     expect(parseAgentLabelSetting(raw)).toBeNull();
+  });
+});
+
+describe('agentLabelView: the parts chosen per form', () => {
+  const setting: AgentLabelSetting = {
+    ...restingIn(...ALL_STATUSES),
+    resting: { statuses: [...ALL_STATUSES], parts: ['dot', 'activity'] },
+    hovered: { parts: ['activity', 'name', 'branch', 'gauge'] },
+  };
+
+  it('draws only the resting parts at rest, in drawing order', () => {
+    expect(agentLabelView(setting, FULL, AT_REST)?.parts).toEqual(['dot', 'activity']);
+  });
+
+  it('draws only the hovered parts when looked at, in drawing order', () => {
+    for (const look of [HOVERED, SELECTED]) {
+      expect(agentLabelView(setting, FULL, look)?.parts).toEqual([
+        'activity',
+        'name',
+        'branch',
+        'gauge',
+      ]);
+    }
+  });
+
+  it('leaves out a chosen part the agent lacks', () => {
+    // No worktree, no team, no Directory, no gauge reported yet.
+    const lacking = { ...FULL, branch: null, teamRole: null, directory: null, gauge: null };
+    expect(agentLabelView(DEFAULT_AGENT_LABEL, lacking, HOVERED)?.parts).toEqual([
+      'dot',
+      'activity',
+      'name',
+    ]);
+  });
+
+  it('shows no resting label when no part is chosen, or none the agent has', () => {
+    const none = { ...setting, resting: { statuses: [...ALL_STATUSES], parts: [] } };
+    expect(agentLabelView(none, FULL, AT_REST)).toBeNull();
+    const branchOnly = {
+      ...setting,
+      resting: { statuses: [...ALL_STATUSES], parts: ['branch' as const] },
+    };
+    expect(agentLabelView(branchOnly, { ...FULL, branch: null }, AT_REST)).toBeNull();
+    // Looked at, the hovered form still shows.
+    expect(agentLabelView(none, FULL, HOVERED)?.parts).toEqual([
+      'activity',
+      'name',
+      'branch',
+      'gauge',
+    ]);
+  });
+
+  it("keeps a selected label's close button with no hovered part chosen", () => {
+    const bare = { ...setting, hovered: { parts: [] } };
+    expect(agentLabelView(bare, FULL, SELECTED)).toMatchObject({ parts: [], close: true });
+  });
+});
+
+describe('agentLabelView: the name part', () => {
+  it.each<[string, string | null, string | null, boolean]>([
+    ['the Nickname', 'Ada', 'Byte', true],
+    ["the character's name, with no Nickname", null, 'Byte', true],
+    ['nothing, with neither (never the Directory)', null, null, false],
+  ])('names the agent by %s', (_, nickname, characterName, named) => {
+    const facts = { ...FULL, nickname, characterName };
+    expect(agentLabelView(DEFAULT_AGENT_LABEL, facts, HOVERED)?.parts.includes('name')).toBe(named);
+    expect(agentLabelName(facts)).toBe(nickname ?? characterName);
+  });
+});
+
+describe('agentLabelView: size and opacity', () => {
+  const setting: AgentLabelSetting = {
+    ...restingIn(...ALL_STATUSES),
+    size: 'large',
+    restingOpacity: 50,
+  };
+
+  it('draws a resting label at the resting opacity, a looked-at one opaque', () => {
+    expect(agentLabelView(setting, FULL, AT_REST)).toMatchObject({ size: 'large', opacity: 0.5 });
+    expect(agentLabelView(setting, FULL, HOVERED)).toMatchObject({ size: 'large', opacity: 1 });
+    expect(agentLabelView(setting, FULL, SELECTED)).toMatchObject({ size: 'large', opacity: 1 });
+  });
+
+  it("gives a sub-agent's label the size, and nothing else of the setting", () => {
+    const chosen: AgentLabelSetting = {
+      ...setting,
+      hovered: { parts: ['name'] },
+    };
+    expect(agentLabelView(chosen, SUB, HOVERED)).toEqual({
+      form: 'hovered',
+      parts: ['activity', 'branch'],
+      close: false,
+      size: 'large',
+      opacity: 1,
+    });
+    // It has no name of its own (it wears its lead's look).
+    expect(
+      agentLabelView(DEFAULT_AGENT_LABEL, { ...SUB, characterName: 'Byte' }, HOVERED)?.parts,
+    ).toEqual(['activity', 'branch']);
   });
 });

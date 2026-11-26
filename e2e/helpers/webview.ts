@@ -24,6 +24,12 @@ export interface WebviewSettings {
   /** Settings → Agents → Agent Labels: the statuses the resting label shows
    *  in (true = every one, false = none). */
   labelsAtRest?: boolean | readonly LabelStatusRow[];
+  /** Settings → Agents → Agent Labels: the parts each form shows (the rest off). */
+  labelParts?: { resting?: readonly LabelPartName[]; hovered?: readonly LabelPartName[] };
+  /** Settings → Agents → Agent Labels: Label Size. */
+  labelSize?: 'Small' | 'Normal' | 'Large';
+  /** Settings → Agents → Agent Labels: Resting Opacity. */
+  restingOpacity?: '50%' | '75%' | '100%';
   ghostHeadlessAgents?: boolean;
   debugView?: boolean;
   /** The host's Permission mode, applied to every launch. */
@@ -57,6 +63,18 @@ export const LABEL_STATUS_ROWS = [
   'Done',
 ] as const;
 export type LabelStatusRow = (typeof LABEL_STATUS_ROWS)[number];
+
+/** The Agent Labels section's part checkboxes, by name (each form's row has all seven). */
+export const LABEL_PART_NAMES = [
+  'Status Dot',
+  'Name',
+  'Team Role',
+  'Activity',
+  'Directory',
+  'Branch',
+  'Context Gauge',
+] as const;
+export type LabelPartName = (typeof LABEL_PART_NAMES)[number];
 
 export async function runCommand(window: Page, command: string, attempts = 3): Promise<void> {
   // Retry the full command palette interaction up to 3 times.
@@ -627,6 +645,11 @@ export const SETTING_CATEGORY: Readonly<Record<string, SettingsCategoryId>> = {
   'Permission Request': 'agents',
   'Waiting for Input': 'agents',
   Done: 'agents',
+  'Resting Parts': 'agents',
+  'Hovered Parts': 'agents',
+  'Label Size': 'agents',
+  'Resting Opacity': 'agents',
+  'Reset Agent Labels': 'agents',
   'Instant Detection (Hooks)': 'claude-code',
   'Usage Bars': 'claude-code',
   'Pixel Office MCP': 'pixel-office-mcp',
@@ -826,6 +849,24 @@ async function setSwitch(
   await toggle.click();
 }
 
+/** Tick exactly `parts` in the parts row named `name` (each box is a toggle
+ *  button, `aria-pressed` its state). */
+async function setParts(
+  window: Locator,
+  name: string,
+  parts: readonly LabelPartName[],
+): Promise<void> {
+  const page = await openSettingsCategory(window, categoryOf(name));
+  const group = page.getByRole('group', { name, exact: true });
+  await expect(group).toBeVisible({ timeout: WEBVIEW_TIMEOUT_MS });
+  for (const part of LABEL_PART_NAMES) {
+    const box = group.getByRole('button', { name: part, exact: true });
+    const on = (await box.getAttribute('aria-pressed')) === 'true';
+    if (on !== parts.includes(part)) await box.click();
+  }
+}
+
+/** Choose `option` in the choice row named `name`. */
 async function setChoice(window: Locator, name: string, option: string): Promise<void> {
   const page = await openSettingsCategory(window, categoryOf(name));
   const choice = settingsRow(page, name).getByRole('radio', { name: option, exact: true });
@@ -874,6 +915,14 @@ export async function setSettings(frame: WebviewSurface, settings: WebviewSettin
       );
     }
   }
+  if (settings.labelParts?.resting) {
+    await setParts(window, 'Resting Parts', settings.labelParts.resting);
+  }
+  if (settings.labelParts?.hovered) {
+    await setParts(window, 'Hovered Parts', settings.labelParts.hovered);
+  }
+  if (settings.labelSize) await setChoice(window, 'Label Size', settings.labelSize);
+  if (settings.restingOpacity) await setChoice(window, 'Resting Opacity', settings.restingOpacity);
   if (settings.ghostHeadlessAgents !== undefined) {
     await setSwitch(window, 'Display Headless as Ghosts', settings.ghostHeadlessAgents);
   }

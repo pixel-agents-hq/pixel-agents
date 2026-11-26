@@ -9,14 +9,19 @@
  * The label component (components/AgentLabel.tsx) draws what this returns.
  */
 
-import type { AgentLabelSetting, AgentLabelStatus } from '../../../core/src/agentLabelSetting.js';
+import { agentLabelOf } from '../../../core/src/agentLabel.js';
+import type {
+  AgentLabelPart,
+  AgentLabelSetting,
+  AgentLabelSize,
+  AgentLabelStatus,
+} from '../../../core/src/agentLabelSetting.js';
 
-/** A label's parts, in drawing order: the status dot left of the text; then,
+export type { AgentLabelPart, AgentLabelSize };
+
+/** A label's parts in drawing order: the status dot left of the text; then,
  *  stacked, the team role, the activity label, and the origin line
  *  (`<Directory> · <name> · <branch>`); the context gauge under the box. */
-export type AgentLabelPart =
-  'dot' | 'teamRole' | 'activity' | 'directory' | 'name' | 'branch' | 'gauge';
-
 const PART_ORDER: readonly AgentLabelPart[] = [
   'dot',
   'teamRole',
@@ -25,6 +30,17 @@ const PART_ORDER: readonly AgentLabelPart[] = [
   'name',
   'branch',
   'gauge',
+];
+
+/** A sub-agent's label keeps the parts it always had, whatever the setting:
+ *  its task's title, with its permission dot and its lead's Directory and
+ *  branch. It has no name of its own (it wears its lead's look) and no gauge. */
+const SUBAGENT_PARTS: readonly AgentLabelPart[] = [
+  'dot',
+  'teamRole',
+  'activity',
+  'directory',
+  'branch',
 ];
 
 /** What is known of the agent a label is for, as plain values. */
@@ -39,8 +55,10 @@ export interface AgentLabelFacts {
   /** Its team role, LEAD or a teammate's name; none outside a team. */
   teamRole: { text: string; lead: boolean } | null;
   directory: string | null;
-  /** The name the label shows on its origin line: its Nickname. */
-  name: string | null;
+  /** Its Nickname, and the name of the character it wears: the name part
+   *  is the first of them (`agentLabelName`), as on its card. */
+  nickname: string | null;
+  characterName: string | null;
   /** Its worktree's branch, when it works in one. */
   branch: string | null;
   /** Its context gauge, once the server reported one (sub-agents never have one). */
@@ -65,12 +83,22 @@ export interface AgentLabelLook {
  * (a sub-agent at rest, a lead whose sub-agent is hovered, a resting label
  * while the Done checkmark shows over the head): an empty marker
  * where it would stand, nothing visible. `close`: its close button (a selected
- * agent's, never a sub-agent's).
+ * agent's, never a sub-agent's). `size`: the setting's, for every label;
+ * `opacity`: 0–1, the setting's resting opacity at rest, 1 when looked at.
  */
 export interface AgentLabelView {
   form: 'resting' | 'hovered';
   parts: AgentLabelPart[];
   close: boolean;
+  size: AgentLabelSize;
+  opacity: number;
+}
+
+/** The name part's text: core's agentLabelOf (the Nickname, else the
+ *  character's name, as the agent card names it) without its Directory
+ *  fallback, the Directory being a part of its own. */
+export function agentLabelName(facts: AgentLabelFacts): string | null {
+  return agentLabelOf({ nickname: facts.nickname, characterName: facts.characterName });
 }
 
 /** What `facts`' label shows under `setting`, looked at as `look`; null = no label. */
@@ -82,17 +110,26 @@ export function agentLabelView(
   const lookedAt = look.hovered || look.selected;
   const form = lookedAt ? 'hovered' : 'resting';
   if (!lookedAt && (look.editing || !setting.resting.statuses.includes(facts.status))) return null;
+  const drawn = {
+    form,
+    size: setting.size,
+    opacity: lookedAt ? 1 : setting.restingOpacity / 100,
+  } as const;
   // A sub-agent's label only while it is looked at (its lead's already names
   // the subtask); a hovered sub-agent's lead steps aside so it isn't covered;
   // a resting label leaves the Done checkmark alone until it fades.
   if (look.subagentHovered || (!lookedAt && (facts.isSubagent || facts.checkmarkShowing))) {
-    return { form, parts: [], close: false };
+    return { ...drawn, parts: [], close: false };
   }
-  return {
-    form,
-    parts: PART_ORDER.filter((part) => hasPart(facts, part)),
-    close: look.selected && !facts.isSubagent,
-  };
+  const chosen = facts.isSubagent
+    ? SUBAGENT_PARTS
+    : lookedAt
+      ? setting.hovered.parts
+      : setting.resting.parts;
+  const parts = PART_ORDER.filter((part) => chosen.includes(part) && hasPart(facts, part));
+  // A resting label with nothing to show is no label at all.
+  if (!lookedAt && parts.length === 0) return null;
+  return { ...drawn, parts, close: look.selected && !facts.isSubagent };
 }
 
 /** Whether the agent has something to show in `part` (a part it lacks leaves no gap). */
@@ -107,7 +144,7 @@ function hasPart(facts: AgentLabelFacts, part: AgentLabelPart): boolean {
     case 'directory':
       return !!facts.directory;
     case 'name':
-      return !!facts.name;
+      return !!agentLabelName(facts);
     case 'branch':
       return !!facts.branch;
     case 'gauge':

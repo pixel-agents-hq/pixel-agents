@@ -23,6 +23,20 @@ function settingsOf(received: Json[]): Json {
   return settings;
 }
 
+const EVERY_PART = ['dot', 'name', 'teamRole', 'activity', 'directory', 'branch', 'gauge'];
+
+/** The setting resting in `statuses`, everything else at its default. */
+function restingIn(...statuses: string[]): Json {
+  return {
+    resting: { statuses, parts: EVERY_PART },
+    hovered: { parts: EVERY_PART },
+    size: 'normal',
+    restingOpacity: 75,
+  };
+}
+
+const DEFAULT = restingIn();
+
 function labelUpdates(received: Json[], from = 0): Json[] {
   return received.slice(from).filter((m) => m.type === 'agentLabelUpdated');
 }
@@ -30,18 +44,28 @@ function labelUpdates(received: Json[], from = 0): Json[] {
 describe('agent label setting: a fresh office', () => {
   const h = useStandaloneOffice({ name: 'pxl-agent-label' });
 
-  it('starts with no resting label in any status', () => {
-    expect(settingsOf(h.received).agentLabel).toEqual({ resting: { statuses: [] } });
+  it('starts with no resting label in any status, every part, the normal size, at 75%', () => {
+    expect(settingsOf(h.received).agentLabel).toEqual(DEFAULT);
   });
 
   it('saves a setting, tells every office, and hands it to the next one', async () => {
     const other = await h.connectOffice();
     const before = other.received.length;
-    const setting = { resting: { statuses: ['done', 'active'] } };
+    const setting = {
+      resting: { statuses: ['done', 'active'], parts: ['gauge', 'dot'] },
+      hovered: { parts: ['name', 'activity'] },
+      size: 'large',
+      restingOpacity: 50,
+    };
     h.send({ type: 'setAgentLabel', agentLabel: setting });
 
     // Canonical order, each office told: the sender and the other.
-    const canonical = { resting: { statuses: ['active', 'done'] } };
+    const canonical = {
+      resting: { statuses: ['active', 'done'], parts: ['dot', 'gauge'] },
+      hovered: { parts: ['name', 'activity'] },
+      size: 'large',
+      restingOpacity: 50,
+    };
     const heard = await waitFor(() => labelUpdates(other.received, before)[0], 'the broadcast');
     expect(heard.agentLabel).toEqual(canonical);
     await waitFor(() => labelUpdates(h.received)[0], 'the echo to the sender');
@@ -53,6 +77,10 @@ describe('agent label setting: a fresh office', () => {
 
   it.each([
     ['an unknown status', { resting: { statuses: ['active', 'sleeping'] } }],
+    ['an unknown part', { ...DEFAULT, resting: { statuses: [], parts: ['dot', 'avatar'] } }],
+    ['an unknown hovered part', { ...DEFAULT, hovered: { parts: ['portrait'] } }],
+    ['an unknown size', { ...DEFAULT, size: 'huge' }],
+    ['an opacity off the steps', { ...DEFAULT, restingOpacity: 0.75 }],
     ['statuses that are not a list', { resting: { statuses: 'active' } }],
     ['no resting form', {}],
     ['not an object', true],
@@ -63,27 +91,24 @@ describe('agent label setting: a fresh office', () => {
     h.send({ type: 'setAgentLabel', agentLabel });
 
     const answer = await waitFor(() => labelUpdates(h.received, before)[0], 'the answer');
-    expect(answer.agentLabel).toEqual({ resting: { statuses: [] } });
+    expect(answer.agentLabel).toEqual(DEFAULT);
     expect(labelUpdates(other.received, otherBefore)).toEqual([]);
     const next = await h.connectOffice();
-    expect(settingsOf(next.received).agentLabel).toEqual({ resting: { statuses: [] } });
+    expect(settingsOf(next.received).agentLabel).toEqual(DEFAULT);
   });
 
   it('refuses a read-only office, and tells it the setting that stands', async () => {
     const viewer = await h.connectOffice({ privileged: false });
     const before = viewer.received.length;
-    h.send(
-      { type: 'setAgentLabel', agentLabel: { resting: { statuses: ['active'] } } },
-      viewer.socket,
-    );
+    h.send({ type: 'setAgentLabel', agentLabel: restingIn('active') }, viewer.socket);
 
     const answer = await waitFor(
       () => viewer.received.slice(before).find((m) => m.type === 'settingsLoaded'),
       'the snap-back',
     );
-    expect(answer.agentLabel).toEqual({ resting: { statuses: [] } });
+    expect(answer.agentLabel).toEqual(DEFAULT);
     const next = await h.connectOffice();
-    expect(settingsOf(next.received).agentLabel).toEqual({ resting: { statuses: [] } });
+    expect(settingsOf(next.received).agentLabel).toEqual(DEFAULT);
   });
 });
 
@@ -100,16 +125,16 @@ describe('agent label setting: migrated from Always Show Labels on', () => {
   });
 
   it('rests in every status, as the flag drew labels', async () => {
-    expect(settingsOf(h.received).agentLabel).toEqual({
-      resting: { statuses: ['active', 'permissionRequest', 'waitingForInput', 'done'] },
-    });
+    expect(settingsOf(h.received).agentLabel).toEqual(
+      restingIn('active', 'permissionRequest', 'waitingForInput', 'done'),
+    );
     expect(settingsOf(h.received)).not.toHaveProperty('alwaysShowLabels');
 
     // The next write keeps the migrated setting and drops the old flag.
-    h.send({ type: 'setAgentLabel', agentLabel: { resting: { statuses: ['active'] } } });
+    h.send({ type: 'setAgentLabel', agentLabel: restingIn('active') });
     await waitFor(() => labelUpdates(h.received)[0], 'the echo');
     const stored = storedStandalone(h.home);
-    expect(stored.agentLabel).toEqual({ resting: { statuses: ['active'] } });
+    expect(stored.agentLabel).toEqual(restingIn('active'));
     expect(stored).not.toHaveProperty('alwaysShowLabels');
   });
 });
@@ -121,6 +146,23 @@ describe('agent label setting: migrated from Always Show Labels off', () => {
   });
 
   it('rests in no status', () => {
-    expect(settingsOf(h.received).agentLabel).toEqual({ resting: { statuses: [] } });
+    expect(settingsOf(h.received).agentLabel).toEqual(DEFAULT);
+  });
+});
+
+describe('agent label setting: saved before the parts, size and opacity existed', () => {
+  const h = useStandaloneOffice({
+    name: 'pxl-agent-label-statuses-only',
+    prepare: ({ home }) => {
+      fs.mkdirSync(path.dirname(configPath(home)), { recursive: true });
+      fs.writeFileSync(
+        configPath(home),
+        JSON.stringify({ standalone: { agentLabel: { resting: { statuses: ['done'] } } } }),
+      );
+    },
+  });
+
+  it('reads its statuses with the defaults for the rest', () => {
+    expect(settingsOf(h.received).agentLabel).toEqual(restingIn('done'));
   });
 });
