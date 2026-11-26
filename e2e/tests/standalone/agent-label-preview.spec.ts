@@ -1,7 +1,7 @@
 import type { Locator } from '@playwright/test';
 
 import { expect, test } from '../../fixtures/standalone';
-import { isSwitchOn, openSettings, settingsSwitch } from '../../helpers/webview';
+import { isSwitchOn, openSettings, setSettings, settingsSwitch } from '../../helpers/webview';
 
 /**
  * The agent label preview at the top of Settings → Agents → Agent Labels:
@@ -77,6 +77,29 @@ test.describe('Standalone / agent label preview', () => {
     await restIn(agents, 'Done', false);
     await expect(resting.getByText('Idle')).toHaveCount(0);
     await expect(hovered.getByText('Idle')).toBeVisible();
+  });
+});
+
+test.describe('Standalone / agent label preview, gauge only', () => {
+  test('a label whose only part is the context gauge is the bar alone, with no empty box @area:standalone', async ({
+    page,
+    standalone,
+  }) => {
+    void standalone;
+    await setSettings(page, {
+      labelsAtRest: ['Active'],
+      labelParts: { resting: ['Context Gauge'], hovered: ['Activity', 'Context Gauge'] },
+    });
+    const agents = await openSettings(page, 'agents');
+    const resting = sample(agents, 'resting');
+    const hovered = sample(agents, 'hovered');
+
+    // At rest: the gauge, and no box above it.
+    await expect(resting.getByTestId('context-gauge')).toBeVisible();
+    await expect(resting.getByTestId('agent-label-box')).toHaveCount(0);
+    // Hovered: the activity in its box, the gauge under it.
+    await expect(hovered.getByTestId('agent-label-box')).toContainText('Editing App.tsx');
+    await expect(hovered.getByTestId('context-gauge')).toBeVisible();
   });
 });
 

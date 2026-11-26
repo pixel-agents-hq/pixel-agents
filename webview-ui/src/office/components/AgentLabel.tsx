@@ -15,7 +15,12 @@ import {
   TEAM_LEAD_COLOR,
   TEAM_ROLE_COLOR,
 } from '../../constants.js';
-import { type AgentLabelFacts, agentLabelName, type AgentLabelView } from '../agentLabelView.js';
+import {
+  type AgentLabelFacts,
+  agentLabelHasBox,
+  agentLabelName,
+  type AgentLabelView,
+} from '../agentLabelView.js';
 import { ContextBar } from '../ContextBar.js';
 import { contextLeft } from '../contextGauge.js';
 
@@ -51,74 +56,79 @@ export function AgentLabel({
       className="flex flex-col items-center"
       style={{ opacity: view.opacity }}
     >
-      <div className="flex items-center border-border px-8 pt-2 pb-4 gap-5 pixel-panel whitespace-nowrap max-w-2xs">
-        {has('dot') && facts.dot && (
-          <span
-            className={`w-6 h-6 rounded-full shrink-0 ${facts.dot === 'active' ? 'pixel-pulse' : ''}`}
-            style={{ background: DOT_COLOR[facts.dot] }}
-          />
-        )}
-        <div className="flex flex-col gap-0 overflow-hidden">
-          {has('teamRole') && facts.teamRole && (
+      {agentLabelHasBox(view) && (
+        <div
+          data-testid="agent-label-box"
+          className="flex items-center border-border px-8 pt-2 pb-4 gap-5 pixel-panel whitespace-nowrap max-w-2xs"
+        >
+          {has('dot') && facts.dot && (
             <span
-              className="overflow-hidden text-ellipsis block leading-none"
-              style={{
-                fontSize: font.teamRole,
-                color: facts.teamRole.lead ? TEAM_LEAD_COLOR : TEAM_ROLE_COLOR,
-                fontWeight: facts.teamRole.lead ? 'bold' : undefined,
-              }}
-            >
-              {facts.teamRole.text}
-            </span>
+              className={`w-6 h-6 rounded-full shrink-0 ${facts.dot === 'active' ? 'pixel-pulse' : ''}`}
+              style={{ background: DOT_COLOR[facts.dot] }}
+            />
           )}
-          {has('activity') && (
-            <span
-              className="overflow-hidden text-ellipsis block leading-none"
-              style={{
-                fontSize: facts.isSubagent ? font.subagentActivity : font.activity,
-                fontStyle: facts.isSubagent ? 'italic' : undefined,
+          <div className="flex flex-col gap-0 overflow-hidden">
+            {has('teamRole') && facts.teamRole && (
+              <span
+                className="overflow-hidden text-ellipsis block leading-none"
+                style={{
+                  fontSize: font.teamRole,
+                  color: facts.teamRole.lead ? TEAM_LEAD_COLOR : TEAM_ROLE_COLOR,
+                  fontWeight: facts.teamRole.lead ? 'bold' : undefined,
+                }}
+              >
+                {facts.teamRole.text}
+              </span>
+            )}
+            {has('activity') && (
+              <span
+                className="overflow-hidden text-ellipsis block leading-none"
+                style={{
+                  fontSize: facts.isSubagent ? font.subagentActivity : font.activity,
+                  fontStyle: facts.isSubagent ? 'italic' : undefined,
+                }}
+              >
+                {facts.activity}
+              </span>
+            )}
+            {(origin.length > 0 || branch) && (
+              // `<directory> · <name> · <icon> <branch>`, each part when it has one.
+              <span
+                data-testid="agent-overlay-origin"
+                className="leading-none overflow-hidden text-ellipsis block"
+                style={{ fontSize: font.origin }}
+              >
+                {origin.join(' · ')}
+                {branch && (
+                  <>
+                    {origin.length > 0 && ' · '}
+                    <span data-testid="agent-overlay-worktree" className="inline-flex">
+                      <PixelIcon name="worktree" scale={1} />
+                    </span>{' '}
+                    {branch}
+                  </>
+                )}
+              </span>
+            )}
+          </div>
+          {view.close && onClose && (
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={(e) => {
+                e.stopPropagation();
+                onClose();
               }}
+              title="Close agent"
+              className="ml-2 shrink-0"
             >
-              {facts.activity}
-            </span>
-          )}
-          {(origin.length > 0 || branch) && (
-            // `<directory> · <name> · <icon> <branch>`, each part when it has one.
-            <span
-              data-testid="agent-overlay-origin"
-              className="leading-none overflow-hidden text-ellipsis block"
-              style={{ fontSize: font.origin }}
-            >
-              {origin.join(' · ')}
-              {branch && (
-                <>
-                  {origin.length > 0 && ' · '}
-                  <span data-testid="agent-overlay-worktree" className="inline-flex">
-                    <PixelIcon name="worktree" scale={1} />
-                  </span>{' '}
-                  {branch}
-                </>
-              )}
-            </span>
+              {/* The panel's padding favours the text (pb > pt) and the × fills
+                rows 1–5 of its grid: 3px lower centres it on the label line. */}
+              <PixelIcon name="close" className="translate-y-3" />
+            </Button>
           )}
         </div>
-        {view.close && onClose && (
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={(e) => {
-              e.stopPropagation();
-              onClose();
-            }}
-            title="Close agent"
-            className="ml-2 shrink-0"
-          >
-            {/* The panel's padding favours the text (pb > pt) and the × fills
-                rows 1–5 of its grid: 3px lower centres it on the label line. */}
-            <PixelIcon name="close" className="translate-y-3" />
-          </Button>
-        )}
-      </div>
+      )}
       {gauge && (
         <ContextBar
           used={used}
