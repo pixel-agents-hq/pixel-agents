@@ -39,6 +39,11 @@ import {
   mergePetSprites,
 } from './assetLoader.js';
 import {
+  characterSpritesMessage,
+  furnitureAssetsMessage,
+  petSpritesMessage,
+} from './assetMessages.js';
+import {
   type ExternalAssetEntry,
   externalAssetId,
   readConfig,
@@ -154,25 +159,9 @@ export class ExternalAssets {
   artMessages(): Array<Record<string, unknown>> {
     const { characters, pets, furniture } = this.assets;
     return [
-      { type: 'characterSpritesLoaded', characters: characters.characters },
-      ...(pets
-        ? [
-            {
-              type: 'petSpritesLoaded',
-              pets: pets.pets,
-              petNames: pets.manifests.map((m) => m.name),
-            },
-          ]
-        : []),
-      ...(furniture
-        ? [
-            {
-              type: 'furnitureAssetsLoaded',
-              catalog: furniture.catalog,
-              sprites: Object.fromEntries(furniture.sprites),
-            },
-          ]
-        : []),
+      { ...characterSpritesMessage(characters) },
+      ...(pets ? [{ ...petSpritesMessage(pets) }] : []),
+      ...(furniture ? [{ ...furnitureAssetsMessage(furniture) }] : []),
     ];
   }
 

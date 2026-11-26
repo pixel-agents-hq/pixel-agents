@@ -10,6 +10,11 @@ import { existingAgentNicknames, existingAgentWorktrees } from './agentMessages.
 import type { AgentRuntime } from './agentRuntime.js';
 import type { AgentStateStore } from './agentStateStore.js';
 import type { LoadedAssets, LoadedCharacterSprites, LoadedPetSprites } from './assetLoader.js';
+import {
+  characterSpritesMessage,
+  furnitureAssetsMessage,
+  petSpritesMessage,
+} from './assetMessages.js';
 import { cardOrderMessage, saveCardOrder } from './cardOrder.js';
 import {
   characterProfilesLoadedMessage,
@@ -749,14 +754,8 @@ function handleWebviewReady(send: WsSend, ctx: ClientMessageContext): void {
   send(characterProfilesLoadedMessage());
   send(recentCharactersMessage());
   if (cache) {
-    send({ type: 'characterSpritesLoaded', characters: cache.characters.characters });
-    if (cache.pets) {
-      send({
-        type: 'petSpritesLoaded',
-        pets: cache.pets.pets,
-        petNames: cache.pets.manifests.map((m) => m.name),
-      });
-    }
+    send({ ...characterSpritesMessage(cache.characters) });
+    if (cache.pets) send({ ...petSpritesMessage(cache.pets) });
     if (cache.floorTiles) {
       send({ type: 'floorTilesLoaded', sprites: cache.floorTiles });
     }
@@ -766,13 +765,7 @@ function handleWebviewReady(send: WsSend, ctx: ClientMessageContext): void {
     if (cache.carpetTiles) {
       send({ type: 'carpetTilesLoaded', sets: cache.carpetTiles });
     }
-    if (cache.furniture) {
-      send({
-        type: 'furnitureAssetsLoaded',
-        catalog: cache.furniture.catalog,
-        sprites: Object.fromEntries(cache.furniture.sprites),
-      });
-    }
+    if (cache.furniture) send({ ...furnitureAssetsMessage(cache.furniture) });
   }
   // 2b. The external assets that art came from, privileged offices only: a
   // view-only office sees the art, never the host's paths.
