@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom';
 import { INTRO_DIALOG_MENU_GAP_PX, INTRO_DIALOG_Z_INDEX } from '../constants.js';
 import { IntroOption, IntroOptions, IntroPanel } from './IntroOptions.js';
 import { Checkbox } from './ui/Checkbox.js';
-import { Modal } from './ui/Modal.js';
+import { ReadMoreButton, TermsModal } from './ui/ReadMore.js';
 
 export type IntroChoiceId = 'usage' | 'hooks' | 'mcp';
 
@@ -85,13 +85,10 @@ export function IntroChoices({
               <p className="text-sm m-0 mt-4 text-status-error">{option.error}</p>
             )}
             {/* Its own line at the card's foot, every card's at one height. */}
-            <button
-              type="button"
-              className="self-start mt-auto pt-8 p-0 bg-transparent border-0 text-sm text-accent hover:text-accent-bright cursor-pointer underline"
+            <ReadMoreButton
+              className="self-start mt-auto pt-8"
               onClick={() => setOpen(option.id)}
-            >
-              Read more
-            </button>
+            />
           </IntroPanel>
         ))}
       </div>
@@ -100,21 +97,14 @@ export function IntroChoices({
           page's top level, since the Intro's stack is transformed (a fixed box
           inside it would be its size, not the screen's). */}
       {createPortal(
-        <Modal
+        <TermsModal
           isOpen={opened !== undefined}
           onClose={() => setOpen(null)}
           title={opened?.label ?? ''}
+          disclosure={opened?.disclosure ?? ''}
           zIndex={INTRO_DIALOG_Z_INDEX + 1}
-          className="max-w-[560px]!"
-        >
-          <div data-testid="intro-choice-terms" className="px-10 pb-8">
-            {opened?.disclosure.split('\n\n').map((paragraph, i) => (
-              <p key={i} className="text-sm m-0 mt-8 leading-[1.4] text-text-muted">
-                {paragraph}
-              </p>
-            ))}
-          </div>
-        </Modal>,
+          testId="intro-choice-terms"
+        />,
         document.body,
       )}
 

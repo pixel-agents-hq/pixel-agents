@@ -28,8 +28,10 @@ import {
   isSwitchOn,
   openSettings,
   setSettings,
+  settingsReadMore,
   settingsRow,
   settingsSwitch,
+  settingsTerms,
 } from '../../helpers/webview';
 
 test.describe('Standalone / hooks', () => {
@@ -281,10 +283,10 @@ test.describe('Standalone / hooks consent', () => {
   /**
    * The Settings-checkbox route, for a user who left Live updates off: that
    * writes nothing to ~/.claude, the checkbox shows the ACTUAL install state (not the
-   * hooksEnabled preference, which still defaults true), turning it on shows
-   * the provider's own disclosure first, and Allow is the consent grant.
+   * hooksEnabled preference, which still defaults true), the provider's own
+   * disclosure is behind its Read more, and the switch is the consent grant.
    */
-  test('the hooks checkbox reflects install state, confirms with its disclosure, and Allow is the consent grant @area:standalone', async ({
+  test('the hooks checkbox reflects install state, its disclosure is behind Read more, and the switch is the consent grant @area:standalone', async ({
     page,
     standalone,
   }) => {
@@ -318,34 +320,35 @@ test.describe('Standalone / hooks consent', () => {
 
     expect(await isChecked()).toBe(false);
 
-    // Turning it on shows the provider's own terms first (the Intro's: the
-    // server's copy, so it ends on how to remove them), and Cancel installs
+    // Read more shows the provider's own terms (the Intro's: the server's
+    // copy, so it ends on how to remove them), to read and close: it installs
     // nothing.
-    const allow = page.getByRole('button', { name: 'Allow', exact: true });
-    await hooksCheckbox.click();
-    await expect(allow).toBeVisible();
+    await settingsReadMore(settingsPage, 'Instant Detection (Hooks)').click();
+    const terms = settingsTerms(page);
+    await expect(terms).toBeVisible();
     await expect(page.getByText('Live updates', { exact: true })).toBeVisible();
     await expect(
-      page.getByText('Remove them any time in Settings → Instant Detection (Hooks).'),
+      terms.getByText('Remove them any time in Settings → Instant Detection (Hooks).'),
     ).toBeVisible();
-    await page.getByRole('button', { name: 'Cancel', exact: true }).click();
-    await expect(allow).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Allow', exact: true })).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(terms).toBeHidden();
     await page.waitForTimeout(1_000);
     expect(await isChecked()).toBe(false);
     expect(fs.existsSync(settingsPath)).toBe(false);
     expect(readConsentFrom(standalone.tmpHome)).toBe(false);
 
-    // Allow IS the consent grant (the documented route after a decline).
+    // The switch IS the consent grant (the documented route after a decline):
+    // one click, no dialog.
     await hooksCheckbox.click();
-    await allow.click();
+    await expect(terms).toBeHidden();
 
     await expect.poll(() => readConsentFrom(standalone.tmpHome), { timeout: 15_000 }).toBe(true);
     await expect.poll(() => ourHookEventCount(standalone.tmpHome), { timeout: 15_000 }).toBe(12);
     await expect.poll(() => isChecked(), { timeout: 15_000 }).toBe(true);
 
-    // Turning it off asks nothing.
+    // Turning it off asks nothing either.
     await hooksCheckbox.click();
-    await expect(allow).toBeHidden();
     await expect.poll(() => ourHookEventCount(standalone.tmpHome), { timeout: 15_000 }).toBe(0);
     await expect.poll(() => isChecked(), { timeout: 15_000 }).toBe(false);
   });
@@ -453,7 +456,7 @@ test.describe('Standalone / Pixel Office MCP step alone', () => {
     const mcpRow = settingsSwitch(settingsPage, 'Pixel Office MCP');
     await expect(mcpRow).toBeVisible();
     await expect(settingsRow(settingsPage, 'Read-only')).toBeVisible();
-    // Off applies at once (no confirm).
+    // Off applies at once.
     await mcpRow.click();
     await expect.poll(() => readOfficeMcpConsent(standalone.tmpHome)).toBe('declined');
     await expect(settingsRow(settingsPage, 'Read-only')).toHaveCount(0);

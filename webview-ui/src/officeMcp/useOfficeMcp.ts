@@ -15,7 +15,7 @@ export interface OfficeMcpControls extends OfficeMcpEntry {
   answer: (choice: OfficeMcpChoice) => void;
   /** The tour closed. Sends nothing. */
   dismiss: () => void;
-  /** Settings: on (after the disclosure confirm) or off (revokes every agent's access). */
+  /** Settings: on (the switch is the consent) or off (revokes every agent's access). */
   setEnabled: (enabled: boolean) => void;
   setReadOnly: (readOnly: boolean) => void;
 }
