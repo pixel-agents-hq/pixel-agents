@@ -271,7 +271,7 @@ export interface StandaloneOfficeOptions {
   /** After the handshake, the office answers the MCP ask with allow. */
   grant?: boolean;
   /** The CLI the MCP writes agents' config files for, and the tutorial's
-   *  Guide is launched with. Default: Claude's. */
+   *  Guide and launch_agent's agents are launched with. Default: Claude's. */
   provider?: HookProvider;
   /** The office runs no terminals (`--no-terminal`). */
   noTerminal?: boolean;
@@ -615,7 +615,7 @@ export function useStandaloneOffice(options: StandaloneOfficeOptions = {}): Stan
                   store,
                   runtime,
                   ptyManager,
-                  provider: claudeProvider,
+                  provider: options.provider ?? claudeProvider,
                   mcp,
                   hostDirectories: directories,
                 },

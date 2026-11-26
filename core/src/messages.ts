@@ -43,7 +43,7 @@ export type ServerMessage =
   | OfficeAccess
   | SettingsLoaded
   | SoundUpdated
-  | BypassPermissionsUpdated
+  | PermissionModeUpdated
   | HooksStatus
   | HooksConsentRequest
   | OfficeMcpConsentRequest
@@ -117,7 +117,7 @@ export type ClientMessage =
   | SaveAreaMappings
   | SaveCardOrder
   | SetShowAreas
-  | SetBypassPermissions
+  | SetPermissionMode
   | SetShowHostDirectories
   | SetUploadDirectory
   | ReplayIntro
@@ -527,7 +527,8 @@ export interface SettingsLoaded {
   hooksEnabled: boolean;
   externalAssetDirectories: string[];
   showAreas: boolean;
-  bypassPermissions: boolean;
+  permissionMode: PermissionMode;
+  offeredPermissionModes: PermissionMode[];
   showHostDirectories: boolean;
   uploadDirectory?: string;
 }
@@ -539,15 +540,17 @@ export interface SoundSetting {
   permissionRequest: boolean;
 }
 
+export type PermissionMode = 'ask' | 'auto' | 'skip';
+
 export interface SoundUpdated {
   type: 'soundUpdated';
   soundEnabled: boolean;
   sound: SoundSetting;
 }
 
-export interface BypassPermissionsUpdated {
-  type: 'bypassPermissionsUpdated';
-  enabled: boolean;
+export interface PermissionModeUpdated {
+  type: 'permissionModeUpdated';
+  mode: PermissionMode;
 }
 
 export interface HooksStatus {
@@ -1075,9 +1078,9 @@ export interface SetShowAreas {
   enabled: boolean;
 }
 
-export interface SetBypassPermissions {
-  type: 'setBypassPermissions';
-  enabled: boolean;
+export interface SetPermissionMode {
+  type: 'setPermissionMode';
+  mode: PermissionMode;
 }
 
 export interface SetShowHostDirectories {

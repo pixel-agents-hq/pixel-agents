@@ -45,7 +45,7 @@ describe('FileStateAdapter', () => {
     adapter.setSetting('pixel-agents.lastSeenVersion', '1.3');
     adapter.setSetting('pixel-agents.alwaysShowLabels', true);
     adapter.setSetting('pixel-agents.watchAllSessions', true);
-    adapter.setSetting('pixel-agents.bypassPermissions', true);
+    adapter.setSetting('pixel-agents.permissionMode', 'auto');
 
     expect(adapter.getSetting('pixel-agents.soundEnabled', true)).toBe(false);
     expect(adapter.getSetting('pixel-agents.lastSeenVersion', '')).toBe('1.3');
@@ -59,19 +59,19 @@ describe('FileStateAdapter', () => {
     expect(adapter.getSetting('pixel-agents.hooksEnabled', true)).toBe(true);
     setHooksEnabled('claude', false);
     expect(getHooksEnabled('claude')).toBe(false);
-    expect(adapter.getSetting('pixel-agents.bypassPermissions', false)).toBe(true);
+    expect(adapter.getSetting('pixel-agents.permissionMode', 'ask')).toBe('auto');
   });
 
-  it('defaults bypassPermissions to off and keeps it per-namespace', () => {
+  it('defaults the Permission mode to ask and keeps it per-namespace', () => {
     const vscode = new FileStateAdapter({ namespace: 'vscode' });
     const standalone = new FileStateAdapter({ namespace: 'standalone' });
 
-    expect(standalone.getSetting('pixel-agents.bypassPermissions', true)).toBe(false);
+    expect(standalone.getSetting('pixel-agents.permissionMode', 'skip')).toBe('ask');
 
-    standalone.setSetting('pixel-agents.bypassPermissions', true);
+    standalone.setSetting('pixel-agents.permissionMode', 'skip');
 
-    expect(standalone.getSetting('pixel-agents.bypassPermissions', false)).toBe(true);
-    expect(vscode.getSetting('pixel-agents.bypassPermissions', true)).toBe(false);
+    expect(standalone.getSetting('pixel-agents.permissionMode', 'ask')).toBe('skip');
+    expect(vscode.getSetting('pixel-agents.permissionMode', 'skip')).toBe('ask');
   });
 
   it('vscode and standalone namespaces are isolated in config.json', () => {

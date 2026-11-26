@@ -24,14 +24,24 @@ export interface WebviewSettings {
   alwaysShowLabels?: boolean;
   ghostHeadlessAgents?: boolean;
   debugView?: boolean;
-  /** Persisted permission posture the host applies to every launch. */
-  bypassPermissions?: boolean;
+  /** The host's Permission mode, applied to every launch. */
+  permissionMode?: PermissionModeSetting;
   /** Standalone: list the server's start directory in the launch drawer. */
   showStartDirectory?: boolean;
 }
 
-/** Settings row name of the persistent skip-permissions switch. */
-export const SKIP_PERMISSIONS_LABEL = 'Skip Permissions';
+/** A Permission mode, as the Settings row's options name them. */
+export type PermissionModeSetting = 'ask' | 'auto' | 'skip';
+
+/** Settings row name of the Permission mode choice. */
+export const PERMISSION_MODE_LABEL = 'Permission Mode';
+
+/** Each Permission mode's option in that row. */
+export const PERMISSION_MODE_OPTION: Readonly<Record<PermissionModeSetting, string>> = {
+  ask: 'Ask',
+  auto: 'Auto',
+  skip: 'Skip',
+};
 
 /** Settings row name of standalone's host-Directory switch. */
 export const SHOW_START_DIRECTORY_LABEL = 'Show Start Directory';
@@ -587,7 +597,7 @@ export const SETTING_CATEGORY: Readonly<Record<string, SettingsCategoryId>> = {
   'Music Player': 'general',
   'Show Areas': 'general',
   'Display Headless as Ghosts': 'general',
-  [SKIP_PERMISSIONS_LABEL]: 'agents',
+  [PERMISSION_MODE_LABEL]: 'agents',
   'Watch All Sessions': 'agents',
   [SHOW_START_DIRECTORY_LABEL]: 'agents',
   'Show Workspace Folders': 'agents',
@@ -724,6 +734,23 @@ async function setSwitch(window: Locator, name: string, on: boolean): Promise<vo
   if ((await isSwitchOn(toggle)) !== on) await toggle.click();
 }
 
+async function setChoice(window: Locator, name: string, option: string): Promise<void> {
+  const page = await openSettingsCategory(window, categoryOf(name));
+  const choice = settingsRow(page, name).getByRole('radio', { name: option, exact: true });
+  await expect(choice).toBeVisible({ timeout: WEBVIEW_TIMEOUT_MS });
+  if ((await choice.getAttribute('aria-checked')) !== 'true') await choice.click();
+}
+
+/** The option a Settings choice row has lit, by its label, without changing it. */
+export async function getSettingChoice(frame: WebviewSurface, name: string): Promise<string> {
+  const row = await openSettingsRow(frame, name);
+  const lit = row.getByRole('radio', { checked: true });
+  await expect(lit).toHaveCount(1, { timeout: WEBVIEW_TIMEOUT_MS });
+  const label = (await lit.textContent())?.trim() ?? '';
+  await closeSettings(frame);
+  return label;
+}
+
 /**
  * Read the state of a Settings switch without changing it.
  * Used by the settings-persistence test to assert state survives a panel reload.
@@ -753,8 +780,8 @@ export async function setSettings(frame: WebviewSurface, settings: WebviewSettin
   if (settings.debugView !== undefined) {
     await setSwitch(window, 'Debug View', settings.debugView);
   }
-  if (settings.bypassPermissions !== undefined) {
-    await setSwitch(window, SKIP_PERMISSIONS_LABEL, settings.bypassPermissions);
+  if (settings.permissionMode !== undefined) {
+    await setChoice(window, PERMISSION_MODE_LABEL, PERMISSION_MODE_OPTION[settings.permissionMode]);
   }
   if (settings.showStartDirectory !== undefined) {
     await setSwitch(window, SHOW_START_DIRECTORY_LABEL, settings.showStartDirectory);

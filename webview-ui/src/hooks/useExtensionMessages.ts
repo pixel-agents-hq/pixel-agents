@@ -11,6 +11,7 @@ import type {
   LayoutBuildout,
   WorktreeSummary,
 } from '../../../core/src/messages.js';
+import { isPermissionMode, type PermissionMode } from '../../../core/src/permissionMode.js';
 import { handleCastMessage } from '../characters/castMessages.js';
 import { castStore } from '../characters/castStore.js';
 import { startOfficeSync } from '../characters/officeSprites.js';
@@ -196,9 +197,11 @@ interface ExtensionMessageState {
   setAreaMappings: (m: Record<string, string[]>) => void;
   showAreas: boolean;
   setShowAreas: (v: boolean) => void;
-  /** Persisted permission posture for this host; the host applies it at launch. */
-  bypassPermissions: boolean;
-  setBypassPermissions: (v: boolean) => void;
+  /** The host's persisted Permission mode; the host applies it at launch. */
+  permissionMode: PermissionMode;
+  setPermissionMode: (v: PermissionMode) => void;
+  /** The modes the host's CLI can launch in (no auto for one without it). */
+  offeredPermissionModes: readonly PermissionMode[];
   /** Whether the host lists its own Directories (workspace folders / start directory). */
   showHostDirectories: boolean;
   setShowHostDirectories: (v: boolean) => void;
@@ -293,7 +296,10 @@ export function useExtensionMessages(
   const consentRequest = consentQueue[0] ?? null;
   const [areaMappings, setAreaMappings] = useState<Record<string, string[]>>({});
   const [showAreas, setShowAreas] = useState(false);
-  const [bypassPermissions, setBypassPermissions] = useState(false);
+  const [permissionMode, setPermissionMode] = useState<PermissionMode>('ask');
+  const [offeredPermissionModes, setOfferedPermissionModes] = useState<readonly PermissionMode[]>(
+    [],
+  );
   const [showHostDirectories, setShowHostDirectories] = useState(false);
   const [uploadDirectory, setUploadDirectory] = useState<{ path: string } | null>(null);
   // Never sent under VS Code, so it stays false there.
@@ -956,8 +962,11 @@ export function useExtensionMessages(
         if (typeof msg.showAreas === 'boolean') {
           setShowAreas(msg.showAreas as boolean);
         }
-        if (typeof msg.bypassPermissions === 'boolean') {
-          setBypassPermissions(msg.bypassPermissions as boolean);
+        if (isPermissionMode(msg.permissionMode)) {
+          setPermissionMode(msg.permissionMode);
+        }
+        if (Array.isArray(msg.offeredPermissionModes)) {
+          setOfferedPermissionModes(msg.offeredPermissionModes.filter(isPermissionMode));
         }
         if (typeof msg.showHostDirectories === 'boolean') {
           setShowHostDirectories(msg.showHostDirectories as boolean);
@@ -977,11 +986,11 @@ export function useExtensionMessages(
       } else if (msg.type === 'soundUpdated') {
         // This office's change, another office's, or a refused one put back.
         applySoundSettings(msg.soundEnabled, msg.sound);
-      } else if (msg.type === 'bypassPermissionsUpdated') {
-        // Another office (or this one) changed the host's posture: every launch
-        // uses it, so the Settings toggle must show it.
-        if (typeof msg.enabled === 'boolean') {
-          setBypassPermissions(msg.enabled);
+      } else if (msg.type === 'permissionModeUpdated') {
+        // Another office (or this one) changed the host's Permission mode:
+        // every launch uses it, so the Settings row must show it.
+        if (isPermissionMode(msg.mode)) {
+          setPermissionMode(msg.mode);
         }
       } else if (msg.type === 'hooksStatus') {
         if (typeof msg.installed === 'boolean' && typeof msg.providerId === 'string') {
@@ -1157,8 +1166,9 @@ export function useExtensionMessages(
     setAreaMappings,
     showAreas,
     setShowAreas,
-    bypassPermissions,
-    setBypassPermissions,
+    permissionMode,
+    setPermissionMode,
+    offeredPermissionModes,
     showHostDirectories,
     setShowHostDirectories,
     uploadDirectory,

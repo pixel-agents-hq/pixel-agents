@@ -215,11 +215,11 @@ describe('launch_agent (composed server, mock-claude in a PTY)', () => {
     expect(h.store.size).toBe(before);
   });
 
-  it('bypassPermissions launches only while the office allows skipping permissions', async () => {
+  it("bypassPermissions launches only while the office's Permission mode is skip", async () => {
     const { client } = await caller();
-    send({ type: 'setBypassPermissions', enabled: true });
+    send({ type: 'setPermissionMode', mode: 'skip' });
     await waitFor(
-      () => h.received.some((m) => m.type === 'bypassPermissionsUpdated' && m.enabled === true),
+      () => h.received.some((m) => m.type === 'permissionModeUpdated' && m.mode === 'skip'),
       'the setting',
     );
     const reply = await launched(client, {

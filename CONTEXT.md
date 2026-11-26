@@ -58,6 +58,10 @@ _Avoid_: inline teammate, tmux teammate, session teammate (former run-style dist
 Start a new agent from the office.
 _Avoid_: spawn (that's the character-level visual event), create
 
+**Permission mode**:
+How much the agents launched from the office ask before they act: ask (the CLI's own default), auto (the CLI decides, still asking before risky actions) or skip (never asks). One setting for every launch; the Tutorial's Guide always launches in auto.
+_Avoid_: skip permissions (that's one mode), bypass, posture
+
 **Directory**:
 A named filesystem location agents can be launched into. Directories come from two sources: defined by the user in the office, or contributed by the host — VS Code contributes its workspace folders, standalone contributes the directory the server was started from. Host-contributed directories cannot be edited in the office.
 _Avoid_: folder, workspace folder (that's the VS Code-contributed source, not the concept), project (everyday speech for one, as in a headline like the Tutorial's "Add a project"; never as the term)

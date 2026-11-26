@@ -1,0 +1,47 @@
+/**
+ * The Permission mode (glossary): how much the agents launched from the office
+ * ask before they act. One per-host setting for every launch and resume; the
+ * provider's declarations map it onto its CLI.
+ */
+
+import type { PermissionMode } from './messages.js';
+import type { HookProvider } from './provider.js';
+
+export type { PermissionMode };
+
+/** A host that has chosen nothing launches in the CLI's own default. */
+export const DEFAULT_PERMISSION_MODE: PermissionMode = 'ask';
+
+const PERMISSION_MODES: readonly PermissionMode[] = ['ask', 'auto', 'skip'];
+
+export function isPermissionMode(value: unknown): value is PermissionMode {
+  return PERMISSION_MODES.includes(value as PermissionMode);
+}
+
+type ProviderModes = Pick<HookProvider, 'autoPermissionMode' | 'bypassPermissionMode'>;
+
+/** The modes a provider's launches can run in, in the order Settings offers
+ *  them: ask always, auto only when it declares an auto mode, skip only when
+ *  it declares a skip mode. */
+export function offeredPermissionModes(provider: ProviderModes): PermissionMode[] {
+  return PERMISSION_MODES.filter(
+    (mode) =>
+      mode === 'ask' ||
+      (mode === 'auto' && provider.autoPermissionMode !== undefined) ||
+      (mode === 'skip' && provider.bypassPermissionMode !== undefined),
+  );
+}
+
+/** What a launch in `mode` passes to the provider's `buildLaunchCommand`: ask
+ *  adds nothing, auto is its auto mode, skip its skip flag. A mode the
+ *  provider does not offer launches as ask. */
+export function launchPermissions(
+  provider: ProviderModes,
+  mode: PermissionMode,
+): { bypassPermissions: boolean; permissionMode?: string } {
+  if (!offeredPermissionModes(provider).includes(mode)) return { bypassPermissions: false };
+  if (mode === 'skip') return { bypassPermissions: true };
+  if (mode === 'auto')
+    return { bypassPermissions: false, permissionMode: provider.autoPermissionMode };
+  return { bypassPermissions: false };
+}

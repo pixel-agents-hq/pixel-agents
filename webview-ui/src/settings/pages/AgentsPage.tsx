@@ -5,6 +5,7 @@ import { isBrowserRuntime } from '../../runtime.js';
 import { transport } from '../../transport/index.js';
 import { SettingRow, SwitchRow } from '../rows.js';
 import type { SettingsPageProps } from '../settingsEnv.js';
+import { type PermissionModeChoice, PermissionModeRow } from './PermissionModeRow.js';
 
 /** A setting the office holds and toggles. */
 interface Toggle {
@@ -14,8 +15,8 @@ interface Toggle {
 
 /** Agents' part of the office. */
 export interface AgentsEnv {
-  /** The permission posture the host applies to every launch from here. */
-  bypassPermissions: Toggle;
+  /** The Permission mode the host applies to every launch from here. */
+  permissionMode: PermissionModeChoice;
   watchAllSessions: Toggle;
   /** Whether the launch drawer lists the host's own Directories. */
   showHostDirectories: Toggle;
@@ -30,15 +31,7 @@ export function AgentsPage({ env }: SettingsPageProps) {
   const a = env.agents;
   return (
     <>
-      {/* Set once instead of per launch: while on, the host adds the CLI's
-          skip-permissions flag to every agent it launches. */}
-      <SwitchRow
-        name="Skip Permissions"
-        warning
-        description="Agents launched from the office run every tool without asking first. Only for work you trust."
-        checked={a.bypassPermissions.on}
-        onChange={a.bypassPermissions.toggle}
-      />
+      <PermissionModeRow choice={a.permissionMode} />
       <SwitchRow
         name="Watch All Sessions"
         description="Bring in sessions started anywhere on this machine, not only in the office's folders."

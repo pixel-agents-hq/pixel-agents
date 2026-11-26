@@ -2,8 +2,8 @@
  * The tutorial on the standalone surface: the Guide is launched like any drawer
  * launch (launchIntoDirectory) into the start Directory, with the Pixel Office
  * MCP, the greeter's look and its first message, in the provider's auto
- * permission mode (else the CLI's default one), never with prompts skipped
- * whatever the office's skip-permissions setting (the tutorial's ask promises
+ * permission mode (else the office's Permission mode, skip launched as ask),
+ * never with prompts skipped whatever the office's mode (the tutorial's ask promises
  * the CLI still asks before anything risky), on the provider's most capable
  * model, and ended as its card's ×.
  */
