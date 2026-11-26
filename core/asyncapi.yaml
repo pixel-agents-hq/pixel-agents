@@ -123,7 +123,7 @@ components:
         - $ref: '#/components/schemas/OfficeAccess'
         - $ref: '#/components/schemas/SettingsLoaded'
         - $ref: '#/components/schemas/SoundUpdated'
-        - $ref: '#/components/schemas/BypassPermissionsUpdated'
+        - $ref: '#/components/schemas/PermissionModeUpdated'
         - $ref: '#/components/schemas/HooksStatus'
         - $ref: '#/components/schemas/HooksConsentRequest'
         # Pixel Office MCP (consent + settings)
@@ -206,7 +206,7 @@ components:
         - $ref: '#/components/schemas/SaveAreaMappings'
         - $ref: '#/components/schemas/SaveCardOrder'
         - $ref: '#/components/schemas/SetShowAreas'
-        - $ref: '#/components/schemas/SetBypassPermissions'
+        - $ref: '#/components/schemas/SetPermissionMode'
         - $ref: '#/components/schemas/SetShowHostDirectories'
         - $ref: '#/components/schemas/SetUploadDirectory'
         - $ref: '#/components/schemas/ReplayIntro'
@@ -969,7 +969,8 @@ components:
         - hooksEnabled
         - externalAssetDirectories
         - showAreas
-        - bypassPermissions
+        - permissionMode
+        - offeredPermissionModes
         - showHostDirectories
       properties:
         type:
@@ -996,11 +997,16 @@ components:
             type: string
         showAreas:
           type: boolean
-        bypassPermissions:
-          type: boolean
+        permissionMode:
+          $ref: '#/components/schemas/PermissionMode'
+        offeredPermissionModes:
+          type: array
+          items:
+            $ref: '#/components/schemas/PermissionMode'
           description: >-
-            Persistent per-host permission posture. While true, every launch on
-            this host runs the CLI with its skip-permissions flag.
+            The permission modes the launching provider can run, in the order
+            Settings offers them: ask always, auto only when it declares an
+            auto mode, skip only when it declares a skip mode.
         showHostDirectories:
           type: boolean
           description: >-
@@ -1033,21 +1039,32 @@ components:
         sound:
           $ref: '#/components/schemas/SoundSetting'
 
-    BypassPermissionsUpdated:
+    PermissionMode:
       description: |
-        The host's skip-permissions posture changed (an accepted
-        `setBypassPermissions`). Broadcast to every connected office, the one
-        that sent it included, so every Settings toggle shows the posture the
-        next launch will actually use. `enabled` is the persisted value read
-        back after the write, not an echo of the request.
+        How much the agents launched from the office ask before they act,
+        one setting per host for every launch and resume (the Tutorial's
+        Guide excepted, always auto): `ask` adds nothing to the launch (the
+        CLI's own default), `auto` is the provider's auto mode (the CLI
+        decides, still asking before risky actions), `skip` its skip mode
+        (never asks).
+      type: string
+      enum: [ask, auto, skip]
+
+    PermissionModeUpdated:
+      description: |
+        The host's permission mode changed (an accepted `setPermissionMode`).
+        Broadcast to every connected office, the one that sent it included,
+        so every Settings window shows the mode the next launch will actually
+        use. `mode` is the persisted value read back after the write, not an
+        echo of the request.
       type: object
       additionalProperties: false
-      required: [type, enabled]
+      required: [type, mode]
       properties:
         type:
-          const: bypassPermissionsUpdated
-        enabled:
-          type: boolean
+          const: permissionModeUpdated
+        mode:
+          $ref: '#/components/schemas/PermissionMode'
 
     HooksStatus:
       description: |
@@ -2641,18 +2658,19 @@ components:
           type: boolean
           description: The user confirmed closing it with a command running.
 
-    SetBypassPermissions:
+    SetPermissionMode:
       description: >-
-        Persist the host's skip-permissions posture. Applied host-side when
-        building the launch command; never sent per launch.
+        Persist the host's permission mode. Applied host-side when building
+        every launch command; never sent per launch. A mode the launching
+        provider does not offer is ignored.
       type: object
       additionalProperties: false
-      required: [type, enabled]
+      required: [type, mode]
       properties:
         type:
-          const: setBypassPermissions
-        enabled:
-          type: boolean
+          const: setPermissionMode
+        mode:
+          $ref: '#/components/schemas/PermissionMode'
 
     SetShowHostDirectories:
       description: >-

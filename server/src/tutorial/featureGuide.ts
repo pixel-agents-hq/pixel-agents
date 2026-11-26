@@ -145,7 +145,9 @@ export const FEATURE_GUIDE: readonly FeatureGuideTopic[] = [
       'page (a phone, a narrow VS Code panel) it fills the screen: the categories first, then a page with Back. ' +
       'General: Sound Notifications, and under it Chime Volume (moving it plays the chime once at the new volume) and ' +
       'a switch per moment (Turn Done, Waiting for Input, Permission Request), Music Player, Show Areas (once the layout has Areas), Display Headless as Ghosts ' +
-      "(VS Code). Agents: Skip Permissions (launches skip Claude Code's permission prompts — a warning sign marks it), " +
+      '(VS Code). Agents: Permission Mode, for every launch and resume from the office (Ask: the CLI asks as it ' +
+      'always does; Auto: safe actions go through, risky ones still ask; Skip: never asks — a warning sign marks it; ' +
+      "the tutorial's Guide always runs in Auto), " +
       "Watch All Sessions, Show Start Directory / Show Workspace Folders (the host's own folders in the launch " +
       'drawer), Save Sent Files To (standalone), Always Show Labels. Claude Code: Instant Detection (Hooks: Claude Code ' +
       'tells the office what happens instead of the office reading transcripts) and Usage Bars; each says under it ' +

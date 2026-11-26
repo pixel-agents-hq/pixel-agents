@@ -1,6 +1,7 @@
 import type { StateAdapter } from '../../core/src/adapter.js';
 import type { Directory, SetSound, SetSoundEnabled } from '../../core/src/messages.js';
 import { rosterPick } from '../../core/src/paletteUtils.js';
+import { offeredPermissionModes, type PermissionMode } from '../../core/src/permissionMode.js';
 import type { HookProvider } from '../../core/src/provider.js';
 import { resendAgentActivity } from './agentActivityResend.js';
 import { buildAgentDiagnostics } from './agentDiagnostics.js';
@@ -54,9 +55,10 @@ import { handleSoundMessage, soundSettingsOf } from './soundMessages.js';
 import { parseUploadDirectory, resolveUploadDirectory } from './terminal/fileUploads.js';
 import { closeStandaloneAgent } from './terminal/standaloneClose.js';
 import {
-  KEY_BYPASS_PERMISSIONS,
+  KEY_PERMISSION_MODE,
   launchIntoDirectory,
   type LaunchOutcome,
+  permissionModeOf,
   resumeInDirectory,
   type StandaloneLaunchDeps,
 } from './terminal/standaloneLaunches.js';
@@ -262,7 +264,7 @@ export function handleClientMessage(
     case 'launchAgent': {
       // Standalone can launch: the agent runs in a server-side PTY streamed to
       // the browser drawer (a shell running as the operator -- privileged, like
-      // every message past the read-only gate above). Permission posture is a
+      // every message past the read-only gate above). The Permission mode is a
       // persisted per-host setting, never a per-launch field: the client sends
       // only where to launch (no directoryPath = the server cwd).
       if (!runtime || !ctx.ptyManager) break;
@@ -589,16 +591,15 @@ export function handleClientMessage(
       break;
     }
 
-    case 'setBypassPermissions': {
-      if (typeof msg.enabled !== 'boolean' || !adapter) break;
-      adapter.setSetting(KEY_BYPASS_PERMISSIONS, msg.enabled);
-      // Every launch reads the persisted posture, so every office must show it:
-      // a second tab still reading "off" would launch with the flag regardless.
+    case 'setPermissionMode': {
+      // Only a mode the launching provider offers (no auto for a CLI without one).
+      if (!adapter || !offeredPermissionModes(claudeProvider).includes(msg.mode as PermissionMode))
+        break;
+      adapter.setSetting(KEY_PERMISSION_MODE, msg.mode);
+      // Every launch reads the persisted mode, so every office must show it:
+      // a second tab still reading "ask" would launch in skip regardless.
       // Published as read back, so a failed write shows the truth, not the ask.
-      store.broadcast({
-        type: 'bypassPermissionsUpdated',
-        enabled: adapter.getSetting(KEY_BYPASS_PERMISSIONS, false),
-      });
+      store.broadcast({ type: 'permissionModeUpdated', mode: permissionModeOf(adapter) });
       break;
     }
 
@@ -973,7 +974,8 @@ function settingsSnapshot(adapter: StateAdapter | undefined) {
     hooksEnabled: getHooksEnabled(claudeProvider.id),
     externalAssetDirectories: readConfig().externalAssetDirectories,
     showAreas: adapter?.getSetting(KEY_SHOW_AREAS, false) ?? false,
-    bypassPermissions: adapter?.getSetting(KEY_BYPASS_PERMISSIONS, false) ?? false,
+    permissionMode: permissionModeOf(adapter),
+    offeredPermissionModes: offeredPermissionModes(claudeProvider),
     showHostDirectories: adapter?.getSetting(KEY_SHOW_HOST_DIRECTORIES, false) ?? false,
     uploadDirectory: uploadDirectoryOf(adapter),
   } as const;
@@ -1022,7 +1024,7 @@ function refuseReadOnly(
     case 'setGhostHeadlessAgents':
     case 'setWatchAllSessions':
     case 'setShowAreas':
-    case 'setBypassPermissions':
+    case 'setPermissionMode':
     case 'setShowHostDirectories':
     case 'setUploadDirectory':
       send(settingsSnapshot(ctx.store.getAdapter()));

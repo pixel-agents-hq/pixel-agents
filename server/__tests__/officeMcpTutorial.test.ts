@@ -33,12 +33,12 @@ function floorLayout(): Json {
   };
 }
 
-/** Turn the office's Skip Permissions on, as Settings does, and wait for it. */
+/** Choose the office's Permission mode skip, as Settings does, and wait for it. */
 async function skipPermissions(h: ReturnType<typeof useStandaloneOffice>): Promise<void> {
-  h.send({ type: 'setBypassPermissions', enabled: true });
+  h.send({ type: 'setPermissionMode', mode: 'skip' });
   await waitFor(
-    () => h.received.find((m) => m.type === 'bypassPermissionsUpdated' && m.enabled === true),
-    'Skip Permissions to be on',
+    () => h.received.find((m) => m.type === 'permissionModeUpdated' && m.mode === 'skip'),
+    'the Permission mode to be skip',
   );
 }
 
@@ -149,7 +149,7 @@ describe('the tutorial (composed server, the Guide in a PTY)', () => {
     expect(run.finished).toBe(false);
   });
 
-  it("launches the Guide in auto mode, never skipping prompts, while the office's Skip Permissions is on", async () => {
+  it("launches the Guide in auto mode, never skipping prompts, while the office's Permission mode is skip", async () => {
     await skipPermissions(h);
     const { start } = await startGuide();
     expect(start.args[start.args.indexOf('--permission-mode') + 1]).toBe('auto');
@@ -312,7 +312,7 @@ describe('the tutorial with a CLI that declares no auto permission mode', () => 
     provider: { ...claudeProvider, autoPermissionMode: undefined },
   });
 
-  it("launches the Guide in the CLI's default mode, never skipping prompts, while the office's Skip Permissions is on", async () => {
+  it("launches the Guide in the CLI's default mode, never skipping prompts, while the office's Permission mode is skip", async () => {
     await skipPermissions(h);
     await h.answer('allow');
     await waitFor(

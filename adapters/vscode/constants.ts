@@ -20,7 +20,7 @@ export const GLOBAL_KEY_ALWAYS_SHOW_LABELS = 'pixel-agents.alwaysShowLabels';
 export const GLOBAL_KEY_GHOST_HEADLESS_AGENTS = 'pixel-agents.ghostHeadlessAgents';
 export const GLOBAL_KEY_WATCH_ALL_SESSIONS = 'pixel-agents.watchAllSessions';
 export const GLOBAL_KEY_SHOW_AREAS = 'pixel-agents.showAreas';
-export const GLOBAL_KEY_BYPASS_PERMISSIONS = 'pixel-agents.bypassPermissions';
+export const GLOBAL_KEY_PERMISSION_MODE = 'pixel-agents.permissionMode';
 export const GLOBAL_KEY_SHOW_HOST_DIRECTORIES = 'pixel-agents.showHostDirectories';
 
 /**

@@ -66,7 +66,7 @@ The VS Code extension and the standalone CLI can run side by side: both share th
 2. Open the **Pixel Agents** panel beside the terminal.
 3. Click **+** (bottom left) to open its drawer of **Directories**, then click one to launch Claude Code in it. The drawer is empty at first: turn on **Settings → Show Workspace Folders**, or add a folder with **+ Directory** (see [Directories](#directories) below).
 
-To use Claude with `--dangerously-skip-permissions`, turn on **Settings → Skip Permissions**. It stays on for every agent launched from that host until you turn it off. Only use this when you accept the security implications.
+Choose how much agents ask before they act in **Settings → Agents → Permission Mode**: **Ask** (Claude Code's own default), **Auto** (safe actions go through, risky ones still ask) or **Skip** (`--dangerously-skip-permissions`: never asks). It applies to every agent launched or resumed from that host until you change it. Only use Skip when you accept the security implications.
 
 Pixel Agents also detects Claude sessions started outside the extension. Turn on **Settings → Watch All Sessions** to include sessions from other workspaces.
 

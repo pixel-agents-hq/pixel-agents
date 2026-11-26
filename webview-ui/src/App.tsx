@@ -162,8 +162,9 @@ function App() {
     setAreaMappings,
     showAreas,
     setShowAreas,
-    bypassPermissions,
-    setBypassPermissions,
+    permissionMode,
+    setPermissionMode,
+    offeredPermissionModes,
     showHostDirectories,
     setShowHostDirectories,
     uploadDirectory,
@@ -1156,12 +1157,12 @@ function App() {
               },
             },
             agents: {
-              bypassPermissions: {
-                on: bypassPermissions,
-                toggle: () => {
-                  const newVal = !bypassPermissions;
-                  setBypassPermissions(newVal);
-                  transport.send({ type: 'setBypassPermissions', enabled: newVal });
+              permissionMode: {
+                mode: permissionMode,
+                offered: offeredPermissionModes,
+                choose: (mode) => {
+                  setPermissionMode(mode);
+                  transport.send({ type: 'setPermissionMode', mode });
                 },
               },
               watchAllSessions: {

@@ -258,23 +258,24 @@ describe('configPersistence: areas', () => {
       expect(cfg.standalone.areaMappings).toEqual({});
     });
 
-    it('defaults bypassPermissions off and coerces a non-boolean back to it', () => {
-      expect(readConfig().standalone.bypassPermissions).toBe(false);
+    it('defaults the Permission mode to ask, reading an older Skip Permissions flag as skip', () => {
+      expect(readConfig().standalone.permissionMode).toBe('ask');
 
       const configDir = path.join(tempHome, '.pixel-agents');
       fs.mkdirSync(configDir, { recursive: true });
       fs.writeFileSync(
         path.join(configDir, 'config.json'),
         JSON.stringify({
-          vscode: { bypassPermissions: 'sure' },
+          vscode: { bypassPermissions: 'sure', permissionMode: 'yolo' },
           standalone: { bypassPermissions: true },
         }),
         'utf-8',
       );
 
       const cfg = readConfig();
-      expect(cfg.vscode.bypassPermissions).toBe(false);
-      expect(cfg.standalone.bypassPermissions).toBe(true);
+      expect(cfg.vscode.permissionMode).toBe('ask');
+      expect(cfg.standalone.permissionMode).toBe('skip');
+      expect(cfg.standalone).not.toHaveProperty('bypassPermissions');
     });
 
     it('defaults the Directory tier to an empty list', () => {

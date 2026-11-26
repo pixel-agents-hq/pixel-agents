@@ -6,6 +6,13 @@ import * as vscode from 'vscode';
 import type { StateAdapter } from '../../core/src/adapter.js';
 import type { Directory } from '../../core/src/messages.js';
 import { rosterPick } from '../../core/src/paletteUtils.js';
+import {
+  DEFAULT_PERMISSION_MODE,
+  isPermissionMode,
+  launchPermissions,
+  offeredPermissionModes,
+  type PermissionMode,
+} from '../../core/src/permissionMode.js';
 import type { HookProvider } from '../../core/src/provider.js';
 import { buildAgentDiagnostics } from '../../server/src/agentDiagnostics.js';
 import { agentCreatedMessage } from '../../server/src/agentMessages.js';
@@ -103,9 +110,9 @@ import {
   CONFIG_KEY_AUTO_SHOW_PANEL,
   CONFIG_KEY_AUTO_SPAWN_AGENT,
   GLOBAL_KEY_ALWAYS_SHOW_LABELS,
-  GLOBAL_KEY_BYPASS_PERMISSIONS,
   GLOBAL_KEY_GHOST_HEADLESS_AGENTS,
   GLOBAL_KEY_LAST_SEEN_VERSION,
+  GLOBAL_KEY_PERMISSION_MODE,
   GLOBAL_KEY_SHOW_AREAS,
   GLOBAL_KEY_SHOW_HOST_DIRECTORIES,
   GLOBAL_KEY_WATCH_ALL_SESSIONS,
@@ -257,8 +264,8 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
           const id = await this.launchTerminal({
             directory: first ? launchDirectoryFor(first.path) : undefined,
             palette: rosterPick(request.palette, getPaletteCount()),
-            // Claude Code's own prompts, whatever the skip-permissions setting:
-            // the tutorial's ask promises them.
+            // Claude Code's own prompts, whatever the Permission mode: the
+            // tutorial's ask promises them.
             bypassPermissions: false,
             permissionMode: claudeProvider.autoPermissionMode,
             model: claudeProvider.mostCapableModel,
@@ -329,6 +336,12 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
       this.runtime.dismissalTracker.dismiss(agent.jsonlFile);
       this.runtime.removeAgent(id);
     }
+  }
+
+  /** This window's Permission mode, as persisted: the ONE place a launch reads it. */
+  private permissionMode(): PermissionMode {
+    const mode = this.adapter.getSetting<unknown>(GLOBAL_KEY_PERMISSION_MODE, undefined);
+    return isPermissionMode(mode) ? mode : DEFAULT_PERMISSION_MODE;
   }
 
   /** Start an agent's terminal and register it for hook routing; its id. */
@@ -652,13 +665,10 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
         // launchNewTerminal's own fallback — the first workspace folder —
         // exactly as it was.
         const directory = launchDirectoryFor(message.directoryPath);
-        // Permission posture is a persisted per-host setting, never a
+        // The Permission mode is a persisted per-host setting, never a
         // per-launch field: the webview sends only where to launch (and,
         // picked from the roster, which character).
-        const bypassPermissions = this.adapter.getSetting<boolean>(
-          GLOBAL_KEY_BYPASS_PERMISSIONS,
-          false,
-        );
+        const permissions = launchPermissions(claudeProvider, this.permissionMode());
         const directoryPath =
           typeof message.directoryPath === 'string' ? message.directoryPath : undefined;
         // Into the Directory, or into a new Worktree of its repo: the terminal
@@ -676,7 +686,7 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
             cwd: directoryPath,
             ...intoWorktree,
             directory,
-            bypassPermissions,
+            ...permissions,
             palette: picked,
           });
         } catch (err) {
@@ -817,16 +827,13 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
           this.adapter.setSetting(GLOBAL_KEY_SHOW_HOST_DIRECTORIES, message.enabled);
           this.sendDirectories();
         }
-      } else if (message.type === 'setBypassPermissions') {
-        if (typeof message.enabled === 'boolean') {
-          this.adapter.setSetting(GLOBAL_KEY_BYPASS_PERMISSIONS, message.enabled);
+      } else if (message.type === 'setPermissionMode') {
+        if (offeredPermissionModes(claudeProvider).includes(message.mode as PermissionMode)) {
+          this.adapter.setSetting(GLOBAL_KEY_PERMISSION_MODE, message.mode);
           // Through the store, not straight to the webview: the store's
           // broadcast also reaches offices on the embedded server's /ws, which
-          // launch under this same posture.
-          this.store.broadcast({
-            type: 'bypassPermissionsUpdated',
-            enabled: this.adapter.getSetting<boolean>(GLOBAL_KEY_BYPASS_PERMISSIONS, false),
-          });
+          // launch in this same mode.
+          this.store.broadcast({ type: 'permissionModeUpdated', mode: this.permissionMode() });
         }
       } else if (message.type === 'saveAreaMappings') {
         const mappings = message.mappings as Record<string, string[]>;
@@ -917,10 +924,6 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
         // per-provider list.
         const hooksEnabled = getHooksEnabled(claudeProvider.id);
         const showAreas = this.adapter.getSetting<boolean>(GLOBAL_KEY_SHOW_AREAS, false);
-        const bypassPermissions = this.adapter.getSetting<boolean>(
-          GLOBAL_KEY_BYPASS_PERMISSIONS,
-          false,
-        );
         const showHostDirectories = this.adapter.getSetting<boolean>(
           GLOBAL_KEY_SHOW_HOST_DIRECTORIES,
           false,
@@ -938,7 +941,8 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
           hooksEnabled,
           externalAssetDirectories: config.externalAssetDirectories,
           showAreas,
-          bypassPermissions,
+          permissionMode: this.permissionMode(),
+          offeredPermissionModes: offeredPermissionModes(claudeProvider),
           showHostDirectories,
         });
 
@@ -1029,9 +1033,11 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
             .getConfiguration()
             .get<boolean>(CONFIG_KEY_AUTO_SHOW_PANEL, false);
           // No directoryPath: the workspace fallback. Auto-spawn is a launch
-          // like any other, so it runs under the same persisted permission
-          // posture.
-          await this.launchTerminal({ bypassPermissions, suppressShow: autoShowPanel });
+          // like any other, so it runs in the same persisted Permission mode.
+          await this.launchTerminal({
+            ...launchPermissions(claudeProvider, this.permissionMode()),
+            suppressShow: autoShowPanel,
+          });
         } else {
           // Mark as attempted even when skipping, so subsequent panel focuses
           // (which retrigger webviewReady) never auto-spawn unexpectedly.

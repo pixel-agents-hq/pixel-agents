@@ -1058,71 +1058,63 @@ describe('clientMessageHandler: standalone terminal control plane', () => {
     expect(sent).toEqual([]);
   });
 
-  it('launchAgent applies the persisted permission posture, not a per-launch field', () => {
+  it('launchAgent applies the persisted Permission mode, not a per-launch field', () => {
     const { manager, spawnArgs } = workingPtyManager();
 
-    // Posture off: no flag, and a stale client field cannot turn it on — the
-    // launch message carries no bypass field any more.
+    // Mode ask: no flag, and a stale client field cannot turn it on — the
+    // launch message carries no permission field.
     dispatch(
       { type: 'launchAgent', bypassPermissions: true },
       ctx({ runtime, ptyManager: manager }),
     );
     expect(spawnArgs[0]).not.toContain('--dangerously-skip-permissions');
 
-    // Posture on: every launch gets the flag without the client saying so.
-    dispatch({ type: 'setBypassPermissions', enabled: true }, ctx());
+    // Mode skip: every launch gets the flag without the client saying so.
+    dispatch({ type: 'setPermissionMode', mode: 'skip' }, ctx());
     dispatch({ type: 'launchAgent' }, ctx({ runtime, ptyManager: manager }));
     expect(spawnArgs[1]).toContain('--dangerously-skip-permissions');
   });
 
-  it('setBypassPermissions persists via the adapter (standalone namespace)', () => {
-    dispatch({ type: 'setBypassPermissions', enabled: true }, ctx());
-    const adapter = store.getAdapter()!;
-    expect(adapter.getSetting('pixel-agents.bypassPermissions', false)).toBe(true);
-
-    dispatch({ type: 'setBypassPermissions', enabled: false }, ctx());
-    expect(adapter.getSetting('pixel-agents.bypassPermissions', true)).toBe(false);
-  });
-
-  it('setBypassPermissions publishes the accepted posture to every connected office', () => {
-    // Every launch reads the persisted posture, so an office still showing the
-    // old value would be launching with a flag its Settings says is off.
-    dispatch({ type: 'setBypassPermissions', enabled: true }, ctx());
-    expect(broadcasts).toContainEqual({ type: 'bypassPermissionsUpdated', enabled: true });
+  it('setPermissionMode persists via the adapter and publishes the mode to every office', () => {
+    dispatch({ type: 'setPermissionMode', mode: 'auto' }, ctx());
+    expect(store.getAdapter()!.getSetting('pixel-agents.permissionMode', 'ask')).toBe('auto');
+    expect(broadcasts).toContainEqual({ type: 'permissionModeUpdated', mode: 'auto' });
 
     broadcasts = [];
-    dispatch({ type: 'setBypassPermissions', enabled: false }, ctx());
-    expect(broadcasts).toContainEqual({ type: 'bypassPermissionsUpdated', enabled: false });
+    dispatch({ type: 'setPermissionMode', mode: 'ask' }, ctx());
+    expect(store.getAdapter()!.getSetting('pixel-agents.permissionMode', 'skip')).toBe('ask');
+    expect(broadcasts).toContainEqual({ type: 'permissionModeUpdated', mode: 'ask' });
   });
 
-  it('refuses setBypassPermissions from an unprivileged client and tells it the truth', () => {
+  it('refuses setPermissionMode from an unprivileged client and tells it the truth', () => {
     // The escalation this pins: an untokened viewer (LAN, DNS-rebound page)
-    // flips the posture, and the operator's NEXT launch from a tokened tab runs
+    // chooses skip, and the operator's NEXT launch from a tokened tab runs
     // with --dangerously-skip-permissions.
     const { manager, spawnArgs } = workingPtyManager();
     const runtime = new AgentRuntime(store, claudeProvider);
 
-    dispatch({ type: 'setBypassPermissions', enabled: true }, ctx({ privileged: false }));
+    dispatch({ type: 'setPermissionMode', mode: 'skip' }, ctx({ privileged: false }));
 
-    expect(store.getAdapter()!.getSetting('pixel-agents.bypassPermissions', false)).toBe(false);
+    expect(store.getAdapter()!.getSetting('pixel-agents.permissionMode', 'ask')).toBe('ask');
     // Nothing changed, so nothing is published to the other offices.
-    expect(broadcasts.filter((m) => m.type === 'bypassPermissionsUpdated')).toEqual([]);
-    // The optimistic toggle snaps back: the refused client gets the real value.
+    expect(broadcasts.filter((m) => m.type === 'permissionModeUpdated')).toEqual([]);
+    // The optimistic choice snaps back: the refused client gets the real value.
     expect(sent).toContainEqual(
-      expect.objectContaining({ type: 'settingsLoaded', bypassPermissions: false }),
+      expect.objectContaining({ type: 'settingsLoaded', permissionMode: 'ask' }),
     );
     dispatch({ type: 'launchAgent' }, ctx({ runtime, ptyManager: manager }));
     expect(spawnArgs[0]).not.toContain('--dangerously-skip-permissions');
   });
 
-  it('webviewReady reports the persisted permission posture in settingsLoaded', () => {
-    dispatch({ type: 'setBypassPermissions', enabled: true }, ctx());
+  it('webviewReady reports the persisted Permission mode and the modes offered', () => {
+    dispatch({ type: 'setPermissionMode', mode: 'skip' }, ctx());
     sent = [];
 
     dispatch({ type: 'webviewReady' }, ctx());
 
     const settings = sent.find((m) => m.type === 'settingsLoaded');
-    expect(settings?.bypassPermissions).toBe(true);
+    expect(settings?.permissionMode).toBe('skip');
+    expect(settings?.offeredPermissionModes).toEqual(['ask', 'auto', 'skip']);
   });
 
   // ── webviewReady: the host's own Directory ───────────────────
@@ -1495,7 +1487,7 @@ describe('clientMessageHandler: read-only (untokened) clients', () => {
       { type: 'removeExternalAssetDirectory', path: directory },
       { type: 'saveAreaMappings', mappings: { Lab: ['project'] } },
       { type: 'setShowAreas', enabled: true },
-      { type: 'setBypassPermissions', enabled: true },
+      { type: 'setPermissionMode', mode: 'skip' },
       { type: 'saveCardOrder', order: [2, 1] },
       { type: 'saveDirectory', name: 'Project', path: directory },
       { type: 'removeDirectory', path: directory },

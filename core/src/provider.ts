@@ -323,9 +323,10 @@ export interface HookProvider {
    *  comes from its MCP tool). */
   readonly skills?: SkillPackaging;
   /** The permission mode that lets safe actions through without a prompt and
-   *  still asks before risky ones (Claude: `auto`), one of `permissionModes`.
-   *  Undefined = the CLI's default mode is used where this one is wanted (the
-   *  tutorial's Guide, which never launches with prompts skipped). */
+   *  still asks before risky ones (Claude: `auto`), one of `permissionModes`:
+   *  the office's Permission mode auto, and the tutorial's Guide's whatever
+   *  that mode. Undefined = auto is not offered, and the Guide launches in the
+   *  office's mode, never with prompts skipped. */
   readonly autoPermissionMode?: string;
   /** This CLI's name for its most capable model, as its launch takes it
    *  (Claude: the alias `opus`). Undefined = the user's default model. */
@@ -349,6 +350,7 @@ export interface HookProvider {
     sessionId: string,
     cwd: string,
     opts?: {
+      /** Skip every permission prompt (the office's Permission mode skip). */
       bypassPermissions?: boolean;
       resume?: boolean;
       /** A file holding the MCP servers this launch gets (the Pixel Office MCP's
@@ -389,9 +391,10 @@ export interface HookProvider {
   /** The permission modes a launch may ask for (the CLI's own names), the
    *  default included. Undefined = this CLI takes no permission mode. */
   readonly permissionModes?: readonly string[];
-  /** The one of `permissionModes` that skips every permission prompt: allowed
-   *  only while the office's skip-permissions setting is on, and launched as
-   *  `bypassPermissions` rather than as a mode. */
+  /** The one of `permissionModes` that skips every permission prompt: the
+   *  office's Permission mode skip, allowed only while that is the mode, and
+   *  launched as `bypassPermissions` rather than as a mode. Undefined = skip
+   *  is not offered. */
   readonly bypassPermissionMode?: string;
   /** A session transcript's title as the CLI shows it (a user rename wins over
    *  the generated one), or undefined when it has none. Read by the sidebar's
