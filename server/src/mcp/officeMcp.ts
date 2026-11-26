@@ -41,8 +41,7 @@ import {
   getOfficeMcpTools,
   type OfficeMcpConsentAnswer,
   setOfficeMcpConsent,
-  setOfficeMcpToolByHand,
-  setOfficeMcpToolLevels,
+  updateOfficeMcpTools,
 } from '../configPersistence.js';
 import {
   OFFICE_MCP_CONFIG_DIR,
@@ -67,6 +66,8 @@ import {
   toolOffReason,
   toolOn,
   type ToolSettings,
+  withHandSwitch,
+  withLevels,
 } from './toolGroups.js';
 import { OFFICE_TOOLS } from './tools/index.js';
 
@@ -303,7 +304,7 @@ export class OfficeMcp implements AgentMcpAccess {
    *  clearing their tools' hand switches. Read per request, so it applies to
    *  running agents at once. */
   setToolLevels(groups: readonly ToolGroup[], level: ToolLevel): OfficeMcpStatus {
-    setOfficeMcpToolLevels(groups, level, this.allTools);
+    updateOfficeMcpTools((current) => withLevels(current, groups, level, this.allTools));
     return this.statusMessage();
   }
 
@@ -312,7 +313,7 @@ export class OfficeMcp implements AgentMcpAccess {
   setToolByHand(name: string, on: boolean): OfficeMcpStatus | null {
     const tool = this.tools.find((t) => t.name === name);
     if (!tool || tool.group === null) return null;
-    setOfficeMcpToolByHand(tool, on);
+    updateOfficeMcpTools((current) => withHandSwitch(current, tool, on));
     return this.statusMessage();
   }
 

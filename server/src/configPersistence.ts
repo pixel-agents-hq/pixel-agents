@@ -23,16 +23,7 @@ import {
 } from '../../core/src/permissionMode.js';
 import { DEFAULT_SOUND_SETTING, readSoundSetting } from '../../core/src/soundSetting.js';
 import { CONFIG_FILE_NAME, PIXEL_AGENTS_DIR } from './constants.js';
-import {
-  everyGroupAt,
-  type GroupedTool,
-  parseToolSettings,
-  type ToolGroup,
-  type ToolLevel,
-  type ToolSettings,
-  withHandSwitch,
-  withLevels,
-} from './mcp/toolGroups.js';
+import { everyGroupAt, parseToolSettings, type ToolSettings } from './mcp/toolGroups.js';
 
 export interface AdapterSettings {
   /** The master switch: off silences every moment of `sound`. */
@@ -529,24 +520,10 @@ export function getOfficeMcpTools(): ToolSettings {
   return readConfig().officeMcpTools ?? { levels: {}, byHand: {} };
 }
 
-/** Set some tool groups' levels (one group, or every one for Set all) and
- *  clear the hand switches of those groups' tools among `tools`, in ONE
- *  write. Returns whether the record now says so. */
-export function setOfficeMcpToolLevels(
-  groups: readonly ToolGroup[],
-  level: ToolLevel,
-  tools: readonly GroupedTool[],
-): boolean {
-  return updateOfficeMcpTools((current) => withLevels(current, groups, level, tools));
-}
-
-/** Switch one tool on or off by hand (kept only where it differs from its
- *  group's level), in ONE write. Returns whether the record now says so. */
-export function setOfficeMcpToolByHand(tool: GroupedTool, on: boolean): boolean {
-  return updateOfficeMcpTools((current) => withHandSwitch(current, tool, on));
-}
-
-function updateOfficeMcpTools(change: (current: ToolSettings) => ToolSettings): boolean {
+/** Apply `change` (one of mcp/toolGroups.ts's pure edits) to the stored tool
+ *  settings in ONE write; nothing is written when it changes nothing. Returns
+ *  whether the record now says so. */
+export function updateOfficeMcpTools(change: (current: ToolSettings) => ToolSettings): boolean {
   const cfg = readConfig();
   const current = cfg.officeMcpTools ?? { levels: {}, byHand: {} };
   const next = change(current);
