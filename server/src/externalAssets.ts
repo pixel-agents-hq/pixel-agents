@@ -434,35 +434,13 @@ export class ExternalAssets {
   handle(msg: Record<string, unknown>, send: (message: Record<string, unknown>) => void): boolean {
     switch (msg.type) {
       case 'addLinkedAsset':
-        this.enqueue(async () => {
+        // The picker first, outside the queue: while its dialog is open no
+        // other change waits behind it.
+        void (async () => {
           const typed = typeof msg.path === 'string' ? msg.path : await this.surface.pick?.();
           if (!typed || !typed.trim()) return;
-          const assetPath = normalizePath(typed);
-          if (
-            readConfig().externalAssets.some((e) => e.origin === 'linked' && e.path === assetPath)
-          ) {
-            send({ ...this.message() });
-            return;
-          }
-          const shape = await detectExternalAsset(assetPath);
-          if ('refused' in shape) {
-            // To its sender alone; nothing is saved.
-            console.log(`[Pixel Agents] External asset refused: ${assetPath}: ${shape.refused}`);
-            send({ type: 'externalAssetRejected', path: typed, reason: shape.refused });
-            return;
-          }
-          const cfg = readConfig();
-          const entry: ExternalAssetEntry = {
-            id: externalAssetId('linked', assetPath),
-            kind: shape.kind,
-            origin: 'linked',
-            path: assetPath,
-          };
-          cfg.externalAssets.push(entry);
-          writeConfig(cfg);
-          console.log(`[Pixel Agents] External asset linked: ${assetPath}`);
-          await this.changed();
-        });
+          this.enqueue(() => this.addLinked(typed, send));
+        })().catch((err: unknown) => console.error('[Pixel Agents] External asset link:', err));
         return true;
       case 'importExternalAsset':
         void (async () => {
@@ -515,6 +493,36 @@ export class ExternalAssets {
       default:
         return false;
     }
+  }
+
+  /** Link the path `typed` names (a change: run in turn with the others). */
+  private async addLinked(
+    typed: string,
+    send: (message: Record<string, unknown>) => void,
+  ): Promise<void> {
+    const assetPath = normalizePath(typed);
+    if (readConfig().externalAssets.some((e) => e.origin === 'linked' && e.path === assetPath)) {
+      send({ ...this.message() });
+      return;
+    }
+    const shape = await detectExternalAsset(assetPath);
+    if ('refused' in shape) {
+      // To its sender alone; nothing is saved.
+      console.log(`[Pixel Agents] External asset refused: ${assetPath}: ${shape.refused}`);
+      send({ type: 'externalAssetRejected', path: typed, reason: shape.refused });
+      return;
+    }
+    const cfg = readConfig();
+    const entry: ExternalAssetEntry = {
+      id: externalAssetId('linked', assetPath),
+      kind: shape.kind,
+      origin: 'linked',
+      path: assetPath,
+    };
+    cfg.externalAssets.push(entry);
+    writeConfig(cfg);
+    console.log(`[Pixel Agents] External asset linked: ${assetPath}`);
+    await this.changed();
   }
 
   /**

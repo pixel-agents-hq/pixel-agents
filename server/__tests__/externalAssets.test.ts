@@ -485,6 +485,51 @@ describe('external assets: one furniture or one image, linked with no pack aroun
   });
 });
 
+describe('external assets: the host’s picker (VS Code) holds up no other change', () => {
+  /** The picker's answer, once the test gives it. */
+  let answer: (picked: string | undefined) => void = () => undefined;
+  let picks = 0;
+  const h = useStandaloneOffice({
+    name: 'pxl-external-assets-picker',
+    externalAssets: true,
+    pickExternalAsset: () => {
+      picks++;
+      return new Promise((resolve) => (answer = resolve));
+    },
+  });
+
+  it('lets a remove and a reload finish while the picker is still open, then links what it chose', async () => {
+    const lamp = path.join(h.workspace, 'lamp');
+    writeOneFurniture(lamp, 'EARLY_LAMP');
+    let before = h.received.length;
+    h.send({ type: 'addLinkedAsset', path: lamp });
+    const entry = await waitFor(
+      async () => (await assetList(h.received, before)).find((a) => a.path === lamp),
+      'the lamp listed',
+    );
+
+    // The Link Asset dialog opens, and stays open.
+    h.send({ type: 'addLinkedAsset' });
+    await waitFor(() => picks === 1, 'the picker opened');
+
+    before = h.received.length;
+    h.send({ type: 'reloadExternalAssets' });
+    await assetList(h.received, before);
+
+    before = h.received.length;
+    h.send({ type: 'removeExternalAsset', id: entry.id });
+    expect(await assetList(h.received, before)).toEqual([]);
+
+    // The dialog closes on a choice: linked in turn.
+    const chosen = path.join(h.workspace, 'chosen');
+    writeOneFurniture(chosen, 'CHOSEN_LAMP');
+    before = h.received.length;
+    answer(chosen);
+    const [linked] = await assetList(h.received, before);
+    expect(linked).toMatchObject({ path: chosen, kind: 'furniture', origin: 'linked' });
+  });
+});
+
 // ── Imported assets ─────────────────────────────────────────
 
 /** A file of an import: its relative path and bytes. */

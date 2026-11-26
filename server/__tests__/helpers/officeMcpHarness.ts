@@ -289,6 +289,9 @@ export interface StandaloneOfficeOptions {
   /** The office loads the bundled assets and the external ones in config.json,
    *  and offices add, remove and reload them, as cli.ts composes it. */
   externalAssets?: boolean;
+  /** With `externalAssets`: the host's own picker (as VS Code's), asked by an
+   *  add or an import that names no path. Default: none (the browser's). */
+  pickExternalAsset?: () => Promise<string | undefined>;
 }
 
 export interface Launched {
@@ -709,6 +712,7 @@ export function useStandaloneOffice(options: StandaloneOfficeOptions = {}): Stan
     if (options.externalAssets) {
       const assets = new ExternalAssets({
         assetsRoot: () => BUNDLED,
+        ...(options.pickExternalAsset ? { pick: options.pickExternalAsset } : {}),
         broadcast: (message) => store.broadcast(message),
         changed: (loaded) => Object.assign(assetCache!, loaded),
       });
