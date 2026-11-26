@@ -59,7 +59,7 @@ Start a new agent from the office.
 _Avoid_: spawn (that's the character-level visual event), create
 
 **Permission mode**:
-How much the agents launched from the office ask before they act: ask (the CLI's own default), auto (the CLI decides, still asking before risky actions) or skip (never asks). One setting for every launch; the Tutorial's Guide always launches in auto.
+How much the agents launched from the office ask before they act: ask (the CLI's own default), auto (the CLI decides, still asking before risky actions) or skip (never asks). One setting for every launch; an agent launching another through the Pixel Office MCP may name a mode of the CLI no looser than it; the Tutorial's Guide always launches in auto.
 _Avoid_: skip permissions (that's one mode), bypass, posture
 
 **Directory**:

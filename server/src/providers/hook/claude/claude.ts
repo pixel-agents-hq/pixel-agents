@@ -3,6 +3,7 @@ import * as os from 'os';
 import * as path from 'path';
 
 import { normalizeProjectPath } from '../../../../../core/src/normalizeProjectPath.js';
+import type { PermissionMode } from '../../../../../core/src/permissionMode.js';
 import type {
   AgentEvent,
   HookProvider,
@@ -140,6 +141,33 @@ const CLAUDE_PERMISSION_MODES = [
   'dontAsk',
   'bypassPermissions',
 ] as const;
+
+/**
+ * The least office Permission mode (ask < auto < skip) under which a launch
+ * may ask for each of Claude Code's modes by name (Claude Code's permission
+ * modes docs). The rule: a mode sits under an office mode when it never lets
+ * the agent do, without asking the user, something that office mode would
+ * have asked about.
+ * - default: asks before edits and commands, as the office's ask does.
+ * - dontAsk: denies whatever would prompt instead of asking, so it does less
+ *   unasked than default, never more.
+ * - acceptEdits: file edits and common filesystem commands (mkdir, touch, mv,
+ *   cp) without asking, which ask would ask about; auto lets edits in the
+ *   working directory through unasked too and asks about none of these.
+ * - plan: only plans, edits nothing, but runs commands auto's classifier
+ *   approves without asking (useAutoModeDuringPlan, on by default), which ask
+ *   would ask about: auto.
+ * - auto: the office's auto itself.
+ * - bypassPermissions: skips every prompt: skip only.
+ */
+const CLAUDE_PERMISSION_MODE_NEEDS = {
+  default: 'ask',
+  dontAsk: 'ask',
+  acceptEdits: 'auto',
+  plan: 'auto',
+  auto: 'auto',
+  bypassPermissions: 'skip',
+} as const satisfies Record<(typeof CLAUDE_PERMISSION_MODES)[number], PermissionMode>;
 
 function buildLaunchCommand(
   sessionId: string,
@@ -471,6 +499,7 @@ export const claudeProvider: HookProvider = {
   isInheritedSessionEnv: isInheritedClaudeSessionEnv,
   permissionModes: CLAUDE_PERMISSION_MODES,
   bypassPermissionMode: 'bypassPermissions',
+  permissionModeNeeds: CLAUDE_PERMISSION_MODE_NEEDS,
   // Auto mode: safe actions go through, risky ones still ask.
   autoPermissionMode: 'auto',
   // The CLI's alias for its newest Opus.

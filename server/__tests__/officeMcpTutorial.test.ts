@@ -149,12 +149,21 @@ describe('the tutorial (composed server, the Guide in a PTY)', () => {
     expect(run.finished).toBe(false);
   });
 
-  it("launches the Guide in auto mode, never skipping prompts, while the office's Permission mode is skip", async () => {
-    await skipPermissions(h);
-    const { start } = await startGuide();
-    expect(start.args[start.args.indexOf('--permission-mode') + 1]).toBe('auto');
-    expect(start.args).not.toContain('--dangerously-skip-permissions');
-  });
+  for (const mode of ['ask', 'auto', 'skip'] as const) {
+    it(`launches the Guide in auto mode, never skipping prompts, while the office's Permission mode is ${mode}`, async () => {
+      if (mode === 'skip') await skipPermissions(h);
+      else if (mode === 'auto') {
+        h.send({ type: 'setPermissionMode', mode });
+        await waitFor(
+          () => h.received.find((m) => m.type === 'permissionModeUpdated' && m.mode === mode),
+          'the Permission mode to be auto',
+        );
+      }
+      const { start } = await startGuide();
+      expect(start.args[start.args.indexOf('--permission-mode') + 1]).toBe('auto');
+      expect(start.args).not.toContain('--dangerously-skip-permissions');
+    });
+  }
 
   it('a second start while one runs is refused', async () => {
     await startGuide();

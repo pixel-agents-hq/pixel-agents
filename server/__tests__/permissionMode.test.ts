@@ -67,9 +67,7 @@ describe('the permission mode (composed server, mock-claude in a PTY)', () => {
     h.send({ type: 'setPermissionMode', mode });
     await waitFor(
       () =>
-        h.received
-          .slice(before)
-          .some((m) => m.type === 'permissionModeUpdated' && m.mode === mode),
+        h.received.slice(before).some((m) => m.type === 'permissionModeUpdated' && m.mode === mode),
       `the mode ${mode}`,
     );
   }
@@ -104,6 +102,48 @@ describe('the permission mode (composed server, mock-claude in a PTY)', () => {
       const reply = await h.callToolCaught(client, 'launch_agent', { directory: 'proj' });
       expect(reply.isError, reply.text).toBe(false);
       expectLaunchedIn(startOf(reply.value!.session_id as string), mode);
+    });
+  }
+
+  // Claude Code's modes, by the least office mode each needs (claude.ts).
+  const NEEDS: Record<string, PermissionMode> = {
+    default: 'ask',
+    dontAsk: 'ask',
+    acceptEdits: 'auto',
+    plan: 'auto',
+    auto: 'auto',
+    bypassPermissions: 'skip',
+  };
+  const ORDER: PermissionMode[] = ['ask', 'auto', 'skip'];
+
+  for (const office of ORDER) {
+    it(`${office}: an MCP launch may name a mode at or below it, never a looser one`, async () => {
+      await choose(office);
+      const caller = await h.launchAgent();
+      for (const [mode, needs] of Object.entries(NEEDS)) {
+        const before = h.starts().length;
+        const reply = await h.callToolCaught(caller.client, 'launch_agent', {
+          directory: 'proj',
+          permission_mode: mode,
+        });
+        if (ORDER.indexOf(needs) > ORDER.indexOf(office)) {
+          expect(reply.isError, mode).toBe(true);
+          expect(reply.text).toContain(`${mode} needs the office's Permission mode at ${needs}`);
+          expect(reply.text).toContain(`this office's Permission mode is ${office}`);
+          expect(reply.text).toContain('Settings → Agents → Permission Mode');
+          expect(h.starts().length).toBe(before);
+          continue;
+        }
+        expect(reply.isError, `${mode}: ${reply.text}`).toBe(false);
+        const args = startOf(reply.value!.session_id as string);
+        if (mode === 'bypassPermissions') {
+          expect(args).toContain(SKIP_FLAG);
+          expect(args).not.toContain(MODE_FLAG);
+        } else {
+          expect(args[args.indexOf(MODE_FLAG) + 1]).toBe(mode);
+          expect(args).not.toContain(SKIP_FLAG);
+        }
+      }
     });
   }
 
@@ -142,9 +182,9 @@ describe('the permission mode (composed server, mock-claude in a PTY)', () => {
   it('a mode that is none of the three is ignored', async () => {
     h.send({ type: 'setPermissionMode', mode: 'bypassPermissions' });
     await choose('auto'); // the next accepted one is answered, the bad one was not
-    expect(
-      h.received.filter((m) => m.type === 'permissionModeUpdated').map((m) => m.mode),
-    ).toEqual(['auto']);
+    expect(h.received.filter((m) => m.type === 'permissionModeUpdated').map((m) => m.mode)).toEqual(
+      ['auto'],
+    );
   });
 });
 
