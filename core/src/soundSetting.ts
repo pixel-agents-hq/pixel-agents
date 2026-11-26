@@ -18,21 +18,21 @@ export const DEFAULT_SOUND_SETTING: SoundSetting = {
   permissionRequest: true,
 };
 
+function isVolume(v: unknown): v is number {
+  return typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= SOUND_VOLUME_MAX;
+}
+
 /**
- * The ONE check of a sound setting, for a settings file read and a `setSound`
- * received alike: exactly the four fields, the volume a whole number on the
- * scale, each moment a boolean. Anything else is null, never half-read.
+ * The wire's check of a sound setting (a `setSound` received): exactly the
+ * four fields, the volume a whole number on the scale, each moment a boolean.
+ * Anything else is null, never half-read.
  */
 export function parseSoundSetting(raw: unknown): SoundSetting | null {
   if (!isRecord(raw)) return null;
-  const keys = Object.keys(raw);
   const { volume, turnDone, waitingForInput, permissionRequest } = raw;
   if (
-    keys.length !== Object.keys(DEFAULT_SOUND_SETTING).length ||
-    typeof volume !== 'number' ||
-    !Number.isInteger(volume) ||
-    volume < 0 ||
-    volume > SOUND_VOLUME_MAX ||
+    Object.keys(raw).length !== Object.keys(DEFAULT_SOUND_SETTING).length ||
+    !isVolume(volume) ||
     typeof turnDone !== 'boolean' ||
     typeof waitingForInput !== 'boolean' ||
     typeof permissionRequest !== 'boolean'
@@ -40,4 +40,22 @@ export function parseSoundSetting(raw: unknown): SoundSetting | null {
     return null;
   }
   return { volume, turnDone, waitingForInput, permissionRequest };
+}
+
+/**
+ * The stored read of a sound setting (a settings file, an adapter's key):
+ * per field the stored value where it is valid, else that field's default;
+ * keys it does not know are ignored. So a setting saved before a field
+ * existed keeps the rest, and one that is not an object reads as the defaults.
+ */
+export function readSoundSetting(raw: unknown): SoundSetting {
+  const obj = isRecord(raw) ? raw : {};
+  const flag = (key: SoundMoment): boolean =>
+    typeof obj[key] === 'boolean' ? (obj[key] as boolean) : DEFAULT_SOUND_SETTING[key];
+  return {
+    volume: isVolume(obj.volume) ? obj.volume : DEFAULT_SOUND_SETTING.volume,
+    turnDone: flag('turnDone'),
+    waitingForInput: flag('waitingForInput'),
+    permissionRequest: flag('permissionRequest'),
+  };
 }

@@ -6,19 +6,17 @@
 
 import type { StateAdapter } from '../../core/src/adapter.js';
 import type { SetSound, SetSoundEnabled, SoundUpdated } from '../../core/src/messages.js';
-import { DEFAULT_SOUND_SETTING, parseSoundSetting } from '../../core/src/soundSetting.js';
+import { parseSoundSetting, readSoundSetting } from '../../core/src/soundSetting.js';
 
 /** The adapter keys, both surfaces (FileStateAdapter strips the prefix). */
 export const KEY_SOUND_ENABLED = 'pixel-agents.soundEnabled';
 export const KEY_SOUND = 'pixel-agents.sound';
 
-/** The adapter's chime settings as stored (an older file reads as the defaults). */
+/** The adapter's chime settings as stored (per field: a missing or invalid one reads as its default). */
 export function soundSettingsOf(adapter: StateAdapter | undefined): Omit<SoundUpdated, 'type'> {
   return {
     soundEnabled: adapter?.getSetting(KEY_SOUND_ENABLED, true) ?? true,
-    sound: parseSoundSetting(adapter?.getSetting<unknown>(KEY_SOUND, null)) ?? {
-      ...DEFAULT_SOUND_SETTING,
-    },
+    sound: readSoundSetting(adapter?.getSetting<unknown>(KEY_SOUND, null)),
   };
 }
 
