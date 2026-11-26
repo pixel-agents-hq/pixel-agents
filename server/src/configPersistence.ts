@@ -23,7 +23,13 @@ import {
 } from '../../core/src/permissionMode.js';
 import { DEFAULT_SOUND_SETTING, readSoundSetting } from '../../core/src/soundSetting.js';
 import { CONFIG_FILE_NAME, PIXEL_AGENTS_DIR } from './constants.js';
-import { everyGroupAt, parseToolSettings, type ToolSettings } from './mcp/toolGroups.js';
+import {
+  everyGroupAt,
+  levelOf,
+  parseToolSettings,
+  TOOL_GROUPS,
+  type ToolSettings,
+} from './mcp/toolGroups.js';
 
 export interface AdapterSettings {
   /** The master switch: off silences every moment of `sound`. */
@@ -483,8 +489,9 @@ export function clearHooksEnabled(providerId: string): void {
 
 /** The stored tool settings, or, from a config written before tool groups,
  *  the old read-only switch migrated: on = every group read-only; off or
- *  absent = nothing stored (every group full). The old key is never kept: the
- *  next write leaves it out. */
+ *  absent = nothing stored (every group full). The old key is never kept in
+ *  memory; a write puts it back only as `withReadOnlyShadow` derives it, and
+ *  a file holding `officeMcpTools` is read from that alone. */
 function officeMcpToolsOf(
   parsed: Record<string, unknown>,
 ): Pick<PixelAgentsConfig, 'officeMcpTools'> {
@@ -544,6 +551,29 @@ export function resetHooksConfig(): void {
 }
 
 /**
+ * A COMPATIBILITY SHADOW, not a setting: what a build from before tool groups
+ * must read so that rolling the office back never widens what agents may do.
+ * Such a build knows only `officeMcpReadOnly` (absent = every tool on), and
+ * `readConfig` drops that key, so without this the first write after an update
+ * would hand an older build every changing tool where the user had allowed
+ * none. While no tool group is at full, the file also says
+ * `officeMcpReadOnly: true`; once any group is at full the key is absent.
+ * Hand switches are not consulted: the file knows them only by name, not
+ * whether the tool changes anything, and being stricter after a rollback (a
+ * changing tool switched on by hand in a read-only group is off there) is the
+ * safe side, while being looser is the hazard. Derived here, on the way to
+ * disk, and never held in memory or sent: the current code reads the key
+ * only to migrate a file that has no `officeMcpTools`. Remove once no build
+ * from before tool groups is in use.
+ */
+function withReadOnlyShadow(config: PixelAgentsConfig): object {
+  const tools = config.officeMcpTools;
+  if (!tools) return config;
+  const noGroupAtFull = TOOL_GROUPS.every((group) => levelOf(tools, group) !== 'full');
+  return noGroupAtFull ? { ...config, officeMcpReadOnly: true } : config;
+}
+
+/**
  * Atomically write the shared config. Never throws (most callers are
  * fire-and-forget settings writes that degrade to a console error); returns
  * whether the write landed, for callers whose success is reported to the user
@@ -556,7 +586,7 @@ export function writeConfig(config: PixelAgentsConfig): boolean {
     if (!fs.existsSync(dir)) {
       fs.mkdirSync(dir, { recursive: true });
     }
-    const json = JSON.stringify(config, null, 2);
+    const json = JSON.stringify(withReadOnlyShadow(config), null, 2);
     const tmpPath = filePath + '.tmp';
     fs.writeFileSync(tmpPath, json, 'utf-8');
     fs.renameSync(tmpPath, filePath);

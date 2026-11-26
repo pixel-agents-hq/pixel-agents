@@ -177,6 +177,84 @@ describe('Pixel Office MCP tool groups (composed server, mock-claude launches)',
   });
 });
 
+describe('Pixel Office MCP tool groups: the read-only shadow a build before tool groups reads', () => {
+  const h = useStandaloneOffice({ name: 'pxl-tool-groups-shadow' });
+
+  const config = (): Json =>
+    JSON.parse(fs.readFileSync(path.join(h.home, '.pixel-agents', 'config.json'), 'utf8')) as Json;
+
+  it('is written while every group is read-only, and gone once one is raised to full', async () => {
+    await h.answer('allow');
+    await h.setToolGroup('all', 'readOnly');
+    expect(config().officeMcpReadOnly).toBe(true);
+
+    await h.setToolGroup('characters', 'full');
+    expect(config()).not.toHaveProperty('officeMcpReadOnly');
+  });
+
+  it('is still written once a changing tool is switched on by hand in a read-only group', async () => {
+    await h.answer('allow');
+    await h.setToolGroup('all', 'readOnly');
+    await h.setTool('edit_directories', true);
+    expect(config().officeMcpReadOnly).toBe(true);
+  });
+
+  it('is written once a reading tool is switched on by hand in an off group, no group at full', async () => {
+    await h.answer('allow');
+    await h.setToolGroup('all', 'off');
+    await h.setTool('list_directories', true);
+    expect(config().officeMcpReadOnly).toBe(true);
+  });
+
+  it('is written while every group is off', async () => {
+    await h.answer('allow');
+    await h.setToolGroup('all', 'off');
+    expect(config().officeMcpReadOnly).toBe(true);
+  });
+
+  it('never reaches an office', async () => {
+    await h.answer('allow');
+    await h.setToolGroup('all', 'readOnly');
+    const statuses = h.received.filter((m) => m.type === 'officeMcpStatus');
+    expect(statuses.every((m) => !('readOnly' in m) && !('officeMcpReadOnly' in m))).toBe(true);
+  });
+});
+
+describe('Pixel Office MCP tool groups: a config holding both the old switch and tool settings', () => {
+  const h = useStandaloneOffice({
+    name: 'pxl-tool-groups-both',
+    prepare: ({ home }) => {
+      fs.mkdirSync(path.join(home, '.pixel-agents'), { recursive: true });
+      fs.writeFileSync(
+        path.join(home, '.pixel-agents', 'config.json'),
+        JSON.stringify({
+          officeMcpConsent: 'granted',
+          officeMcpReadOnly: true,
+          officeMcpTools: { levels: { layout: 'off' }, byHand: {} },
+        }),
+      );
+    },
+  });
+
+  it('reads the tool settings and ignores the old switch', async () => {
+    const status = await waitFor(
+      () => h.received.find((m) => m.type === 'officeMcpStatus'),
+      'the status',
+    );
+    const levels = Object.fromEntries(
+      (status.toolGroups as Json[]).map((g) => [g.id, g.level as string]),
+    );
+    expect(levels).toEqual({
+      layout: 'off',
+      characters: 'full',
+      agents: 'full',
+      directories: 'full',
+      shells: 'full',
+      help: 'full',
+    });
+  });
+});
+
 describe('Pixel Office MCP tools switched by hand (composed server, mock-claude launches)', () => {
   const h = useStandaloneOffice({ name: 'pxl-tools-by-hand', launch: true, close: true });
 
@@ -336,7 +414,7 @@ describe('Pixel Office MCP tool groups: an office that had the read-only switch 
     },
   });
 
-  it('gets every group at read-only, and the old switch is gone once settings are written', async () => {
+  it('gets every group at read-only, and the old switch is written again only as the rollback shadow', async () => {
     const status = await waitFor(
       () => h.received.find((m) => m.type === 'officeMcpStatus'),
       'the status',
@@ -351,7 +429,8 @@ describe('Pixel Office MCP tool groups: an office that had the read-only switch 
     const written = JSON.parse(
       fs.readFileSync(path.join(h.home, '.pixel-agents', 'config.json'), 'utf8'),
     ) as Json;
-    expect(written).not.toHaveProperty('officeMcpReadOnly');
+    // Still no changing tool offered: an older build reads read-only.
+    expect(written.officeMcpReadOnly).toBe(true);
     expect(written.officeMcpTools.levels).toMatchObject({ layout: 'readOnly', help: 'off' });
   });
 });
