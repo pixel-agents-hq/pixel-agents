@@ -268,9 +268,9 @@ This section is auto-generated. Do not edit between the markers; CI fails on dri
 ### `@area:standalone` (80 tests)
 
 - `e2e/standalone/agent-label-preview.spec.ts:53` — Labels, under Agents, opens the Agent Labels page; the Agents page holds none of it (Standalone / Agent Labels page)
-- `e2e/standalone/agent-label-preview.spec.ts:91` — scrolled to its last row, the page keeps the preview in view, and it follows a change made down there (Standalone / agent label preview, pinned)
-- `e2e/standalone/agent-label-preview.spec.ts:118` — the preview shows both forms, follows a changed setting and switches status (Standalone / agent label preview)
-- `e2e/standalone/agent-label-preview.spec.ts:168` — a label whose only part is the context gauge is the bar alone, with no empty box (Standalone / agent label preview, gauge only)
+- `e2e/standalone/agent-label-preview.spec.ts:102` — scrolled to its last row, the page keeps the preview in view, and it follows a change made down there (Standalone / agent label preview, pinned)
+- `e2e/standalone/agent-label-preview.spec.ts:129` — the preview shows both forms, follows a changed setting and switches status (Standalone / agent label preview)
+- `e2e/standalone/agent-label-preview.spec.ts:179` — a label whose only part is the context gauge is the bar alone, with no empty box (Standalone / agent label preview, gauge only)
 - `e2e/standalone/agent-labels.spec.ts:37` — a resting label shows only in the statuses switched on (Standalone / agent labels at rest)
 - `e2e/standalone/agent-labels.spec.ts:78` — a change in one office reaches another office open on the same server (Standalone / agent labels at rest)
 - `e2e/standalone/agent-labels.spec.ts:117` — each form carries the parts chosen for it, at the chosen size and opacity (Standalone / agent labels at rest)
@@ -394,7 +394,7 @@ This section is auto-generated. Do not edit between the markers; CI fails on dri
 
 ### `@area:mobile` (14 tests)
 
-- `e2e/standalone/agent-label-preview.spec.ts:193` — the preview fits the phone form of Settings with no sideways scroll (Standalone / agent label preview on a phone)
+- `e2e/standalone/agent-label-preview.spec.ts:204` — the preview fits the phone form of Settings with no sideways scroll (Standalone / agent label preview on a phone)
 - `e2e/standalone/launch-drawer.spec.ts:516` — the phone drawer fits above the card bar and keeps + Directory reachable (Standalone / long Directory lists on a phone)
 - `e2e/standalone/launch-drawer.spec.ts:540` — a long press on a row reveals its buttons instead of launching; a tap elsewhere hides them; the pencil edits (Standalone / Directory row buttons on a phone)
 - `e2e/standalone/mobile.spec.ts:165` — phone shell: + card launches and slides to the terminal; toggle, card taps and edge swipe navigate (Standalone / mobile shell)
