@@ -21,9 +21,9 @@ export const FEATURE_GUIDE: readonly FeatureGuideTopic[] = [
       'one waiting for input or a permission stays seated. Hovering or selecting a character shows its agent label: ' +
       'its activity label ("Reading foo.ts"), its Directory, name (its Nickname, else its character\'s name) and worktree ' +
       'branch, its team role, its status dot, and a context gauge under it, a small health bar of the context window ' +
-      'left. Settings → Agents → Agent Labels keeps a fainter resting label up without hovering, in the statuses ' +
+      'left. Settings → Agents → Labels keeps a fainter resting label up without hovering, in the statuses ' +
       'switched on there (Active, Permission Request, Waiting for Input, Done); all off (the default) shows none until ' +
-      'hovered. The same section picks which of those parts the resting and the hovered label show, the label size ' +
+      'hovered. The same page picks which of those parts the resting and the hovered label show, the label size ' +
       "(small, normal, large; sub-agents' labels follow only the size) and how faint a resting label is (50, 75 or 100%), " +
       'with Reset to defaults. ' +
       'Click a character to select it (white outline) and the camera follows it; click a free chair to give it that seat. ' +
@@ -157,7 +157,7 @@ export const FEATURE_GUIDE: readonly FeatureGuideTopic[] = [
       'every edit and command; Auto: safe actions go through, risky ones still ask; Skip: never asks; ' +
       'an agent launching another through the Pixel Office MCP may ask for no looser mode; ' +
       "the tutorial's Guide always runs in Auto), " +
-      'Save Sent Files To (standalone), Agent Labels (in which statuses a resting label stays over each ' +
+      'Save Sent Files To (standalone); under Agents, Labels (in which statuses a resting label stays over each ' +
       'character: Active, Permission Request, Waiting for Input, Done; the parts of the resting and the hovered ' +
       'label, the size, the resting opacity, Reset to defaults). Claude Code: Instant Detection (Hooks: Claude Code ' +
       'tells the office what happens instead of the office reading transcripts) and Usage Bars; each says under it ' +

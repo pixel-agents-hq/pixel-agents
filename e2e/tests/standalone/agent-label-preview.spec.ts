@@ -1,16 +1,25 @@
 import type { Locator } from '@playwright/test';
 
 import { expect, test } from '../../fixtures/standalone';
-import { isSwitchOn, openSettings, setSettings, settingsSwitch } from '../../helpers/webview';
+import {
+  isSwitchOn,
+  LABEL_STATUS_ROWS,
+  openSettings,
+  openSettingsCategory,
+  setSettings,
+  settingsRow,
+  settingsSwitch,
+  settingsWindow,
+} from '../../helpers/webview';
 
 /**
- * The agent label preview at the top of Settings → Agents → Agent Labels:
- * two sample characters, one at rest and one hovered, each wearing its label
- * as the office would draw it under the current setting, and a status picker
- * under them.
+ * Settings → Agents → Labels, the Agent Labels page, and the preview at its
+ * top: two sample characters at their desks, one at rest and one hovered,
+ * each wearing its label as the office would draw it under the current
+ * setting, and a status picker under them.
  */
 
-/** Switch the resting label on or off in a status, on the open Agents page. */
+/** Switch the resting label on or off in a status, on the open Agent Labels page. */
 async function restIn(page: Locator, status: string, on: boolean): Promise<void> {
   const toggle = settingsSwitch(page, status);
   if ((await isSwitchOn(toggle)) !== on) await toggle.click();
@@ -30,22 +39,51 @@ function previewStatus(page: Locator, name: string): Locator {
 
 const PHONE = { width: 390, height: 844 };
 
+/** Every row of the Agent Labels page, top to bottom. */
+const LABEL_ROWS = [
+  ...LABEL_STATUS_ROWS,
+  'Resting Parts',
+  'Hovered Parts',
+  'Label Size',
+  'Resting Opacity',
+  'Reset Agent Labels',
+];
+
+test.describe('Standalone / Agent Labels page', () => {
+  test('Labels, under Agents, opens the Agent Labels page; the Agents page holds none of it @area:standalone', async ({
+    page,
+    standalone,
+  }) => {
+    void standalone;
+    const window = await openSettings(page);
+    const labels = await openSettingsCategory(window, 'agent-labels');
+    await expect(labels.getByRole('heading', { name: 'Agent Labels', exact: true })).toBeVisible();
+    await expect(labels.getByTestId('agent-label-preview')).toHaveCount(1);
+    for (const name of LABEL_ROWS) await expect(settingsRow(labels, name)).toHaveCount(1);
+
+    const agents = await openSettingsCategory(window, 'agents');
+    await expect(settingsRow(agents, 'Permission Mode')).toBeVisible();
+    await expect(agents.getByTestId('agent-label-preview')).toHaveCount(0);
+    for (const name of LABEL_ROWS) await expect(settingsRow(agents, name)).toHaveCount(0);
+  });
+});
+
 test.describe('Standalone / agent label preview', () => {
   test('the preview shows both forms, follows a changed setting and switches status @area:standalone', async ({
     page,
     standalone,
   }) => {
     void standalone;
-    const agents = await openSettings(page, 'agents');
-    const resting = sample(agents, 'resting');
-    const hovered = sample(agents, 'hovered');
+    const labels = await openSettings(page, 'agent-labels');
+    const resting = sample(labels, 'resting');
+    const hovered = sample(labels, 'hovered');
     for (const status of ['Active', 'Permission Request', 'Done']) {
-      await restIn(agents, status, true);
+      await restIn(labels, status, true);
     }
 
     // Active, the picker's first status: both samples wear their label, the
     // resting one faint, the hovered one in full with every sample fact.
-    await expect(previewStatus(agents, 'Active')).toHaveAttribute('aria-checked', 'true');
+    await expect(previewStatus(labels, 'Active')).toHaveAttribute('aria-checked', 'true');
     await expect(resting.getByText('Editing App.tsx')).toBeVisible();
     await expect(
       resting.getByTestId('agent-label-preview-label').locator(':scope > div'),
@@ -58,23 +96,23 @@ test.describe('Standalone / agent label preview', () => {
 
     // Active switched off: the resting sample loses its label at once and the
     // page says so; the hovered one keeps its own.
-    await restIn(agents, 'Active', false);
+    await restIn(labels, 'Active', false);
     await expect(resting.getByText('Editing App.tsx')).toHaveCount(0);
-    await expect(agents.getByTestId('agent-label-preview-note')).toHaveText(
+    await expect(labels.getByTestId('agent-label-preview-note')).toHaveText(
       'No label at rest while Active.',
     );
     await expect(hovered.getByText('Editing App.tsx')).toBeVisible();
 
     // A Permission request (still on at rest): both labels, as the office
     // words them.
-    await previewStatus(agents, 'Permission Request').click();
+    await previewStatus(labels, 'Permission Request').click();
     await expect(resting.getByText('Needs approval')).toBeVisible();
     await expect(hovered.getByText('Needs approval')).toBeVisible();
 
     // Done switched off: the resting sample shows no label in Done either.
-    await previewStatus(agents, 'Done').click();
+    await previewStatus(labels, 'Done').click();
     await expect(resting.getByText('Idle')).toBeVisible();
-    await restIn(agents, 'Done', false);
+    await restIn(labels, 'Done', false);
     await expect(resting.getByText('Idle')).toHaveCount(0);
     await expect(hovered.getByText('Idle')).toBeVisible();
   });
@@ -90,9 +128,9 @@ test.describe('Standalone / agent label preview, gauge only', () => {
       labelsAtRest: ['Active'],
       labelParts: { resting: ['Context Gauge'], hovered: ['Activity', 'Context Gauge'] },
     });
-    const agents = await openSettings(page, 'agents');
-    const resting = sample(agents, 'resting');
-    const hovered = sample(agents, 'hovered');
+    const labels = await openSettings(page, 'agent-labels');
+    const resting = sample(labels, 'resting');
+    const hovered = sample(labels, 'hovered');
 
     // At rest: the gauge, and no box above it.
     await expect(resting.getByTestId('context-gauge')).toBeVisible();
@@ -111,15 +149,27 @@ test.describe('Standalone / agent label preview on a phone', () => {
     standalone,
   }) => {
     void standalone;
-    const agents = await openSettings(page, 'agents');
+    const labels = await openSettings(page, 'agent-labels');
     for (const form of ['resting', 'hovered'] as const) {
-      const box = await sample(agents, form).boundingBox();
+      const box = await sample(labels, form).boundingBox();
       expect(box).not.toBeNull();
       expect(box!.x).toBeGreaterThanOrEqual(0);
       expect(box!.x + box!.width).toBeLessThanOrEqual(PHONE.width);
     }
-    await expect(sample(agents, 'hovered').getByText('Editing App.tsx')).toBeVisible();
-    const overflows = await agents.evaluate((el) => {
+    await expect(sample(labels, 'hovered').getByText('Editing App.tsx')).toBeVisible();
+    // Reached from the list: Labels is indented under Agents there too.
+    const entry = settingsWindow(page).getByTestId('settings-category-agent-labels');
+    await expect(entry).toHaveCount(0);
+    await settingsWindow(page).getByRole('button', { name: 'Back', exact: true }).tap();
+    await expect(entry).toHaveAttribute('data-parent', 'agents');
+    const agentsBox = await settingsWindow(page)
+      .getByTestId('settings-category-agents')
+      .boundingBox();
+    const entryBox = await entry.boundingBox();
+    expect(entryBox!.y).toBeGreaterThan(agentsBox!.y);
+    await entry.tap();
+    await expect(settingsWindow(page).getByTestId('settings-page-agent-labels')).toBeVisible();
+    const overflows = await labels.evaluate((el) => {
       for (let node: HTMLElement | null = el; node; node = node.parentElement) {
         if (node.scrollWidth > node.clientWidth) return true;
       }

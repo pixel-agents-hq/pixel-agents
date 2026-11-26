@@ -21,14 +21,14 @@ const PIXEL_AGENTS_FRAME_MARKER = 'button[aria-label="New agent"], [role="dialog
 export interface WebviewSettings {
   watchAllSessions?: boolean;
   hooksEnabled?: boolean;
-  /** Settings → Agents → Agent Labels: the statuses the resting label shows
+  /** Settings → Agents → Labels: the statuses the resting label shows
    *  in (true = every one, false = none). */
   labelsAtRest?: boolean | readonly LabelStatusRow[];
-  /** Settings → Agents → Agent Labels: the parts each form shows (the rest off). */
+  /** Settings → Agents → Labels: the parts each form shows (the rest off). */
   labelParts?: { resting?: readonly LabelPartName[]; hovered?: readonly LabelPartName[] };
-  /** Settings → Agents → Agent Labels: Label Size. */
+  /** Settings → Agents → Labels: Label Size. */
   labelSize?: 'Small' | 'Normal' | 'Large';
-  /** Settings → Agents → Agent Labels: Resting Opacity. */
+  /** Settings → Agents → Labels: Resting Opacity. */
   restingOpacity?: '50%' | '75%' | '100%';
   ghostHeadlessAgents?: boolean;
   debugView?: boolean;
@@ -54,7 +54,7 @@ export const PERMISSION_MODE_OPTION: Readonly<Record<PermissionModeSetting, stri
 /** Settings row name of standalone's host-Directory switch. */
 export const SHOW_START_DIRECTORY_LABEL = 'Show Start Directory';
 
-/** The Agent Labels section's switches: the statuses an agent's resting label
+/** The Agent Labels page's switches: the statuses an agent's resting label
  *  stays up in, by row name. */
 export const LABEL_STATUS_ROWS = [
   'Active',
@@ -64,7 +64,7 @@ export const LABEL_STATUS_ROWS = [
 ] as const;
 export type LabelStatusRow = (typeof LABEL_STATUS_ROWS)[number];
 
-/** The Agent Labels section's part checkboxes, by name (each form's row has all seven). */
+/** The Agent Labels page's part checkboxes, by name (each form's row has all seven). */
 export const LABEL_PART_NAMES = [
   'Status Dot',
   'Name',
@@ -619,6 +619,7 @@ export type SettingsCategoryId =
   | 'general'
   | 'sound'
   | 'agents'
+  | 'agent-labels'
   | 'claude-code'
   | 'pixel-office-mcp'
   | 'external-assets'
@@ -631,8 +632,8 @@ export const SETTING_CATEGORY: Readonly<Record<string, SettingsCategoryId>> = {
   'Chime Volume': 'sound',
   'Turn Done': 'sound',
   // 'Waiting for Input' and 'Permission Request' name both a sound moment's
-  // switch (Sound) and an agent label status's (Agents): listed once, under
-  // Agents; specs reach the sound moments' switches on the Sound page itself.
+  // switch (Sound) and an agent label status's (Agents → Labels): listed once,
+  // under Labels; specs reach the sound moments' switches on the Sound page itself.
   'Music Player': 'sound',
   'Show Areas': 'general',
   'Watch All Sessions': 'general',
@@ -641,15 +642,15 @@ export const SETTING_CATEGORY: Readonly<Record<string, SettingsCategoryId>> = {
   [SHOW_START_DIRECTORY_LABEL]: 'general',
   'Show Workspace Folders': 'general',
   'Save Sent Files To': 'agents',
-  Active: 'agents',
-  'Permission Request': 'agents',
-  'Waiting for Input': 'agents',
-  Done: 'agents',
-  'Resting Parts': 'agents',
-  'Hovered Parts': 'agents',
-  'Label Size': 'agents',
-  'Resting Opacity': 'agents',
-  'Reset Agent Labels': 'agents',
+  Active: 'agent-labels',
+  'Permission Request': 'agent-labels',
+  'Waiting for Input': 'agent-labels',
+  Done: 'agent-labels',
+  'Resting Parts': 'agent-labels',
+  'Hovered Parts': 'agent-labels',
+  'Label Size': 'agent-labels',
+  'Resting Opacity': 'agent-labels',
+  'Reset Agent Labels': 'agent-labels',
   'Instant Detection (Hooks)': 'claude-code',
   'Usage Bars': 'claude-code',
   'Pixel Office MCP': 'pixel-office-mcp',
@@ -911,7 +912,7 @@ export async function setSettings(frame: WebviewSurface, settings: WebviewSettin
         window,
         row,
         shown === true || (shown !== false && shown.includes(row)),
-        'agents',
+        'agent-labels',
       );
     }
   }
