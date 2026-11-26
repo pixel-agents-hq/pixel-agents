@@ -790,6 +790,10 @@ export const DEFAULT_PROVIDER_NAME = 'Claude Code';
 /** Device pixels per sprite pixel, per unit of devicePixelRatio (rounded to a
  *  whole number, as the office's zoom is). */
 export const LABEL_PREVIEW_ZOOM_DPR_FACTOR = 2;
+/** The resting sample's line ("No label at rest while …"), where its label
+ *  would stand: its widest, and its gap over the stage. */
+export const LABEL_PREVIEW_NOTE_MAX_WIDTH_PX = 170;
+export const LABEL_PREVIEW_NOTE_GAP_PX = 4;
 /** The samples' workstation (labelPreviewScene.ts), from the office's own
  *  furniture: a front-facing chair over a desk with a PC on it, its back to
  *  us — the pairing in which the sitter's face and label are clear of both. */

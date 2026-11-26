@@ -68,6 +68,52 @@ test.describe('Standalone / Agent Labels page', () => {
   });
 });
 
+/** Scroll a Settings page to its foot; returns the page's visible box. */
+async function scrollToFoot(labels: Locator) {
+  await labels.evaluate((el) => el.scrollTo(0, el.scrollHeight));
+  const box = await labels.boundingBox();
+  expect(box).not.toBeNull();
+  return box!;
+}
+
+/** The preview stands inside the page's visible box, above `row`. */
+async function expectPinnedAbove(labels: Locator, row: Locator): Promise<void> {
+  const visible = (await labels.boundingBox())!;
+  const preview = (await labels.getByTestId('agent-label-preview').boundingBox())!;
+  expect(preview.y).toBeGreaterThanOrEqual(visible.y - 1);
+  expect(preview.y + preview.height).toBeLessThanOrEqual(visible.y + visible.height);
+  const rowBox = (await row.boundingBox())!;
+  expect(rowBox.y).toBeGreaterThanOrEqual(preview.y + preview.height - 1);
+  expect(rowBox.y + rowBox.height).toBeLessThanOrEqual(visible.y + visible.height + 1);
+}
+
+test.describe('Standalone / agent label preview, pinned', () => {
+  test('scrolled to its last row, the page keeps the preview in view, and it follows a change made down there @area:standalone', async ({
+    page,
+    standalone,
+  }) => {
+    void standalone;
+    const labels = await openSettings(page, 'agent-labels');
+    const hovered = sample(labels, 'hovered');
+    await expect(hovered.getByText('Editing App.tsx')).toBeVisible();
+
+    await scrollToFoot(labels);
+    await expect(labels.evaluate((el) => el.scrollTop)).resolves.toBeGreaterThan(0);
+    await expectPinnedAbove(labels, settingsRow(labels, 'Reset Agent Labels'));
+
+    // Activity switched off in the hovered parts, down at the foot: the
+    // hovered sample's label loses it at once, still in view.
+    await labels
+      .getByRole('group', { name: 'Hovered Parts', exact: true })
+      .getByRole('button', { name: 'Activity', exact: true })
+      .click();
+    await expect(hovered.getByText('Editing App.tsx')).toHaveCount(0);
+    await expect(hovered.getByTestId('agent-overlay-origin')).toBeVisible();
+    await scrollToFoot(labels);
+    await expectPinnedAbove(labels, settingsRow(labels, 'Reset Agent Labels'));
+  });
+});
+
 test.describe('Standalone / agent label preview', () => {
   test('the preview shows both forms, follows a changed setting and switches status @area:standalone', async ({
     page,
@@ -169,6 +215,9 @@ test.describe('Standalone / agent label preview on a phone', () => {
     expect(entryBox!.y).toBeGreaterThan(agentsBox!.y);
     await entry.tap();
     await expect(settingsWindow(page).getByTestId('settings-page-agent-labels')).toBeVisible();
+    // Pinned there too, the rows passing under it.
+    await scrollToFoot(labels);
+    await expectPinnedAbove(labels, settingsRow(labels, 'Reset Agent Labels'));
     const overflows = await labels.evaluate((el) => {
       for (let node: HTMLElement | null = el; node; node = node.parentElement) {
         if (node.scrollWidth > node.clientWidth) return true;
