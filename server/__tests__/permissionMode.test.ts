@@ -110,7 +110,7 @@ describe('the permission mode (composed server, mock-claude in a PTY)', () => {
     default: 'ask',
     dontAsk: 'ask',
     acceptEdits: 'auto',
-    plan: 'auto',
+    plan: 'ask',
     auto: 'auto',
     bypassPermissions: 'skip',
   };

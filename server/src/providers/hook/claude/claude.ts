@@ -147,16 +147,17 @@ const CLAUDE_PERMISSION_MODES = [
  * may ask for each of Claude Code's modes by name (Claude Code's permission
  * modes docs). The rule: a mode sits under an office mode when it never lets
  * the agent do, without asking the user, something that office mode would
- * have asked about.
+ * have asked about. plan is the one decided exception.
  * - default: asks before edits and commands, as the office's ask does.
  * - dontAsk: denies whatever would prompt instead of asking, so it does less
  *   unasked than default, never more.
  * - acceptEdits: file edits and common filesystem commands (mkdir, touch, mv,
  *   cp) without asking, which ask would ask about; auto lets edits in the
  *   working directory through unasked too and asks about none of these.
- * - plan: only plans, edits nothing, but runs commands auto's classifier
- *   approves without asking (useAutoModeDuringPlan, on by default), which ask
- *   would ask about: auto.
+ * - plan: edits nothing, so it sits with ask, by the user's decision
+ *   (2026-11-26), made knowing it runs without asking the commands the CLI's
+ *   own classifier approves (useAutoModeDuringPlan, on by default), which ask
+ *   would have asked about.
  * - auto: the office's auto itself.
  * - bypassPermissions: skips every prompt: skip only.
  */
@@ -164,7 +165,7 @@ const CLAUDE_PERMISSION_MODE_NEEDS = {
   default: 'ask',
   dontAsk: 'ask',
   acceptEdits: 'auto',
-  plan: 'auto',
+  plan: 'ask',
   auto: 'auto',
   bypassPermissions: 'skip',
 } as const satisfies Record<(typeof CLAUDE_PERMISSION_MODES)[number], PermissionMode>;
