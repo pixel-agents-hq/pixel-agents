@@ -280,6 +280,35 @@ describe('external assets: the list, the loader’s report, and the art re-sent'
     expect(readConfig().externalAssets).toEqual([]);
   });
 
+  it('runs a load (VS Code: every office open) in turn with the changes, never between them', async () => {
+    const assets = h.externalAssets!;
+    const lamp = path.join(h.workspace, 'turn-lamp');
+    writeOneFurniture(lamp, 'TURN_LAMP');
+    let before = h.received.length;
+    h.send({ type: 'addLinkedAsset', path: lamp });
+    const entry = await waitFor(
+      async () => (await assetList(h.received, before)).find((a) => a.path === lamp),
+      'the lamp listed',
+    );
+    const hasLamp = (loaded: { furniture: { catalog: Array<{ id: string }> } | null }) =>
+      loaded.furniture?.catalog.some((a) => a.id === 'TURN_LAMP') ?? false;
+
+    // Asked first, the load reads the list as it stands; the remove asked
+    // after it applies once the load is done.
+    before = h.received.length;
+    const loading = assets.load();
+    assets.handle({ type: 'removeExternalAsset', id: entry.id }, () => undefined);
+    expect(hasLamp(await loading)).toBe(true);
+    const list = await assetList(h.received, before);
+    expect(list.some((a) => a.id === entry.id)).toBe(false);
+    expect(hasLamp(assets.current())).toBe(false);
+
+    // And a load asked after a change sees it.
+    before = h.received.length;
+    assets.handle({ type: 'addLinkedAsset', path: lamp }, () => undefined);
+    expect(hasLamp(await assets.load())).toBe(true);
+  });
+
   it('tells a read-only office nothing and lets it change nothing', async () => {
     const viewer = await h.connectOffice({ privileged: false });
     expect(newest(viewer.received, 'externalAssetsLoaded')).toBeUndefined();
