@@ -14,12 +14,13 @@ import { describe, expect, it } from 'vitest';
 
 import { readConfig } from '../src/configPersistence.js';
 import { type Json, useStandaloneOffice, waitFor } from './helpers/officeMcpHarness.js';
+import { removeInTempDir } from './helpers/removeTempDir.js';
 
 // ── A pack on disk ──────────────────────────────────────────
 
-function png(width: number, height: number): Buffer {
+function png(width: number, height: number, shade = 200): Buffer {
   const image = new PNG({ width, height });
-  image.data.fill(200);
+  image.data.fill(shade);
   return PNG.sync.write(image);
 }
 
@@ -47,6 +48,25 @@ function writeFurniture(
   fs.writeFileSync(path.join(dir, 'manifest.json'), manifest);
   const [w, h] = opts.pngSize ?? [16, 16];
   fs.writeFileSync(path.join(dir, `${id}.png`), png(w, h));
+}
+
+/** One furniture on its own: `<folder>/{manifest.json,<id>.png}`, no pack around it. */
+function writeOneFurniture(folder: string, id: string, name = id.toLowerCase()): void {
+  fs.mkdirSync(folder, { recursive: true });
+  fs.writeFileSync(
+    path.join(folder, 'manifest.json'),
+    JSON.stringify({
+      id,
+      name,
+      category: 'decor',
+      type: 'asset',
+      width: 16,
+      height: 16,
+      footprintW: 1,
+      footprintH: 1,
+    }),
+  );
+  fs.writeFileSync(path.join(folder, `${id}.png`), png(16, 16));
 }
 
 function writeCharacter(pack: string, index: number): void {
@@ -187,20 +207,29 @@ describe('external assets: the list, the loader’s report, and the art re-sent'
     expect(problems.some((p) => p.includes('GOOD_CHAIR'))).toBe(false);
   });
 
-  it('says why an entry loaded nothing: a folder not found, a folder with nothing it knows', async () => {
-    const missing = path.join(h.workspace, 'no-such-pack');
-    const empty = path.join(h.workspace, 'empty-pack');
-    fs.mkdirSync(path.join(empty, 'docs'), { recursive: true });
+  it('keeps an entry whose files went away after it was added, saying why it loaded nothing', async () => {
+    const gone = path.join(h.workspace, 'gone-pack');
+    const emptied = path.join(h.workspace, 'emptied-pack');
+    writeFurniture(gone, 'GONE_VASE');
+    writeFurniture(emptied, 'EMPTIED_VASE');
+    for (const pack of [gone, emptied]) {
+      const before = h.received.length;
+      h.send({ type: 'addLinkedAsset', path: pack });
+      await waitFor(
+        async () => (await assetList(h.received, before)).find((a) => a.path === pack),
+        'the pack listed',
+      );
+    }
 
-    let before = h.received.length;
-    h.send({ type: 'addLinkedAsset', path: missing });
-    const notFound = (await assetList(h.received, before)).find((a) => a.path === missing)!;
+    removeInTempDir(gone);
+    removeInTempDir(path.join(emptied, 'assets', 'furniture'));
+    const before = h.received.length;
+    h.send({ type: 'reloadExternalAssets' });
+    const list = await assetList(h.received, before);
+    const notFound = list.find((a) => a.path === gone)!;
     expect(notFound.counts).toEqual({ furniture: 0, characters: 0, pets: 0 });
     expect(notFound.problems).toEqual([expect.stringMatching(/not found/i)]);
-
-    before = h.received.length;
-    h.send({ type: 'addLinkedAsset', path: empty });
-    const nothing = (await assetList(h.received, before)).find((a) => a.path === empty)!;
+    const nothing = list.find((a) => a.path === emptied)!;
     expect(nothing.problems).toEqual([expect.stringMatching(/nothing recognised/i)]);
   });
 
@@ -271,5 +300,188 @@ describe('external assets: the list, the loader’s report, and the art re-sent'
       'the art in the viewer',
     );
     expect(newest(viewer.received, 'externalAssetsLoaded')).toBeUndefined();
+  });
+});
+
+describe('external assets: one furniture or one image, linked with no pack around it', () => {
+  const h = useStandaloneOffice({ name: 'pxl-single-assets', externalAssets: true });
+
+  /** The newest refusal sent after `from`, once one arrived. */
+  function refusal(received: Json[], from: number): Promise<Json> {
+    return waitFor(() => newest(received, 'externalAssetRejected', from), 'the refusal');
+  }
+
+  async function add(assetPath: string): Promise<Json> {
+    const before = h.received.length;
+    h.send({ type: 'addLinkedAsset', path: assetPath });
+    return waitFor(
+      async () => (await assetList(h.received, before)).find((a) => a.path === assetPath),
+      `${assetPath} listed`,
+    );
+  }
+
+  it('links one furniture folder: listed as furniture, in the palette of every office', async () => {
+    const other = await h.connectOffice();
+    const folder = path.join(h.workspace, 'my-lamp');
+    writeOneFurniture(folder, 'SOLO_LAMP', 'Solo Lamp');
+    const otherBefore = other.received.length;
+
+    const entry = await add(folder);
+    expect(entry).toMatchObject({
+      kind: 'furniture',
+      origin: 'linked',
+      counts: { furniture: 1, characters: 0, pets: 0 },
+      loaded: { furniture: ['SOLO_LAMP'], characters: [], pets: [] },
+      problems: [],
+    });
+    const furniture = await waitFor(
+      () => newest(other.received, 'furnitureAssetsLoaded', otherBefore),
+      'the furniture re-sent',
+    );
+    expect((furniture.catalog as Json[]).find((a) => a.id === 'SOLO_LAMP')).toMatchObject({
+      name: 'Solo Lamp',
+    });
+    expect(readConfig().externalAssets.find((a) => a.path === folder)?.kind).toBe('furniture');
+  });
+
+  it('reports a single furniture’s problems as a pack’s', async () => {
+    const folder = path.join(h.workspace, 'odd-bed');
+    writeOneFurniture(folder, 'SOLO_BED');
+    const manifest = JSON.parse(fs.readFileSync(path.join(folder, 'manifest.json'), 'utf8'));
+    fs.writeFileSync(
+      path.join(folder, 'manifest.json'),
+      JSON.stringify({ ...manifest, interactive: { agentUse: 'bed' } }),
+    );
+    const entry = await add(folder);
+    expect(entry.counts.furniture).toBe(1);
+    expect(entry.problems).toEqual([expect.stringMatching(/odd-bed.*interactive block dropped/)]);
+  });
+
+  it('links one character sheet (char_N.png) and one pet (pet.png)', async () => {
+    const sheet = path.join(h.workspace, 'sheets', 'char_7.png');
+    fs.mkdirSync(path.dirname(sheet), { recursive: true });
+    fs.writeFileSync(sheet, png(128, 96));
+    const character = await add(sheet);
+    expect(character).toMatchObject({
+      kind: 'image',
+      origin: 'linked',
+      counts: { furniture: 0, characters: 1, pets: 0 },
+      problems: [],
+    });
+    const characters = newest(h.received, 'characterSpritesLoaded')!;
+    expect(characters.characters as unknown[]).toHaveLength(1);
+
+    // A pet is named by the manifest beside it, as in a pack…
+    const named = path.join(h.workspace, 'my-dog', 'pet.png');
+    fs.mkdirSync(path.dirname(named), { recursive: true });
+    fs.writeFileSync(named, png(96, 96));
+    fs.writeFileSync(
+      path.join(path.dirname(named), 'manifest.json'),
+      JSON.stringify({ id: 'my-dog', name: 'Rex' }),
+    );
+    const pet = await add(named);
+    expect(pet).toMatchObject({ kind: 'image', counts: { furniture: 0, characters: 0, pets: 1 } });
+    // …else by its folder's name.
+    const unnamed = path.join(h.workspace, 'Biscuit', 'pet.png');
+    fs.mkdirSync(path.dirname(unnamed), { recursive: true });
+    fs.writeFileSync(unnamed, png(96, 96));
+    const second = await add(unnamed);
+    const pets = newest(h.received, 'petSpritesLoaded')!;
+    const names = pets.petNames as string[];
+    expect(names[pet.loaded.pets[0] as number]).toBe('Rex');
+    expect(names[second.loaded.pets[0] as number]).toBe('Biscuit');
+  });
+
+  it('refuses, to its sender alone, a path that is none of the three, and saves nothing', async () => {
+    const other = await h.connectOffice();
+    const saved = readConfig().externalAssets;
+    const empty = path.join(h.workspace, 'just-docs');
+    fs.mkdirSync(path.join(empty, 'docs'), { recursive: true });
+    const text = path.join(h.workspace, 'notes.txt');
+    fs.writeFileSync(text, 'hello');
+    const cases: Array<[string, RegExp]> = [
+      [empty, /nothing recognised/i],
+      [path.join(h.workspace, 'no-such-thing'), /not found/i],
+      [text, /png/i],
+    ];
+    for (const [assetPath, reason] of cases) {
+      const before = h.received.length;
+      const otherBefore = other.received.length;
+      h.send({ type: 'addLinkedAsset', path: assetPath });
+      const refused = await refusal(h.received, before);
+      expect(refused).toEqual({
+        type: 'externalAssetRejected',
+        path: assetPath,
+        reason: expect.stringMatching(reason),
+      });
+      expect(newest(other.received, 'externalAssetRejected', otherBefore)).toBeUndefined();
+      expect(newest(other.received, 'externalAssetsLoaded', otherBefore)).toBeUndefined();
+    }
+    expect(readConfig().externalAssets).toEqual(saved);
+  });
+
+  it('refuses a PNG that is neither a character nor a pet: its name, or its size', async () => {
+    const saved = readConfig().externalAssets;
+    const dir = path.join(h.workspace, 'pngs');
+    fs.mkdirSync(path.join(dir, 'tiny'), { recursive: true });
+    const misnamed = path.join(dir, 'my-sprite.png');
+    fs.writeFileSync(misnamed, png(128, 96));
+    const small = path.join(dir, 'char_0.png');
+    fs.writeFileSync(small, png(50, 50));
+    const smallPet = path.join(dir, 'tiny', 'pet.png');
+    fs.writeFileSync(smallPet, png(32, 32));
+    const cases: Array<[string, RegExp]> = [
+      [misnamed, /char_N\.png.*pet\.png/],
+      [small, /50×50/],
+      [smallPet, /32×32/],
+    ];
+    for (const [assetPath, reason] of cases) {
+      const before = h.received.length;
+      h.send({ type: 'addLinkedAsset', path: assetPath });
+      expect((await refusal(h.received, before)).reason).toMatch(reason);
+    }
+    expect(readConfig().externalAssets).toEqual(saved);
+  });
+
+  it('reads a changed file again on Reload; a file gone stays listed, not found', async () => {
+    const folder = path.join(h.workspace, 'my-sign');
+    writeOneFurniture(folder, 'SOLO_SIGN', 'Sign');
+    const furnitureEntry = await add(folder);
+    const sheet = path.join(h.workspace, 'reload-sheets', 'char_0.png');
+    fs.mkdirSync(path.dirname(sheet), { recursive: true });
+    fs.writeFileSync(sheet, png(128, 96, 10));
+    const imageEntry = await add(sheet);
+    const sentBefore = JSON.stringify(newest(h.received, 'characterSpritesLoaded')!.characters);
+
+    const manifestPath = path.join(folder, 'manifest.json');
+    const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+    fs.writeFileSync(manifestPath, JSON.stringify({ ...manifest, name: 'Neon Sign' }));
+    fs.writeFileSync(sheet, png(128, 96, 250));
+    let before = h.received.length;
+    h.send({ type: 'reloadExternalAssets', id: furnitureEntry.id });
+    await assetList(h.received, before);
+    const furniture = await waitFor(
+      () => newest(h.received, 'furnitureAssetsLoaded', before),
+      'the furniture re-sent',
+    );
+    expect((furniture.catalog as Json[]).find((a) => a.id === 'SOLO_SIGN')?.name).toBe(
+      'Neon Sign',
+    );
+
+    before = h.received.length;
+    h.send({ type: 'reloadExternalAssets', id: imageEntry.id });
+    await assetList(h.received, before);
+    const characters = await waitFor(
+      () => newest(h.received, 'characterSpritesLoaded', before),
+      'the characters re-sent',
+    );
+    expect(JSON.stringify(characters.characters)).not.toBe(sentBefore);
+
+    removeInTempDir(sheet);
+    before = h.received.length;
+    h.send({ type: 'reloadExternalAssets', id: imageEntry.id });
+    const gone = (await assetList(h.received, before)).find((a) => a.id === imageEntry.id)!;
+    expect(gone).toMatchObject({ kind: 'image', counts: { characters: 0 } });
+    expect(gone.problems).toEqual([expect.stringMatching(/not found/i)]);
   });
 });

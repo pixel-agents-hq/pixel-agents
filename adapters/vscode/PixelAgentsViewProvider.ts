@@ -129,6 +129,40 @@ function launchDirectoryFor(directoryPath: unknown): Directory | undefined {
   return directoryAt(directoryPath, workspaceDirectories());
 }
 
+/**
+ * The host's picker for an external asset: a file (one image) or a folder (a
+ * pack, one furniture). macOS's dialog takes either; on Windows and Linux a
+ * dialog is a file picker or a folder picker, never both, so the user says
+ * which first. The path chosen, or undefined. The server detects its kind.
+ */
+async function pickExternalAsset(): Promise<string | undefined> {
+  let files = true;
+  let folders = true;
+  if (process.platform !== 'darwin') {
+    const which = await vscode.window.showQuickPick(
+      [
+        {
+          label: 'A folder',
+          detail: 'A pack, or one furniture (a folder holding its manifest.json)',
+        },
+        { label: 'An image', detail: 'A character sheet (char_N.png) or a pet sheet (pet.png)' },
+      ],
+      { title: 'Link Asset' },
+    );
+    if (!which) return undefined;
+    files = which.label === 'An image';
+    folders = !files;
+  }
+  const uris = await vscode.window.showOpenDialog({
+    canSelectFiles: files,
+    canSelectFolders: folders,
+    canSelectMany: false,
+    openLabel: 'Link Asset',
+    ...(files && !folders ? { filters: { Images: ['png'] } } : {}),
+  });
+  return uris?.[0]?.fsPath;
+}
+
 /** Cap on the pending-broadcast queue. If we exceed this, something has gone
  *  wrong (webviewReady never arriving) — log and drop the oldest. */
 const MAX_PENDING_BROADCASTS = 1_000;
@@ -225,15 +259,7 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
     // The shared add / remove / reload; this window brings only its picker.
     this.externalAssets = new ExternalAssets({
       assetsRoot: () => this.assetsRoot,
-      pick: async () => {
-        const uris = await vscode.window.showOpenDialog({
-          canSelectFolders: true,
-          canSelectFiles: false,
-          canSelectMany: false,
-          openLabel: 'Link Asset Pack',
-        });
-        return uris?.[0]?.fsPath;
-      },
+      pick: () => pickExternalAsset(),
       // Through the store: the panel and the embedded server's /ws clients alike.
       broadcast: (m) => this.store.broadcast({ ...m }),
       changed: (assets) => {

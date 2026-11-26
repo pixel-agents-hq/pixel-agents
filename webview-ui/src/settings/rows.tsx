@@ -246,6 +246,7 @@ export function ActionRow({
   onAction,
   disabled = false,
   error,
+  below,
 }: {
   name: string;
   description: ReactNode;
@@ -253,6 +254,8 @@ export function ActionRow({
   onAction: () => void;
   disabled?: boolean;
   error?: string | null;
+  /** Under the row, full width (what the action answered, when it failed). */
+  below?: ReactNode;
 }) {
   const id = useId();
   return (
@@ -273,7 +276,14 @@ export function ActionRow({
           {action}
         </Button>
       }
-      below={error ? <span className="text-sm text-status-error leading-snug">{error}</span> : null}
+      below={
+        error || below ? (
+          <>
+            {error ? <span className="text-sm text-status-error leading-snug">{error}</span> : null}
+            {below}
+          </>
+        ) : null
+      }
     />
   );
 }

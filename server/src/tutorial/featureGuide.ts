@@ -168,8 +168,10 @@ export const FEATURE_GUIDE: readonly FeatureGuideTopic[] = [
       'saying what its tools do, and a Set all row; Tools opens a group to switch each of its tools on or off by ' +
       'hand (each marked as reading or changing), and a group switched that way reads Custom until a level is ' +
       'chosen for it again. External ' +
-      'assets: link a pack (a folder of furniture, characters or pets: a picker in VS Code, its full path typed in ' +
-      'the browser), read where it lives; each entry shows its path, how many furniture, characters and pets it ' +
+      'assets: link a pack (a folder of furniture, characters or pets), one furniture (a folder holding its ' +
+      'manifest.json) or one image (a character sheet char_N.png, a pet sheet pet.png): a picker in VS Code, its ' +
+      'full path typed in the browser; anything else is refused with the reason. Each is read where it lives; each ' +
+      'entry shows its path, what it is (pack, furniture, image), how many furniture, characters and pets it ' +
       'gave, thumbnails of them and every problem the loader found in it (a manifest that does not parse, a dropped ' +
       'interactive block, an image of the wrong size; Loaded nothing, with why, when it gave nothing). Reload one or ' +
       'all after editing the files; Remove only forgets the entry, the files stay. ' +

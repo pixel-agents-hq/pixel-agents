@@ -48,7 +48,7 @@ const A_ROW_OF: Record<Exclude<CategoryId, 'about'>, string> = {
   'agent-labels': 'Label Size',
   'claude-code': 'Instant Detection (Hooks)',
   'pixel-office-mcp': 'Pixel Office MCP',
-  'external-assets': 'Link Asset Pack',
+  'external-assets': 'Link Asset',
   help: 'Debug View',
 };
 

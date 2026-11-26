@@ -10,8 +10,13 @@
  * only where its bundled assets are, how to tell every office, and (VS Code)
  * its own picker.
  *
- * An entry's kind says how it is read (a pack today); its origin says whose
- * files they are (linked: the user's own, read in place, never written).
+ * An entry's kind says how it is read — a pack (a folder of many), one
+ * furniture (a folder holding its manifest), one image (a character or pet
+ * sheet) — detected once, when it is added (`detectExternalAsset`), and kept;
+ * its origin says whose files they are (linked: the user's own, read in
+ * place, never written). An entry whose files later go away or change shape
+ * stays listed, with why it loaded nothing, until it is removed: its files
+ * may come back (an unmounted drive), and Reload reads them again.
  */
 
 import * as fs from 'fs';
@@ -19,15 +24,23 @@ import * as os from 'os';
 import * as path from 'path';
 
 import type { CharacterDirectionSprites } from '../../core/src/assets/types.js';
-import type { ExternalAsset, ExternalAssetsLoaded } from '../../core/src/messages.js';
+import type {
+  ExternalAsset,
+  ExternalAssetKind,
+  ExternalAssetsLoaded,
+} from '../../core/src/messages.js';
 import {
   type AssetProblems,
+  imageKindOf,
+  loadCharacterImage,
   type LoadedAssets,
   type LoadedCharacterSprites,
   type LoadedPetSprites,
   loadExternalCharacterSprites,
   loadExternalPetSprites,
   loadFurnitureAssets,
+  loadFurnitureFolder,
+  loadPetImage,
   loadPetSprites,
   mergeLoadedAssets,
   mergePetSprites,
@@ -72,17 +85,37 @@ export interface ExternalAssetsSurface {
   changed?(assets: OfficeAssets): void;
 }
 
-const NOTHING_RECOGNISED =
-  'Nothing recognised: a pack keeps its art in assets/furniture, assets/characters or assets/pets';
+/** The pack structure: a folder holding any of these under `assets/`. */
+const PACK_FOLDERS = ['furniture', 'characters', 'pets'] as const;
+const MANIFEST = 'manifest.json';
 
-/** Why a pack's folder cannot be read at all, or null when it can. */
-function unreadable(folder: string): string | null {
-  if (!path.isAbsolute(folder)) return 'Not found: give its full path';
+const THE_THREE_SHAPES =
+  'a pack (a folder holding assets/furniture, assets/characters or assets/pets), one furniture ' +
+  '(a folder holding its manifest.json) or one image (a character sheet char_N.png, a pet sheet pet.png)';
+const NOTHING_RECOGNISED: Record<ExternalAssetKind, string> = {
+  pack: 'Nothing recognised: a pack keeps its art in assets/furniture, assets/characters or assets/pets',
+  furniture: 'Nothing recognised: one furniture is a folder holding its manifest.json and images',
+  image: 'Nothing recognised: an image is a character sheet (char_N.png) or a pet sheet (pet.png)',
+};
+
+/** Why a path cannot be read at all, or null when it can: its kind says
+ *  whether a folder or a file is expected there. */
+function unreadable(assetPath: string, kind: ExternalAssetKind | null): string | null {
+  if (!path.isAbsolute(assetPath)) return 'Not found: give its full path';
   try {
-    if (!fs.statSync(folder).isDirectory()) {
-      return 'Not a folder: a pack is a folder holding assets/furniture, assets/characters or assets/pets';
+    const stat = fs.statSync(assetPath);
+    if (kind === 'image') {
+      if (!stat.isFile()) return 'Not a file: an image is linked by its own path';
+      fs.accessSync(assetPath, fs.constants.R_OK);
+      return null;
     }
-    fs.readdirSync(folder);
+    if (kind !== null && !stat.isDirectory()) {
+      return kind === 'pack'
+        ? 'Not a folder: a pack is a folder holding assets/furniture, assets/characters or assets/pets'
+        : 'Not a folder: one furniture is a folder holding its manifest.json';
+    }
+    if (stat.isDirectory()) fs.readdirSync(assetPath);
+    else fs.accessSync(assetPath, fs.constants.R_OK);
     return null;
   } catch (err) {
     const code = (err as NodeJS.ErrnoException).code;
@@ -91,29 +124,103 @@ function unreadable(folder: string): string | null {
   }
 }
 
-/** Read one external asset's files, with its report. Never throws. */
-async function loadExternalAsset(entry: ExternalAssetEntry): Promise<ExternalAssetLoad> {
+function isFolder(p: string): boolean {
+  try {
+    return fs.statSync(p).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+function isFile(p: string): boolean {
+  try {
+    return fs.statSync(p).isFile();
+  } catch {
+    return false;
+  }
+}
+
+/** What a path is, by its shape, or why it is none of the three. */
+export type ExternalAssetShape = { kind: ExternalAssetKind } | { refused: string };
+
+/**
+ * What a path on the host is, decided when it is added (linked, or an
+ * import's folder): a folder with the pack structure is a pack; a folder
+ * holding a furniture manifest is one furniture; a PNG named by the naming
+ * rules (`char_N.png`, `pet.png`) whose sheet reads cleanly as its kind is an
+ * image. Anything else is refused with the reason. An image is read here with
+ * the loader itself, so a sheet of the wrong size is refused rather than
+ * listed: it is neither a character nor a pet.
+ */
+export async function detectExternalAsset(assetPath: string): Promise<ExternalAssetShape> {
+  const reason = unreadable(assetPath, null);
+  if (reason) return { refused: reason };
+  if (isFolder(assetPath)) {
+    if (PACK_FOLDERS.some((sub) => isFolder(path.join(assetPath, 'assets', sub)))) {
+      return { kind: 'pack' };
+    }
+    if (isFile(path.join(assetPath, MANIFEST))) {
+      if (fs.readdirSync(assetPath).some((name) => imageKindOf(name) === 'pet')) {
+        return {
+          refused: "A pet's folder: link its pet.png, which is named by the manifest beside it",
+        };
+      }
+      return { kind: 'furniture' };
+    }
+    return { refused: `Nothing recognised: link ${THE_THREE_SHAPES}` };
+  }
+  const name = path.basename(assetPath);
+  if (!/\.png$/i.test(name)) {
+    return {
+      refused: `Not an asset: a file is linked only when it is a PNG image (char_N.png or pet.png)`,
+    };
+  }
+  if (!imageKindOf(name)) {
+    return {
+      refused: `Neither a character nor a pet: an image is linked as a character sheet (char_N.png) or a pet sheet (pet.png), by its name`,
+    };
+  }
+  const load = await loadExternalAsset({ kind: 'image', path: assetPath });
+  if (load.problems.length > 0) return { refused: load.problems.join('; ') };
+  return { kind: 'image' };
+}
+
+/** Read one external asset's files by its kind, with its report. Never throws. */
+async function loadExternalAsset(
+  entry: Pick<ExternalAssetEntry, 'kind' | 'path'>,
+): Promise<ExternalAssetLoad> {
   const problems: string[] = [];
   const report: AssetProblems = (problem) => problems.push(problem);
   const nothing: ExternalAssetLoad = { furniture: null, characters: [], pets: null, problems };
-  const reason = unreadable(entry.path);
+  const reason = unreadable(entry.path, entry.kind);
   if (reason) {
     console.warn(`[AssetLoader] ⚠️  ${entry.path}: ${reason}`);
     problems.push(reason);
     return nothing;
   }
-  const [furniture, characters, pets] = await Promise.all([
-    loadFurnitureAssets(entry.path, report),
-    loadExternalCharacterSprites(entry.path, report),
-    loadExternalPetSprites(entry.path, report),
-  ]);
-  const load: ExternalAssetLoad = {
-    furniture,
-    characters: characters?.characters ?? [],
-    pets,
-    problems,
-  };
-  if (isEmpty(load) && problems.length === 0) problems.push(NOTHING_RECOGNISED);
+  let load: ExternalAssetLoad;
+  if (entry.kind === 'pack') {
+    const [furniture, characters, pets] = await Promise.all([
+      loadFurnitureAssets(entry.path, report),
+      loadExternalCharacterSprites(entry.path, report),
+      loadExternalPetSprites(entry.path, report),
+    ]);
+    load = { furniture, characters: characters?.characters ?? [], pets, problems };
+  } else if (entry.kind === 'furniture') {
+    load = { ...nothing, furniture: await loadFurnitureFolder(entry.path, report) };
+  } else {
+    const image = imageKindOf(path.basename(entry.path));
+    load =
+      image === 'character'
+        ? {
+            ...nothing,
+            characters: (await loadCharacterImage(entry.path, report))?.characters ?? [],
+          }
+        : image === 'pet'
+          ? { ...nothing, pets: await loadPetImage(entry.path, report) }
+          : nothing;
+  }
+  if (isEmpty(load) && problems.length === 0) problems.push(NOTHING_RECOGNISED[entry.kind]);
   return load;
 }
 
@@ -227,14 +334,23 @@ export class ExternalAssets {
           const typed = typeof msg.path === 'string' ? msg.path : await this.surface.pick?.();
           if (!typed || !typed.trim()) return;
           const assetPath = normalizePath(typed);
-          const cfg = readConfig();
-          if (cfg.externalAssets.some((e) => e.origin === 'linked' && e.path === assetPath)) {
+          if (
+            readConfig().externalAssets.some((e) => e.origin === 'linked' && e.path === assetPath)
+          ) {
             send({ ...this.message() });
             return;
           }
+          const shape = await detectExternalAsset(assetPath);
+          if ('refused' in shape) {
+            // To its sender alone; nothing is saved.
+            console.log(`[Pixel Agents] External asset refused: ${assetPath}: ${shape.refused}`);
+            send({ type: 'externalAssetRejected', path: typed, reason: shape.refused });
+            return;
+          }
+          const cfg = readConfig();
           const entry: ExternalAssetEntry = {
             id: externalAssetId('linked', assetPath),
-            kind: 'pack',
+            kind: shape.kind,
             origin: 'linked',
             path: assetPath,
           };

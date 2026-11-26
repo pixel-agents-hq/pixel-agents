@@ -1,25 +1,68 @@
 # External Assets
 
-Pixel Agents can load art that did not ship with it: furniture, characters and pets you made or downloaded. Each thing you add is an **external asset**. Today an external asset is a **pack** — a folder holding any of `assets/furniture/`, `assets/characters/` and `assets/pets/` — and it is **linked**: the office reads it where it lives on your machine, and never writes to it.
+Pixel Agents can load art that did not ship with it: furniture, characters and pets you made or downloaded. Each thing you add is an **external asset**, of one of three kinds:
+
+- a **pack** — a folder holding any of `assets/furniture/`, `assets/characters/` and `assets/pets/` (see [Pack Structure](#pack-structure));
+- **one furniture** — a single furniture's folder, its `manifest.json` and images, with no pack around it;
+- **one image** — a single character sheet (`char_N.png`) or pet sheet (`pet.png`).
+
+An external asset is **linked**: the office reads it where it lives on your machine, and never writes to it.
 
 ## The External assets tab
 
 Open **Settings → External assets**.
 
-- **Link Asset Pack** adds a pack. In VS Code, **Add** opens a folder picker; in the browser (`npx pixel-agents`), type the pack's full path on the host (`~/…` works) and press **Add**. Its furniture appears in the layout editor's palette at once, its characters in the roster and its pets in the editor's Pets tab, in every office open on the host.
-- **Reload All Assets** reads every pack again, so an edit to your files reaches the office without a restart. Each entry has its own **Reload** too.
-- **Remove** forgets the entry. A linked pack's files stay exactly where they are. Furniture already placed from it shows as any furniture whose art is missing does.
+- **Link Asset** adds any of the three. In VS Code, **Add** opens a picker that takes a file or a folder (on Windows and Linux, where a dialog picks one or the other, it first asks which); in the browser (`npx pixel-agents`), type the full path on the host (`~/…` works) and press **Add**. What the path is is decided as it is added (see [What a path is](#what-a-path-is)); a path that is none of the three is refused, with the reason under the control, and nothing is saved. Its furniture appears in the layout editor's palette at once, its characters in the roster and its pets in the editor's Pets tab, in every office open on the host.
+- **Reload All Assets** reads every asset again, so an edit to your files reaches the office without a restart. Each entry has its own **Reload** too.
+- **Remove** forgets the entry. A linked asset's files stay exactly where they are. Furniture already placed from it shows as any furniture whose art is missing does.
 
 Each entry shows:
 
-- its folder's name and **full path**, and **linked pack**;
+- its name (a folder's name; an image's folder and file, as `whiskers/pet.png`) and **full path**, and what it is: **linked pack**, **linked furniture** or **linked image**;
 - **what it gave the office**: how many furniture (pieces, not their orientations or on/off states), characters and pets, and a row of thumbnails of them (`+N` when there are more);
 - **every problem the loader found** in it, one line each: a `manifest.json` that does not parse, an `interactive` block that was dropped (see below), an image of the wrong size for its manifest (or for a character or pet sheet), a missing image. The rest of the pack still loads. The same lines are written to the server's log;
-- **Loaded nothing** when it gave nothing, with why: **Not found** (a typo in the path, an unmounted drive), **Not readable** (permissions), or **Nothing recognised** (the folder holds none of the three subfolders, or they are empty).
+- **Loaded nothing** when it gave nothing, with why: **Not found** (its files were moved or deleted, an unmounted drive), **Not readable** (permissions), or **Nothing recognised** (a pack whose subfolders were emptied). An entry keeps its kind, decided when it was added: one whose files go away stays listed, saying so, until you remove it — put them back and press **Reload**.
 
 The list is saved in `~/.pixel-agents/config.json` (`externalAssets`) and loaded on every start, by VS Code and the standalone server alike. Asset directories saved by earlier versions are listed as linked packs. A view-only office (the standalone URL without its token) has no Settings: it sees the art, never the list, and cannot add or remove anything.
 
-Later furniture with the same `id` replaces earlier furniture (the built-ins come first, then the packs in the order they were added). Characters (`char_N.png`) are worn after the character profiles, pack by pack.
+Later furniture with the same `id` replaces earlier furniture (the built-ins come first, then the external assets in the order they were added). Characters (`char_N.png`) are worn after the character profiles, asset by asset.
+
+## What a path is
+
+When you add a path, the office looks at it once and records what it is:
+
+| The path is                                                                  | It is linked as |
+| ---------------------------------------------------------------------------- | --------------- |
+| a folder holding `assets/furniture/`, `assets/characters/` or `assets/pets/` | a pack          |
+| a folder holding a `manifest.json` (and its images)                          | one furniture   |
+| a PNG named `char_N.png` that is a character sheet (128×96, or 112×96)       | one image       |
+| a PNG named `pet.png` that is a pet sheet (96×96, at most 512 KB)            | one image       |
+
+Anything else is refused with the reason: a path not found or not readable, a folder holding none of these, a file that is not a PNG, a PNG named otherwise (rename it `char_N.png` or `pet.png` to say which it is), a sheet of the wrong size for its name. A pet's own folder (a `manifest.json` beside a `pet.png`) is refused too: link its `pet.png`.
+
+A furniture folder whose manifest does not parse is still linked, with the problem on its entry, so you can fix it and press **Reload**, as in a pack.
+
+### One furniture
+
+```
+my-lamp/
+  manifest.json
+  MY_LAMP.png
+```
+
+Exactly one item of a pack's `assets/furniture/` folder, on its own: the same `manifest.json` (see [Manifest Format](#manifest-format)), the same images, the same `interactive` block and checks. Problems are reported under the folder's name.
+
+### One image
+
+```
+sheets/
+  char_0.png          ← a character sheet
+whiskers/
+  pet.png             ← a pet sheet
+  manifest.json       ← optional: { "id": "my-cat", "name": "Whiskers" }
+```
+
+A character sheet is any `char_N.png` (the number does not matter on its own). A pet takes its name from a `manifest.json` beside its `pet.png` when one names it (as in a pack's pet folder), else from the folder it is in (`whiskers` above). After it is linked, an edit to the image reaches the office on **Reload**; one changed to the wrong size is still read, with the problem on its entry, as in a pack.
 
 ## Pack Structure
 

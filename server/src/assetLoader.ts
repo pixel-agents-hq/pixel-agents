@@ -45,6 +45,18 @@ import { withInteractive } from '../../core/src/furniture/interactive.js';
 /** A character sheet's size (a sheet from before the seated frame is narrower: LEGACY_SHEET_W). */
 const CHAR_SHEET_WIDTH = CHAR_FRAME_W * CHAR_FRAMES_PER_ROW;
 const CHAR_SHEET_HEIGHT = CHAR_FRAME_H * CHARACTER_DIRECTIONS.length;
+
+/** The naming rules external art follows: a character sheet is `char_N.png`,
+ *  a pet's sheet `pet.png`. A pack's folders and a single linked image alike. */
+export const CHARACTER_SHEET_FILE = /^char_(\d+)\.png$/i;
+export const PET_SHEET_FILE = /^pet\.png$/i;
+
+/** What a single image is, by its file name: a character, a pet, or neither. */
+export function imageKindOf(fileName: string): 'character' | 'pet' | null {
+  if (CHARACTER_SHEET_FILE.test(fileName)) return 'character';
+  if (PET_SHEET_FILE.test(fileName)) return 'pet';
+  return null;
+}
 export type { CharacterDirectionSprites } from '../../core/src/assets/types.js';
 export type { PetManifest, PetSpriteFrames } from '../../core/src/assets/types.js';
 
@@ -130,107 +142,11 @@ export async function loadFurnitureAssets(
 
     for (const dir of dirs) {
       const itemDir = path.join(furnitureDir, dir.name);
-      const manifestPath = path.join(itemDir, 'manifest.json');
-
-      if (!fs.existsSync(manifestPath)) {
+      if (!fs.existsSync(path.join(itemDir, 'manifest.json'))) {
         warn(`No manifest.json in ${dir.name}`);
         continue;
       }
-
-      try {
-        const manifestContent = fs.readFileSync(manifestPath, 'utf-8');
-        const manifest = JSON.parse(manifestContent) as FurnitureManifest;
-
-        // Build the inherited props from the root manifest
-        const inherited: InheritedProps = {
-          groupId: manifest.id,
-          name: manifest.name,
-          category: manifest.category,
-          canPlaceOnWalls: manifest.canPlaceOnWalls,
-          canPlaceOnSurfaces: manifest.canPlaceOnSurfaces,
-          backgroundTiles: manifest.backgroundTiles,
-        };
-
-        let assets: FurnitureAsset[];
-
-        if (manifest.type === 'asset') {
-          // Single asset manifest (no groups) — file defaults to {id}.png
-          assets = [
-            {
-              id: manifest.id,
-              name: manifest.name,
-              label: manifest.name,
-              category: manifest.category,
-              file: manifest.file ?? `${manifest.id}.png`,
-              width: manifest.width!,
-              height: manifest.height!,
-              footprintW: manifest.footprintW!,
-              footprintH: manifest.footprintH!,
-              isDesk: manifest.category === 'desks',
-              canPlaceOnWalls: manifest.canPlaceOnWalls,
-              canPlaceOnSurfaces: manifest.canPlaceOnSurfaces,
-              backgroundTiles: manifest.backgroundTiles,
-              groupId: manifest.id,
-            },
-          ];
-        } else {
-          // Group manifest — flatten recursively
-          if (manifest.rotationScheme) {
-            inherited.rotationScheme = manifest.rotationScheme;
-          }
-          const rootGroup: ManifestGroup = {
-            type: 'group',
-            groupType: manifest.groupType as 'rotation' | 'state' | 'animation',
-            rotationScheme: manifest.rotationScheme,
-            members: manifest.members!,
-          };
-          assets = flattenManifest(rootGroup, inherited);
-        }
-        assets = withInteractive(manifest.interactive, assets, dir.name, (message) => {
-          console.warn(message);
-          problems?.(message);
-        });
-
-        // Load PNGs for each asset
-        for (const asset of assets) {
-          try {
-            const assetPath = path.join(itemDir, asset.file);
-            const resolvedAsset = path.resolve(assetPath);
-            const resolvedDir = path.resolve(itemDir);
-            if (
-              !resolvedAsset.startsWith(resolvedDir + path.sep) &&
-              resolvedAsset !== resolvedDir
-            ) {
-              warn(`Skipping ${asset.file} in ${dir.name}: its path is outside the folder`);
-              continue;
-            }
-            if (!fs.existsSync(assetPath)) {
-              warn(`Image not found: ${asset.file} in ${dir.name}`);
-              continue;
-            }
-
-            const pngBuffer = fs.readFileSync(assetPath);
-            const size = pngSize(pngBuffer);
-            if (!size) {
-              warn(`${asset.file} in ${dir.name} is not a PNG`);
-              continue;
-            }
-            if (size.width !== asset.width || size.height !== asset.height) {
-              warn(
-                `${asset.file} in ${dir.name} is ${size.width}×${size.height}; its manifest says ${asset.width}×${asset.height}`,
-              );
-            }
-            const spriteData = pngToSpriteData(pngBuffer, asset.width, asset.height);
-            sprites.set(asset.id, spriteData);
-          } catch (err) {
-            warn(`Error loading ${asset.id}: ${err instanceof Error ? err.message : err}`);
-          }
-        }
-
-        catalog.push(...assets);
-      } catch (err) {
-        warn(`Error reading ${dir.name}: ${err instanceof Error ? err.message : err}`);
-      }
+      readFurnitureItem(itemDir, dir.name, warn, problems, { catalog, sprites });
     }
 
     console.log(`  ✓ Loaded ${sprites.size} / ${catalog.length} assets`);
@@ -244,6 +160,131 @@ export async function loadFurnitureAssets(
     problems?.(`Error reading its furniture: ${err instanceof Error ? err.message : err}`);
     return null;
   }
+}
+
+/**
+ * Read one furniture's folder (its manifest.json and images) into `into`: the
+ * one reading of a furniture manifest, for a pack's furniture and a single
+ * linked furniture alike. `label` names the folder in what is reported.
+ */
+function readFurnitureItem(
+  itemDir: string,
+  label: string,
+  warn: (problem: string) => void,
+  problems: AssetProblems | undefined,
+  into: LoadedAssets,
+): void {
+  const manifestPath = path.join(itemDir, 'manifest.json');
+  try {
+    const manifestContent = fs.readFileSync(manifestPath, 'utf-8');
+    const manifest = JSON.parse(manifestContent) as FurnitureManifest;
+
+    // Build the inherited props from the root manifest
+    const inherited: InheritedProps = {
+      groupId: manifest.id,
+      name: manifest.name,
+      category: manifest.category,
+      canPlaceOnWalls: manifest.canPlaceOnWalls,
+      canPlaceOnSurfaces: manifest.canPlaceOnSurfaces,
+      backgroundTiles: manifest.backgroundTiles,
+    };
+
+    let assets: FurnitureAsset[];
+
+    if (manifest.type === 'asset') {
+      // Single asset manifest (no groups) — file defaults to {id}.png
+      assets = [
+        {
+          id: manifest.id,
+          name: manifest.name,
+          label: manifest.name,
+          category: manifest.category,
+          file: manifest.file ?? `${manifest.id}.png`,
+          width: manifest.width!,
+          height: manifest.height!,
+          footprintW: manifest.footprintW!,
+          footprintH: manifest.footprintH!,
+          isDesk: manifest.category === 'desks',
+          canPlaceOnWalls: manifest.canPlaceOnWalls,
+          canPlaceOnSurfaces: manifest.canPlaceOnSurfaces,
+          backgroundTiles: manifest.backgroundTiles,
+          groupId: manifest.id,
+        },
+      ];
+    } else {
+      // Group manifest — flatten recursively
+      if (manifest.rotationScheme) {
+        inherited.rotationScheme = manifest.rotationScheme;
+      }
+      const rootGroup: ManifestGroup = {
+        type: 'group',
+        groupType: manifest.groupType as 'rotation' | 'state' | 'animation',
+        rotationScheme: manifest.rotationScheme,
+        members: manifest.members!,
+      };
+      assets = flattenManifest(rootGroup, inherited);
+    }
+    assets = withInteractive(manifest.interactive, assets, label, (message) => {
+      console.warn(message);
+      problems?.(message);
+    });
+
+    // Load PNGs for each asset
+    for (const asset of assets) {
+      try {
+        const assetPath = path.join(itemDir, asset.file);
+        const resolvedAsset = path.resolve(assetPath);
+        const resolvedDir = path.resolve(itemDir);
+        if (!resolvedAsset.startsWith(resolvedDir + path.sep) && resolvedAsset !== resolvedDir) {
+          warn(`Skipping ${asset.file} in ${label}: its path is outside the folder`);
+          continue;
+        }
+        if (!fs.existsSync(assetPath)) {
+          warn(`Image not found: ${asset.file} in ${label}`);
+          continue;
+        }
+
+        const pngBuffer = fs.readFileSync(assetPath);
+        const size = pngSize(pngBuffer);
+        if (!size) {
+          warn(`${asset.file} in ${label} is not a PNG`);
+          continue;
+        }
+        if (size.width !== asset.width || size.height !== asset.height) {
+          warn(
+            `${asset.file} in ${label} is ${size.width}×${size.height}; its manifest says ${asset.width}×${asset.height}`,
+          );
+        }
+        const spriteData = pngToSpriteData(pngBuffer, asset.width, asset.height);
+        into.sprites.set(asset.id, spriteData);
+      } catch (err) {
+        warn(`Error loading ${asset.id}: ${err instanceof Error ? err.message : err}`);
+      }
+    }
+
+    into.catalog.push(...assets);
+  } catch (err) {
+    warn(`Error reading ${label}: ${err instanceof Error ? err.message : err}`);
+  }
+}
+
+/**
+ * Load one furniture linked on its own: a folder holding its manifest.json and
+ * images, with no pack around it. Read and reported as a pack's furniture is.
+ */
+export async function loadFurnitureFolder(
+  folder: string,
+  problems?: AssetProblems,
+): Promise<LoadedAssets | null> {
+  const warn = warnTo(problems);
+  const label = path.basename(folder);
+  if (!fs.existsSync(path.join(folder, 'manifest.json'))) {
+    warn(`No manifest.json in ${label}`);
+    return null;
+  }
+  const loaded: LoadedAssets = { catalog: [], sprites: new Map() };
+  readFurnitureItem(folder, label, warn, problems, loaded);
+  return loaded.catalog.length > 0 ? loaded : null;
 }
 
 // ── Default layout loading ───────────────────────────────────
@@ -546,7 +587,7 @@ export async function loadExternalCharacterSprites(
     const entries = fs.readdirSync(charDir);
     const charFiles: { index: number; filename: string }[] = [];
     for (const entry of entries) {
-      const match = /^char_(\d+)\.png$/i.exec(entry);
+      const match = CHARACTER_SHEET_FILE.exec(entry);
       if (match) {
         charFiles.push({ index: parseInt(match[1], 10), filename: entry });
       }
@@ -567,26 +608,8 @@ export async function loadExternalCharacterSprites(
         warn(`Skipping character ${filename}: its path is outside the folder`);
         continue;
       }
-      try {
-        const pngBuffer = fs.readFileSync(filePath);
-        const size = pngSize(pngBuffer);
-        if (!size) {
-          warn(`Character ${filename} is not a PNG`);
-          continue;
-        }
-        if (
-          size.height !== CHAR_SHEET_HEIGHT ||
-          (size.width !== CHAR_SHEET_WIDTH && size.width !== LEGACY_SHEET_W)
-        ) {
-          // Reported, still worn as today: dropping it would renumber the characters after it.
-          warn(
-            `Character ${filename} is ${size.width}×${size.height}; a character sheet is ${CHAR_SHEET_WIDTH}×${CHAR_SHEET_HEIGHT}`,
-          );
-        }
-        characters.push(decodeCharacterPng(pngBuffer));
-      } catch (err) {
-        warn(`Error loading character ${filename}: ${err instanceof Error ? err.message : err}`);
-      }
+      const sheet = readCharacterSheet(filePath, filename, warn);
+      if (sheet) characters.push(sheet);
     }
 
     if (characters.length === 0) {
@@ -604,6 +627,47 @@ export async function loadExternalCharacterSprites(
     problems?.(`Error reading its characters: ${err instanceof Error ? err.message : err}`);
     return null;
   }
+}
+
+/**
+ * Read one character sheet: the one reading of a `char_N.png`, for a pack's
+ * characters and a single linked image alike. Null when it cannot be read.
+ */
+function readCharacterSheet(
+  filePath: string,
+  filename: string,
+  warn: (problem: string) => void,
+): CharacterDirectionSprites | null {
+  try {
+    const pngBuffer = fs.readFileSync(filePath);
+    const size = pngSize(pngBuffer);
+    if (!size) {
+      warn(`Character ${filename} is not a PNG`);
+      return null;
+    }
+    if (
+      size.height !== CHAR_SHEET_HEIGHT ||
+      (size.width !== CHAR_SHEET_WIDTH && size.width !== LEGACY_SHEET_W)
+    ) {
+      // Reported, still worn as today: dropping it would renumber the characters after it.
+      warn(
+        `Character ${filename} is ${size.width}×${size.height}; a character sheet is ${CHAR_SHEET_WIDTH}×${CHAR_SHEET_HEIGHT}`,
+      );
+    }
+    return decodeCharacterPng(pngBuffer);
+  } catch (err) {
+    warn(`Error loading character ${filename}: ${err instanceof Error ? err.message : err}`);
+    return null;
+  }
+}
+
+/** Load one character sheet linked on its own (a `char_N.png`), read and reported as a pack's. */
+export async function loadCharacterImage(
+  file: string,
+  problems?: AssetProblems,
+): Promise<LoadedCharacterSprites | null> {
+  const sheet = readCharacterSheet(file, path.basename(file), warnTo(problems));
+  return sheet ? { characters: [sheet] } : null;
 }
 
 /**
@@ -819,20 +883,9 @@ export async function loadExternalPetSprites(
           continue;
         }
 
-        const stat = fs.statSync(pngPath);
-        if (stat.size > MAX_PET_PNG_SIZE) {
-          warn(`Skipping pet ${dirName}: pet.png is ${stat.size} bytes (max ${MAX_PET_PNG_SIZE})`);
-          continue;
-        }
-
-        const pngBuffer = fs.readFileSync(pngPath);
-        const size = pngSize(pngBuffer);
-        if (size && (size.width !== PET_IMAGE_WIDTH || size.height !== PET_IMAGE_HEIGHT)) {
-          warn(
-            `Pet ${dirName}: pet.png is ${size.width}×${size.height}; a pet sheet is ${PET_IMAGE_WIDTH}×${PET_IMAGE_HEIGHT}`,
-          );
-        }
-        pets.push(decodePetPng(pngBuffer));
+        const sheet = readPetSheet(pngPath, dirName, warn);
+        if (!sheet) continue;
+        pets.push(sheet);
         manifests.push({ id: manifestData.id, name: manifestData.name });
       } catch (err) {
         warn(`Error loading pet ${dirName}: ${err instanceof Error ? err.message : err}`);
@@ -850,6 +903,72 @@ export async function loadExternalPetSprites(
       `[AssetLoader] ❌ Error loading external pet sprites: ${err instanceof Error ? err.message : err}`,
     );
     problems?.(`Error reading its pets: ${err instanceof Error ? err.message : err}`);
+    return null;
+  }
+}
+
+/**
+ * Read one pet's sheet (its pet.png): the one reading of a pet sheet, for a
+ * pack's pets and a single linked image alike. Null when it is skipped.
+ */
+function readPetSheet(
+  pngPath: string,
+  label: string,
+  warn: (problem: string) => void,
+): PetSpriteFrames | null {
+  const stat = fs.statSync(pngPath);
+  if (stat.size > MAX_PET_PNG_SIZE) {
+    warn(`Skipping pet ${label}: pet.png is ${stat.size} bytes (max ${MAX_PET_PNG_SIZE})`);
+    return null;
+  }
+  const pngBuffer = fs.readFileSync(pngPath);
+  const size = pngSize(pngBuffer);
+  if (!size) {
+    warn(`Skipping pet ${label}: pet.png is not a PNG`);
+    return null;
+  }
+  if (size.width !== PET_IMAGE_WIDTH || size.height !== PET_IMAGE_HEIGHT) {
+    warn(
+      `Pet ${label}: pet.png is ${size.width}×${size.height}; a pet sheet is ${PET_IMAGE_WIDTH}×${PET_IMAGE_HEIGHT}`,
+    );
+  }
+  return decodePetPng(pngBuffer);
+}
+
+/**
+ * Load one pet linked on its own: its `pet.png`. Its id and name come from a
+ * manifest.json beside it (`{ id, name }`, as in a pack's pet folder) where it
+ * names them, else from the folder the image is in.
+ */
+export async function loadPetImage(
+  file: string,
+  problems?: AssetProblems,
+): Promise<LoadedPetSprites | null> {
+  const warn = warnTo(problems);
+  const folderName = path.basename(path.dirname(file));
+  let manifest: PetManifest = { id: folderName, name: folderName };
+  const manifestPath = path.join(path.dirname(file), 'manifest.json');
+  if (fs.existsSync(manifestPath)) {
+    try {
+      const data = JSON.parse(fs.readFileSync(manifestPath, 'utf-8')) as Partial<PetManifest>;
+      if (typeof data.id === 'string' && data.id && typeof data.name === 'string' && data.name) {
+        manifest = { id: data.id, name: data.name };
+      } else {
+        warn(
+          `Pet ${folderName}: the manifest beside pet.png is missing id or name; named ${folderName}`,
+        );
+      }
+    } catch (err) {
+      warn(
+        `Pet ${folderName}: the manifest beside pet.png does not parse (${err instanceof Error ? err.message : err}); named ${folderName}`,
+      );
+    }
+  }
+  try {
+    const sheet = readPetSheet(file, folderName, warn);
+    return sheet ? { pets: [sheet], manifests: [manifest] } : null;
+  } catch (err) {
+    warn(`Error loading pet ${folderName}: ${err instanceof Error ? err.message : err}`);
     return null;
   }
 }
