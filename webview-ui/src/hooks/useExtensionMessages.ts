@@ -11,7 +11,11 @@ import type {
   LayoutBuildout,
   WorktreeSummary,
 } from '../../../core/src/messages.js';
-import { isPermissionMode, type PermissionMode } from '../../../core/src/permissionMode.js';
+import {
+  DEFAULT_PERMISSION_MODE,
+  isPermissionMode,
+  type PermissionMode,
+} from '../../../core/src/permissionMode.js';
 import { handleCastMessage } from '../characters/castMessages.js';
 import { castStore } from '../characters/castStore.js';
 import { startOfficeSync } from '../characters/officeSprites.js';
@@ -312,7 +316,7 @@ export function useExtensionMessages(
   const consentRequest = consentQueue[0] ?? null;
   const [areaMappings, setAreaMappings] = useState<Record<string, string[]>>({});
   const [showAreas, setShowAreas] = useState(false);
-  const [permissionMode, setPermissionMode] = useState<PermissionMode>('ask');
+  const [permissionMode, setPermissionMode] = useState<PermissionMode>(DEFAULT_PERMISSION_MODE);
   const [offeredPermissionModes, setOfferedPermissionModes] = useState<readonly PermissionMode[]>(
     [],
   );

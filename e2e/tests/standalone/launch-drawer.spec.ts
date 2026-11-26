@@ -388,9 +388,9 @@ test.describe('Standalone / permission mode', () => {
     page,
     standalone,
   }) => {
-    // Ask by default, the three modes offered, and nothing in the launch flow
+    // Auto by default, the three modes offered, and nothing in the launch flow
     // offers a mode any more — the hover gesture belongs to the Directory drawer.
-    expect(await getSettingChoice(page, PERMISSION_MODE_LABEL)).toBe('Ask');
+    expect(await getSettingChoice(page, PERMISSION_MODE_LABEL)).toBe('Auto');
     await expect(page.getByText('Skip permissions mode')).toHaveCount(0);
     const row = await openSettingsRow(page, PERMISSION_MODE_LABEL);
     await expect(row.getByRole('radio')).toHaveText(['Ask', 'Auto', 'Skip']);
@@ -429,21 +429,21 @@ test.describe('Standalone / permission mode', () => {
     page,
     standalone: _standalone,
   }) => {
-    // A second tokened office, open BEFORE the change: it loaded "Ask" and
-    // must not keep showing that while every launch now runs in auto.
+    // A second tokened office, open BEFORE the change: it loaded "Auto" (the
+    // default) and must not keep showing that while every launch now runs in ask.
     const other = await page.context().newPage();
     await other.goto(page.url());
     await expect(other.getByRole('button', { name: 'Settings', exact: true })).toBeVisible({
       timeout: 30_000,
     });
-    expect(await getSettingChoice(other, PERMISSION_MODE_LABEL)).toBe('Ask');
+    expect(await getSettingChoice(other, PERMISSION_MODE_LABEL)).toBe('Auto');
 
-    await setSettings(page, { permissionMode: 'auto' });
+    await setSettings(page, { permissionMode: 'ask' });
 
     // No reload: the change has to reach the open office by itself.
     await expect
       .poll(() => getSettingChoice(other, PERMISSION_MODE_LABEL), { timeout: 10_000 })
-      .toBe('Auto');
+      .toBe('Ask');
     await other.close();
   });
 });

@@ -19,7 +19,7 @@ export const launchAgent = defineTool({
     "origin's). `resume_session_id` brings back a past conversation of the Directory (where it ran, " +
     'its own Worktree included). `model` and `permission_mode` go to the CLI; without a ' +
     "`permission_mode` the office's own Permission mode applies (Settings). A `permission_mode` may never " +
-    "be looser than the office's Permission mode (ask < auto < skip): with the office at ask, only " +
+    "be looser than the office's Permission mode (ask < auto < skip; auto unless the user chose another): with the office at ask, only " +
     'default, dontAsk and plan (which edits nothing); at auto, also acceptEdits and auto; bypassPermissions only ' +
     "at skip. A looser one is refused: only the user changes the office's mode, in Settings. " +
     'Returns once the agent has joined (its CLI is running) ' +

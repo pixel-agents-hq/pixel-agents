@@ -1046,7 +1046,8 @@ components:
         Guide excepted, always auto): `ask` adds nothing to the launch (the
         CLI's own default), `auto` is the provider's auto mode (the CLI
         decides, still asking before risky actions), `skip` its skip mode
-        (never asks).
+        (never asks). A host that has chosen none runs in `auto` (as `ask`
+        where the provider declares no auto mode).
       type: string
       enum: [ask, auto, skip]
 
