@@ -34,7 +34,8 @@ export interface ToolSettings {
   /** Each group's level; a group absent here is at DEFAULT_TOOL_LEVEL. */
   levels: Partial<Record<ToolGroup, ToolLevel>>;
   /** Tools switched by hand, by name (on = true): each wins over its group's
-   *  level. A name no tool has is ignored. */
+   *  level, and is kept only where it differs from it. A name no tool has is
+   *  ignored; a tool not named follows its group. */
   byHand: Record<string, boolean>;
 }
 
@@ -99,6 +100,55 @@ export function toolOn(tool: GroupedTool, settings: ToolSettings): boolean {
   if (hand !== undefined) return hand;
   const level = levelOf(settings, tool.group);
   return level === 'full' || (level === 'readOnly' && !tool.changes);
+}
+
+/** What the group's level alone gives `tool` (its hand switch left aside). */
+function levelGives(tool: GroupedTool, settings: ToolSettings): boolean {
+  return toolOn(tool, { levels: settings.levels, byHand: {} });
+}
+
+/** `settings` with `tool` switched on or off by hand. A switch that only
+ *  repeats what its group's level gives is not kept (an earlier one is
+ *  dropped), so a group whose last real difference is undone is back at its
+ *  level. A tool with no group is no setting: unchanged. */
+export function withHandSwitch(
+  settings: ToolSettings,
+  tool: GroupedTool,
+  on: boolean,
+): ToolSettings {
+  if (tool.group === null) return settings;
+  const byHand = { ...settings.byHand };
+  delete byHand[tool.name];
+  if (levelGives(tool, settings) !== on) byHand[tool.name] = on;
+  return { levels: settings.levels, byHand };
+}
+
+/** `settings` with `groups` at `level` and the hand switches of every one of
+ *  `tools` in those groups cleared (choosing a level is what the user gets). */
+export function withLevels(
+  settings: ToolSettings,
+  groups: readonly ToolGroup[],
+  level: ToolLevel,
+  tools: readonly GroupedTool[],
+): ToolSettings {
+  const levels = { ...settings.levels };
+  for (const group of groups) levels[group] = level;
+  const cleared = new Set(
+    tools.filter((tool) => tool.group && groups.includes(tool.group)).map((tool) => tool.name),
+  );
+  const byHand = Object.fromEntries(
+    Object.entries(settings.byHand).filter(([name]) => !cleared.has(name)),
+  );
+  return { levels, byHand };
+}
+
+/** Whether any of `tools` in `group` is switched by hand (Settings' Custom). */
+export function isCustom(
+  settings: ToolSettings,
+  group: ToolGroup,
+  tools: readonly GroupedTool[],
+): boolean {
+  return tools.some((tool) => tool.group === group && settings.byHand[tool.name] !== undefined);
 }
 
 /** What a call to a tool that is off answers: why, and where the user changes it. */

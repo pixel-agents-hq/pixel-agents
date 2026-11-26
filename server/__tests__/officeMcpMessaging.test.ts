@@ -14,6 +14,7 @@ import { describe, expect, it } from 'vitest';
 import { createAgentState } from '../src/agentState.js';
 import { getCharacterProfiles } from '../src/characterProfilesStore.js';
 import { setOfficeMcpToolLevels } from '../src/configPersistence.js';
+import { OFFICE_TOOLS } from '../src/mcp/tools/index.js';
 import { type Launched, useStandaloneOffice, waitFor } from './helpers/officeMcpHarness.js';
 
 const ESC = '\x1b';
@@ -295,7 +296,7 @@ describe('Messages (composed server, mock-claude in a PTY)', () => {
     const a = await launch();
     const b = await launch();
     const { token } = await settled(a.client, b.id);
-    setOfficeMcpToolLevels(['agents'], 'readOnly'); // as Settings writes it: read per request
+    setOfficeMcpToolLevels(['agents'], 'readOnly', OFFICE_TOOLS); // as Settings writes it: read per request
     expect((await read(a.client, b.id)).screen_token).toBe(token);
     const refused = await call(a.client, 'send_message', {
       to: [b.id],

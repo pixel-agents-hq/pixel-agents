@@ -106,6 +106,7 @@ export type ClientMessage =
   | SetOfficeMcpEnabled
   | SetOfficeMcpToolGroup
   | SetAllOfficeMcpToolGroups
+  | SetOfficeMcpTool
   | StartTutorial
   | SkipTutorialQuest
   | QuitTutorial
@@ -624,14 +625,14 @@ export interface OfficeMcpToolGroup {
   id: OfficeMcpToolGroupId;
   title: string;
   description: string;
-  level: OfficeMcpToolLevel;
+  level: OfficeMcpToolGroupLevel;
   tools: OfficeMcpToolState[];
 }
 
 export type OfficeMcpToolGroupId =
   'layout' | 'characters' | 'agents' | 'directories' | 'shells' | 'help';
 
-export type OfficeMcpToolLevel = 'off' | 'readOnly' | 'full';
+export type OfficeMcpToolGroupLevel = 'off' | 'readOnly' | 'full' | 'custom';
 
 export interface OfficeMcpToolState {
   name: string;
@@ -1071,9 +1072,17 @@ export interface SetOfficeMcpToolGroup {
   level: OfficeMcpToolLevel;
 }
 
+export type OfficeMcpToolLevel = 'off' | 'readOnly' | 'full';
+
 export interface SetAllOfficeMcpToolGroups {
   type: 'setAllOfficeMcpToolGroups';
   level: OfficeMcpToolLevel;
+}
+
+export interface SetOfficeMcpTool {
+  type: 'setOfficeMcpTool';
+  tool: string;
+  on: boolean;
 }
 
 export interface StartTutorial {

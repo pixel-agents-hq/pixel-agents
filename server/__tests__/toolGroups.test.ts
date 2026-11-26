@@ -71,4 +71,27 @@ describe('toolOn — a tool switched by hand', () => {
       false,
     );
   });
+
+  it.each([
+    ['off', false, false],
+    ['readOnly', true, false],
+    ['full', true, true],
+  ] as const)(
+    'a tool the stored settings never heard of (a later release) follows its group at %s: reading %s, changing %s',
+    (level, readingOn, changingOn) => {
+      // Settings written before these tools existed: other tools switched by hand.
+      const older: ToolSettings = {
+        levels: { layout: level },
+        byHand: { get_layout: level === 'off', edit_layout: level !== 'full' },
+      };
+      const newReading = { name: 'new_layout_reader', group: 'layout', changes: false } as const;
+      const newChanging = { name: 'new_layout_changer', group: 'layout', changes: true } as const;
+      expect(toolOn(newReading, older)).toBe(readingOn);
+      expect(toolOn(newChanging, older)).toBe(changingOn);
+    },
+  );
+
+  it('a tool with no group is on whatever its hand switch says', () => {
+    expect(toolOn(ungrouped, { levels: {}, byHand: { tutorial: false } })).toBe(true);
+  });
 });
