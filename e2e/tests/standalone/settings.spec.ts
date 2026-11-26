@@ -160,6 +160,7 @@ test.describe('Standalone / Settings window', () => {
     expect(await rowNames(agents)).toEqual([
       'Permission Mode',
       'Save Sent Files To',
+      'Preview Status',
       'Active',
       'Permission Request',
       'Waiting for Input',

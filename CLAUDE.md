@@ -208,6 +208,7 @@ webview-ui/                          React 19 + Canvas UI (depends only on core/
       rows.tsx                       SettingRow + the primitives: SwitchRow, ChoiceRow, ActionRow; SubRows
       pages/                         One file per category: General, Sound, Agents, Provider, OfficeMcp, ExternalAssets, Help
       pages/PermissionModeRow.tsx    Agents → Permission Mode: ask / auto / skip
+      pages/AgentLabelPreview.tsx    The agent label preview: two sample characters wearing the office's own label
     officeMcp/                       The MCP in the office: agent edit status + undo bars, consent store
     pcShells/                        PC shells in the office: store, panels, Directory selector, close dialog
     tutorial/                        The tutorial in the office: store, ask, checklist panel
