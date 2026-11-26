@@ -40,6 +40,7 @@ import {
   type AgentLabelFacts,
   type AgentLabelLook,
   agentLabelView,
+  speechBubbleShown,
 } from '../../office/agentLabelView.js';
 import { AgentLabel } from '../../office/components/AgentLabel.js';
 import { getCatalogVersion, subscribeCatalog } from '../../office/layout/furnitureCatalog.js';
@@ -159,9 +160,10 @@ function samplesIn(setting: AgentLabelSetting, status: AgentLabelStatus) {
   };
   const resting = agentLabelView(setting, facts, AT_REST);
   const hovered = agentLabelView(setting, facts, HOVERED);
-  // The office's bubbles: a Permission request's over every such agent; the
-  // Done checkmark where it is all a Done agent shows (its resting label off).
-  const permission = status === 'permissionRequest';
+  // The office's bubbles: a Permission request's over every such agent while
+  // the permission bubble switch is on; the Done checkmark where it is all a
+  // Done agent shows (its resting label off).
+  const permission = status === 'permissionRequest' && speechBubbleShown(setting, 'permission');
   const restingBubble = permission
     ? BUBBLE_PERMISSION_SPRITE
     : status === 'done' && !resting
@@ -525,6 +527,8 @@ function Stage({
       {cachedBubble && (
         <canvas
           ref={bubbleRef}
+          data-testid="agent-label-preview-bubble"
+          data-bubble={bubble === BUBBLE_PERMISSION_SPRITE ? 'permission' : 'waiting'}
           className="absolute z-2 block"
           style={{
             left: Math.round((anchor.x - box.left) * zoom - cachedBubble.width / 2) / dpr,

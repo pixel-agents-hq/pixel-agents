@@ -546,6 +546,7 @@ export interface AgentLabelSetting {
   hovered: HoveredAgentLabel;
   size: AgentLabelSize;
   restingOpacity: AgentLabelOpacity;
+  permissionBubble: boolean;
 }
 
 export interface RestingAgentLabel {

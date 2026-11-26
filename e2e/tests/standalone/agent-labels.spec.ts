@@ -153,3 +153,74 @@ test.describe('Standalone / agent labels at rest', () => {
     await expect(label.getByTestId('agent-overlay-origin')).toHaveText(DEFAULT_CAST_NAME);
   });
 });
+
+/** The permission request's speech bubble ("…") over the office's characters. */
+function permissionBubbles(page: Page) {
+  return page.locator('[data-testid="agent-speech-bubble"][data-bubble="permission"]');
+}
+
+/** The foot of the label over agent `id`, and the middle of its speech
+ *  bubble (null with none), read in one frame. */
+function labelAndBubble(page: Page, id: string) {
+  return page.evaluate((agentId) => {
+    const label = document.querySelector(
+      `[data-testid="agent-overlay"][data-agent-id="${agentId}"]`,
+    );
+    const bubble = document.querySelector(
+      `[data-testid="agent-speech-bubble"][data-agent-id="${agentId}"]`,
+    );
+    return {
+      labelBottom: label?.getBoundingClientRect().bottom ?? NaN,
+      bubbleMiddle: bubble
+        ? (bubble.getBoundingClientRect().top + bubble.getBoundingClientRect().bottom) / 2
+        : null,
+    };
+  }, id);
+}
+
+test.describe('Standalone / the permission bubble switch', () => {
+  test('off, a permission request draws no "…" speech bubble and its label still reads Needs approval; on again, it returns @area:standalone', async ({
+    page,
+    standalone,
+  }) => {
+    await setSettings(page, { labelsAtRest: ['Permission Request'], watchAllSessions: true });
+
+    const sessionId = 'standalone-permission-bubble';
+    const hooks = standalone.hookServerConfig;
+    await sendHookEvent(hooks, sessionStartStartup(sessionId, standalone.workspaceDir));
+    await sendHookEvent(hooks, {
+      session_id: sessionId,
+      hook_event_name: 'PreToolUse',
+      tool_name: 'Bash',
+      tool_input: { command: 'npm test' },
+    });
+    await expect.poll(() => agentCount(page), { timeout: 10_000 }).toBe(1);
+    await sendHookEvent(hooks, { session_id: sessionId, hook_event_name: 'PermissionRequest' });
+
+    // On (the default): the bubble, and the resting label standing above it.
+    const label = getOverlayByText(page, 'Needs approval');
+    await expect(label).toBeVisible({ timeout: 10_000 });
+    await expect(permissionBubbles(page)).toHaveCount(1);
+    const id = (await label.getAttribute('data-agent-id'))!;
+    const withBubble = await labelAndBubble(page, id);
+    // The label's foot stands on the bubble (overlapping its top edge a little).
+    expect(withBubble.bubbleMiddle).not.toBeNull();
+    expect(withBubble.labelBottom).toBeLessThan(withBubble.bubbleMiddle!);
+
+    // Off: no bubble, the label (and its words) still there, standing lower:
+    // where it would with no bubble.
+    await setSettings(page, { permissionBubble: false });
+    await expect(permissionBubbles(page)).toHaveCount(0);
+    await page.waitForTimeout(SETTLE_MS);
+    await expect(permissionBubbles(page)).toHaveCount(0);
+    await expectOverlayVisible(page, 'Needs approval');
+    const without = await labelAndBubble(page, id);
+    expect(without.bubbleMiddle).toBeNull();
+    expect(without.labelBottom).toBeGreaterThan(withBubble.labelBottom);
+
+    // On again: the bubble returns.
+    await setSettings(page, { permissionBubble: true });
+    await expect(permissionBubbles(page)).toHaveCount(1);
+    await expectOverlayVisible(page, 'Needs approval');
+  });
+});

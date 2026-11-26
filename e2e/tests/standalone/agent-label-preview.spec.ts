@@ -42,6 +42,7 @@ const PHONE = { width: 390, height: 844 };
 /** Every row of the Agent Labels page, top to bottom. */
 const LABEL_ROWS = [
   ...LABEL_STATUS_ROWS,
+  'Permission Bubble',
   'Resting Parts',
   'Hovered Parts',
   'Label Size',
@@ -172,6 +173,34 @@ test.describe('Standalone / agent label preview', () => {
     await restIn(labels, 'Done', false);
     await expect(resting.getByText('Idle')).toHaveCount(0);
     await expect(hovered.getByText('Idle')).toBeVisible();
+  });
+});
+
+test.describe('Standalone / agent label preview, permission bubble', () => {
+  test('in a Permission request the samples show the "…" speech bubble only while Permission Bubble is on @area:standalone', async ({
+    page,
+    standalone,
+  }) => {
+    void standalone;
+    const labels = await openSettings(page, 'agent-labels');
+    await restIn(labels, 'Permission Request', true);
+    await previewStatus(labels, 'Permission Request').click();
+    const bubbles = labels.locator(
+      '[data-testid="agent-label-preview-bubble"][data-bubble="permission"]',
+    );
+    const toggle = settingsSwitch(labels, 'Permission Bubble');
+    await expect(toggle).toHaveAttribute('aria-checked', 'true');
+    await expect(bubbles).toHaveCount(2);
+
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-checked', 'false');
+    await expect(bubbles).toHaveCount(0);
+    for (const form of ['resting', 'hovered'] as const) {
+      await expect(sample(labels, form).getByText('Needs approval')).toBeVisible();
+    }
+
+    await toggle.click();
+    await expect(bubbles).toHaveCount(2);
   });
 });
 

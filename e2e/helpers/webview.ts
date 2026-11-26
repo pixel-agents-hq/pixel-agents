@@ -30,6 +30,8 @@ export interface WebviewSettings {
   labelSize?: 'Small' | 'Normal' | 'Large';
   /** Settings → Agents → Labels: Resting Opacity. */
   restingOpacity?: '50%' | '75%' | '100%';
+  /** Settings → Agents → Labels: Permission Bubble (the "…" speech bubble). */
+  permissionBubble?: boolean;
   ghostHeadlessAgents?: boolean;
   debugView?: boolean;
   /** The host's Permission mode, applied to every launch. */
@@ -646,6 +648,7 @@ export const SETTING_CATEGORY: Readonly<Record<string, SettingsCategoryId>> = {
   'Permission Request': 'agent-labels',
   'Waiting for Input': 'agent-labels',
   Done: 'agent-labels',
+  'Permission Bubble': 'agent-labels',
   'Resting Parts': 'agent-labels',
   'Hovered Parts': 'agent-labels',
   'Label Size': 'agent-labels',
@@ -924,6 +927,9 @@ export async function setSettings(frame: WebviewSurface, settings: WebviewSettin
   }
   if (settings.labelSize) await setChoice(window, 'Label Size', settings.labelSize);
   if (settings.restingOpacity) await setChoice(window, 'Resting Opacity', settings.restingOpacity);
+  if (settings.permissionBubble !== undefined) {
+    await setSwitch(window, 'Permission Bubble', settings.permissionBubble);
+  }
   if (settings.ghostHeadlessAgents !== undefined) {
     await setSwitch(window, 'Display Headless as Ghosts', settings.ghostHeadlessAgents);
   }
