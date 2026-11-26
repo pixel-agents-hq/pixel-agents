@@ -7,16 +7,15 @@ import type { StateAdapter } from '../../core/src/adapter.js';
 import { isRecord } from '../../core/src/isRecord.js';
 import type { Directory } from '../../core/src/messages.js';
 import { rosterPick } from '../../core/src/paletteUtils.js';
-import {
-  DEFAULT_PERMISSION_MODE,
-  isPermissionMode,
-  launchPermissions,
-  offeredPermissionModes,
-  type PermissionMode,
-} from '../../core/src/permissionMode.js';
+import { launchPermissions } from '../../core/src/permissionMode.js';
 import type { HookProvider } from '../../core/src/provider.js';
+import {
+  type AdapterSettingEffects,
+  handleAdapterSettingMessage,
+  permissionModeOf,
+  settingsSnapshot,
+} from '../../server/src/adapterSettings.js';
 import { buildAgentDiagnostics } from '../../server/src/agentDiagnostics.js';
-import { setAgentLabel, storedAgentLabel } from '../../server/src/agentLabels.js';
 import { agentCreatedMessage } from '../../server/src/agentMessages.js';
 import { AgentRuntime } from '../../server/src/agentRuntime.js';
 import { AgentStateStore } from '../../server/src/agentStateStore.js';
@@ -83,7 +82,6 @@ import {
 } from '../../server/src/providers/index.js';
 import { recentCharactersMessage, recordCharacterUse } from '../../server/src/recentCharacters.js';
 import { PixelAgentsServer } from '../../server/src/server.js';
-import { handleSoundMessage, soundSettingsOf } from '../../server/src/soundMessages.js';
 import { applyUsageBridgeChoice, usageSnapshotMessages } from '../../server/src/usageLimits.js';
 import {
   invalidateAttributionDirectories,
@@ -105,7 +103,6 @@ import {
   CONFIG_KEY_AUTO_SPAWN_AGENT,
   GLOBAL_KEY_GHOST_HEADLESS_AGENTS,
   GLOBAL_KEY_LAST_SEEN_VERSION,
-  GLOBAL_KEY_PERMISSION_MODE,
   GLOBAL_KEY_SHOW_AREAS,
   GLOBAL_KEY_SHOW_HOST_DIRECTORIES,
   GLOBAL_KEY_WATCH_ALL_SESSIONS,
@@ -381,12 +378,6 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
       this.runtime.dismissalTracker.dismiss(agent.jsonlFile);
       this.runtime.removeAgent(id);
     }
-  }
-
-  /** This window's Permission mode, as persisted: the ONE place a launch reads it. */
-  private permissionMode(): PermissionMode {
-    const mode = this.adapter.getSetting<unknown>(GLOBAL_KEY_PERMISSION_MODE, undefined);
-    return isPermissionMode(mode) ? mode : DEFAULT_PERMISSION_MODE;
   }
 
   /** Start an agent's terminal and register it for hook routing; its id. */
@@ -698,6 +689,15 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
       }
       // PC shells: open, close, and a shell's card pressed (focusAgent with its id).
       if (handlePcShellMessage(this.pcShells, message, (m) => this.sendOrBuffer({ ...m }))) return;
+      // The chime, the agent label and the Permission mode, shared with the
+      // standalone host (adapterSettings.ts). Through the store, so offices on
+      // the embedded server's /ws (the same adapter) show and launch with what
+      // this panel's Settings shows; a refusal's answer is for the panel alone.
+      const settingEffects: AdapterSettingEffects = {
+        broadcast: (m) => this.store.broadcast({ ...m }),
+        reply: (m) => this.sendOrBuffer({ ...m }),
+      };
+      if (handleAdapterSettingMessage(message, this.adapter, settingEffects)) return;
       // External assets: add (the host's picker), remove, reload.
       if (this.externalAssets.handle(message, (m) => this.sendOrBuffer({ ...m }))) return;
       if (message.type === 'launchAgent') {
@@ -711,7 +711,7 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
         // The Permission mode is a persisted per-host setting, never a
         // per-launch field: the webview sends only where to launch (and,
         // picked from the roster, which character).
-        const permissions = launchPermissions(claudeProvider, this.permissionMode());
+        const permissions = launchPermissions(claudeProvider, permissionModeOf(this.adapter));
         const directoryPath =
           typeof message.directoryPath === 'string' ? message.directoryPath : undefined;
         // Into the Directory, or into a new Worktree of its repo: the terminal
@@ -797,25 +797,8 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
         writeLayoutToFile(message.layout as Record<string, unknown>);
         // An editor save over an agent's edit takes away what its undo would restore.
         this.mcp.layoutSaved();
-      } else if (message.type === 'setSoundEnabled' || message.type === 'setSound') {
-        // Shared with the standalone host. Through the store, so offices on the
-        // embedded server's /ws play what this panel's Settings shows; a refused
-        // setting's answer is for the panel alone.
-        handleSoundMessage(
-          message,
-          this.adapter,
-          (m) => this.store.broadcast({ ...m }),
-          (m) => this.sendOrBuffer({ ...m }),
-        );
       } else if (message.type === 'setLastSeenVersion') {
         this.adapter.setSetting(GLOBAL_KEY_LAST_SEEN_VERSION, message.version as string);
-      } else if (message.type === 'setAgentLabel') {
-        // Through the store, like the permission posture: its broadcast also
-        // reaches offices on the embedded server's /ws, the same adapter.
-        setAgentLabel(this.adapter, message.agentLabel, {
-          broadcast: (m) => this.store.broadcast({ ...m }),
-          reply: (m) => void this.webview?.postMessage(m),
-        });
       } else if (message.type === 'setGhostHeadlessAgents') {
         this.adapter.setSetting(GLOBAL_KEY_GHOST_HEADLESS_AGENTS, message.enabled);
       } else if (message.type === 'setHooksEnabled') {
@@ -874,14 +857,6 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
         if (typeof message.enabled === 'boolean') {
           this.adapter.setSetting(GLOBAL_KEY_SHOW_HOST_DIRECTORIES, message.enabled);
           this.sendDirectories();
-        }
-      } else if (message.type === 'setPermissionMode') {
-        if (offeredPermissionModes(claudeProvider).includes(message.mode as PermissionMode)) {
-          this.adapter.setSetting(GLOBAL_KEY_PERMISSION_MODE, message.mode);
-          // Through the store, not straight to the webview: the store's
-          // broadcast also reaches offices on the embedded server's /ws, which
-          // launch in this same mode.
-          this.store.broadcast({ type: 'permissionModeUpdated', mode: this.permissionMode() });
         }
       } else if (message.type === 'saveAreaMappings') {
         const mappings = message.mappings as Record<string, string[]>;
@@ -950,43 +925,15 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
         // OfficeState.findFreeSeat(directoryName), which depends on `areaMappings`.
         // If we restore agents first, Stage-1 (in-Area) is silently skipped for
         // restored / auto-spawned agents and their preferred Area placement is lost.
-        const { soundEnabled, sound } = soundSettingsOf(this.adapter);
-        const lastSeenVersion = this.adapter.getSetting<string>(GLOBAL_KEY_LAST_SEEN_VERSION, '');
-        const extensionVersion =
-          (this.context.extension.packageJSON as { version?: string }).version ?? '';
-        const watchAllSessions = this.adapter.getSetting<boolean>(
-          GLOBAL_KEY_WATCH_ALL_SESSIONS,
-          false,
-        );
-        const ghostHeadlessAgents = this.adapter.getSetting<boolean>(
-          GLOBAL_KEY_GHOST_HEADLESS_AGENTS,
-          false,
-        );
-        this.runtime.watchAllSessions.current = watchAllSessions;
-        // settingsLoaded.hooksEnabled stays a single boolean carrying the
-        // CLAUDE provider's preference until the Settings UI grows a
-        // per-provider list.
-        const hooksEnabled = getHooksEnabled(claudeProvider.id);
-        const showAreas = this.adapter.getSetting<boolean>(GLOBAL_KEY_SHOW_AREAS, false);
-        const showHostDirectories = this.adapter.getSetting<boolean>(
-          GLOBAL_KEY_SHOW_HOST_DIRECTORIES,
-          false,
-        );
-        this.webview?.postMessage({
-          type: 'settingsLoaded',
-          soundEnabled,
-          sound,
-          lastSeenVersion,
-          extensionVersion,
-          watchAllSessions,
-          agentLabel: storedAgentLabel(this.adapter),
-          ghostHeadlessAgents,
-          hooksEnabled,
-          showAreas,
-          permissionMode: this.permissionMode(),
-          offeredPermissionModes: offeredPermissionModes(claudeProvider),
-          showHostDirectories,
+        // The snapshot shared with the standalone host (adapterSettings.ts),
+        // with this extension's own version and no upload directory (files
+        // are sent to a terminal only in standalone).
+        const settings = settingsSnapshot(this.adapter, {
+          extensionVersion:
+            (this.context.extension.packageJSON as { version?: string }).version ?? '',
         });
+        this.runtime.watchAllSessions.current = settings.watchAllSessions;
+        this.webview?.postMessage(settings);
 
         // One status + at most one consent ask PER PROVIDER. Install state is distinct from the hooksEnabled
         // preference, which defaults true while consent is pending. Opening the office is the moment the user can be
@@ -1073,7 +1020,7 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
           // No directoryPath: the workspace fallback. Auto-spawn is a launch
           // like any other, so it runs in the same persisted Permission mode.
           await this.launchTerminal({
-            ...launchPermissions(claudeProvider, this.permissionMode()),
+            ...launchPermissions(claudeProvider, permissionModeOf(this.adapter)),
             suppressShow: autoShowPanel,
           });
         } else {

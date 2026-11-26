@@ -4,11 +4,12 @@ import fastifyWebsocket from '@fastify/websocket';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import Fastify from 'fastify';
 
+import { uploadDirectoryOf } from './adapterSettings.js';
 import { agentCreatedMessage } from './agentMessages.js';
 import type { AgentRuntime } from './agentRuntime.js';
 import type { AgentStateStore } from './agentStateStore.js';
 import type { AssetCache, SetHooksEnabledSideEffect } from './clientMessageHandler.js';
-import { handleClientMessage, uploadDirectoryOf } from './clientMessageHandler.js';
+import { handleClientMessage } from './clientMessageHandler.js';
 import { readConfig } from './configPersistence.js';
 import {
   HOOK_API_PREFIX,
