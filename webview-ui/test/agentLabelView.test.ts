@@ -9,6 +9,7 @@ import {
 } from '../../core/src/agentLabelSetting.js';
 import {
   type AgentLabelFacts,
+  agentLabelHasBox,
   type AgentLabelLook,
   agentLabelName,
   agentLabelView,
@@ -279,6 +280,41 @@ describe('agentLabelView: the parts chosen per form', () => {
   it("keeps a selected label's close button with no hovered part chosen", () => {
     const bare = { ...setting, hovered: { parts: [] } };
     expect(agentLabelView(bare, FULL, SELECTED)).toMatchObject({ parts: [], close: true });
+  });
+});
+
+describe('agentLabelHasBox: what is inside the box, and what hangs under it', () => {
+  const only = (...parts: AgentLabelSetting['hovered']['parts']): AgentLabelSetting => ({
+    ...restingIn(...ALL_STATUSES),
+    resting: { statuses: [...ALL_STATUSES], parts },
+    hovered: { parts },
+  });
+  const boxOf = (setting: AgentLabelSetting, facts: AgentLabelFacts, look: AgentLabelLook) => {
+    const view = agentLabelView(setting, facts, look);
+    return view && agentLabelHasBox(view);
+  };
+
+  it.each<[string, AgentLabelSetting, AgentLabelFacts, AgentLabelLook, boolean | null]>([
+    // The gauge alone is the bar alone, at rest and hovered.
+    ['the gauge alone, at rest', only('gauge'), FULL, AT_REST, false],
+    ['the gauge alone, hovered', only('gauge'), FULL, HOVERED, false],
+    // Any part that lives in the box brings it, the dot alone included.
+    ['the dot alone', only('dot'), FULL, AT_REST, true],
+    ['the gauge with the activity', only('activity', 'gauge'), FULL, HOVERED, true],
+    ['the gauge with the branch', only('branch', 'gauge'), FULL, AT_REST, true],
+    // A selected agent keeps its close button in a box, with or without a gauge.
+    ['selected, no part', only(), FULL, SELECTED, true],
+    ['selected, the gauge alone', only('gauge'), FULL, SELECTED, true],
+    // A hovered agent with no part chosen draws nothing at all.
+    ['hovered, no part', only(), FULL, HOVERED, false],
+    // A sub-agent's label always has its task's title in a box.
+    ["a sub-agent's, under a gauge-only setting", only('gauge'), SUB, HOVERED, true],
+  ])('%s', (_, setting, facts, look, box) => {
+    expect(boxOf(setting, facts, look)).toBe(box);
+  });
+
+  it('keeps the gauge in the parts of a gauge-only label', () => {
+    expect(agentLabelView(only('gauge'), FULL, AT_REST)?.parts).toEqual(['gauge']);
   });
 });
 

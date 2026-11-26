@@ -43,6 +43,12 @@ const SUBAGENT_PARTS: readonly AgentLabelPart[] = [
   'branch',
 ];
 
+/** The parts drawn inside the label's box; the rest (the context gauge)
+ *  hangs under it, so a label of the gauge alone is the bar alone. */
+const BOX_PARTS: ReadonlySet<AgentLabelPart> = new Set(
+  PART_ORDER.filter((part) => part !== 'gauge'),
+);
+
 /** What is known of the agent a label is for, as plain values. */
 export interface AgentLabelFacts {
   /** The glossary's status; an agent that has not taken a turn yet is Done. */
@@ -130,6 +136,13 @@ export function agentLabelView(
   // A resting label with nothing to show is no label at all.
   if (!lookedAt && parts.length === 0) return null;
   return { ...drawn, parts, close: look.selected && !facts.isSubagent };
+}
+
+/** Whether `view`'s label draws its box: a part that lives in it is shown,
+ *  or its close button (a selected agent with no hovered part still gets one,
+ *  so it can be closed). A gauge with neither is just the bar. */
+export function agentLabelHasBox(view: AgentLabelView): boolean {
+  return view.close || view.parts.some((part) => BOX_PARTS.has(part));
 }
 
 /** Whether the agent has something to show in `part` (a part it lacks leaves no gap). */
