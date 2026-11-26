@@ -76,7 +76,7 @@ export function replayIntroAsks(
 }
 
 /** The `hooksStatus` for one provider: its install state, and its own consent copy for the Settings switch, which
- *  confirms with it before turning the hooks on (an office past its Intro has no ask to read the terms from). Every
+ *  offers it behind its Read more (an office past its Intro has no ask to read the terms from). Every
  *  site on both surfaces builds it here, so the terms can never differ by path. */
 export function hooksStatusMessage(
   provider: Pick<HookProvider, 'id' | 'consentDisclosure'>,
