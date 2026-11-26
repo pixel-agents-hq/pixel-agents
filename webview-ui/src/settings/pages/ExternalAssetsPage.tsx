@@ -9,17 +9,11 @@ import { Button } from '../../components/ui/Button.js';
 import { PixelText } from '../../components/ui/PixelText.js';
 import { isBrowserRuntime } from '../../runtime.js';
 import { transport } from '../../transport/index.js';
+import { useExternalAssets } from '../externalAssetsStore.js';
 import { ActionRow, ConfirmLine, SettingRow, TextFieldRow } from '../rows.js';
-import type { SettingsPageProps } from '../settingsEnv.js';
 import { BrowserImportRow, HostImportRow, ImportDropZone } from './ExternalAssetImport.js';
 import { ExternalAssetThumbnails } from './ExternalAssetThumbnails.js';
 import { useBrowserImport } from './useBrowserImport.js';
-
-/** External assets' part of the office. */
-export interface ExternalAssetsEnv {
-  /** The external assets added, as the server lists them. */
-  assets: ExternalAsset[];
-}
 
 /** How an entry names its kind and origin on the tab. */
 const KIND_LABEL: Record<ExternalAssetKind, string> = {
@@ -73,8 +67,8 @@ function useAddRefusal(): [Refusal | null, () => void] {
  * its own Reload and Remove. A path that is none of the three is refused, with
  * the reason shown under the Add control.
  */
-export function ExternalAssetsPage({ env }: SettingsPageProps) {
-  const { assets } = env.externalAssets;
+export function ExternalAssetsPage() {
+  const assets = useExternalAssets();
   const [refusal, clearRefusal] = useAddRefusal();
   const importer = useBrowserImport();
   return (

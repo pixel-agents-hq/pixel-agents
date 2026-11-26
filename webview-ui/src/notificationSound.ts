@@ -1,12 +1,4 @@
-import { useSyncExternalStore } from 'react';
-
-import type { SoundSetting } from '../../core/src/messages.js';
-import {
-  DEFAULT_SOUND_SETTING,
-  parseSoundSetting,
-  SOUND_VOLUME_DEFAULT,
-  type SoundMoment,
-} from '../../core/src/soundSetting.js';
+import { SOUND_VOLUME_DEFAULT, type SoundMoment } from '../../core/src/soundSetting.js';
 import {
   NOTIFICATION_NOTE_1_HZ,
   NOTIFICATION_NOTE_1_START_SEC,
@@ -22,17 +14,8 @@ import {
   PERMISSION_VOLUME,
 } from './constants.js';
 import { isE2E } from './runtime.js';
+import { officeSettings } from './settings/settingsStore.js';
 
-/** The chime's settings as this office holds them: the master switch over the
- *  sound setting (volume and moments). The server's word, or this office's
- *  own change on its way there. */
-export interface SoundSettings {
-  soundEnabled: boolean;
-  sound: SoundSetting;
-}
-
-let settings: SoundSettings = { soundEnabled: true, sound: { ...DEFAULT_SOUND_SETTING } };
-const listeners = new Set<() => void>();
 let audioCtx: AudioContext | null = null;
 
 /** Which chime a moment plays: the done chime for a finished turn and for
@@ -61,40 +44,6 @@ function recordSoundForTests(moment: SoundMoment | 'preview'): void {
     moment,
     at: Date.now(),
   });
-}
-
-function update(next: SoundSettings): void {
-  settings = next;
-  for (const listener of listeners) listener();
-}
-
-/** The server's chime settings (`settingsLoaded`, `soundUpdated`). A sound
- *  setting that does not validate reads as the defaults. */
-export function applySoundSettings(soundEnabled: unknown, sound: unknown): void {
-  update({
-    soundEnabled: typeof soundEnabled === 'boolean' ? soundEnabled : settings.soundEnabled,
-    sound: parseSoundSetting(sound) ?? { ...DEFAULT_SOUND_SETTING },
-  });
-}
-
-/** This office's own change of the master switch (sent by the caller). */
-export function setSoundEnabled(enabled: boolean): void {
-  update({ ...settings, soundEnabled: enabled });
-}
-
-/** This office's own change of the sound setting (sent by the caller). */
-export function setSoundSetting(sound: SoundSetting): void {
-  update({ ...settings, sound });
-}
-
-function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-}
-
-/** The chime's settings, re-rendering on every change (Settings → Sound). */
-export function useSoundSettings(): SoundSettings {
-  return useSyncExternalStore(subscribe, () => settings);
 }
 
 function playNote(
@@ -168,11 +117,12 @@ async function playChimeAt(chime: 'done' | 'permission', volume: number): Promis
 }
 
 /** A moment happened: its chime plays at the set volume, unless the master
- *  switch or the moment's own switch is off. */
+ *  switch or the moment's own switch is off (settings/settingsStore.ts). */
 export function playChime(moment: SoundMoment): void {
   recordSoundForTests(moment);
-  if (!settings.soundEnabled || !settings.sound[moment]) return;
-  void playChimeAt(CHIME_OF[moment], settings.sound.volume);
+  const { soundEnabled, sound } = officeSettings();
+  if (!soundEnabled || !sound[moment]) return;
+  void playChimeAt(CHIME_OF[moment], sound.volume);
 }
 
 /** The done chime once at `volume`, whatever the switches: the volume
