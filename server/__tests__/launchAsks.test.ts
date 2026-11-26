@@ -20,7 +20,7 @@ const CLAUDE_NEEDS: Record<string, PermissionMode> = {
   default: 'ask',
   dontAsk: 'ask',
   acceptEdits: 'auto',
-  plan: 'auto',
+  plan: 'ask',
   auto: 'auto',
   bypassPermissions: 'skip',
 };
@@ -56,6 +56,20 @@ describe('checkLaunchAsks: an asked permission mode against the office’s', () 
       });
     }
   }
+
+  it('plan needs only ask (the user’s decision, 2026-11-26); acceptEdits and auto still need auto, bypassPermissions skip', () => {
+    expect(checkLaunchAsks(claudeProvider, 'ask', { permissionMode: 'plan' })).toMatchObject({
+      ok: true,
+      asks: { bypassPermissions: false, permissionMode: 'plan' },
+    });
+    expect(checkLaunchAsks(claudeProvider, 'ask', { permissionMode: 'acceptEdits' }).ok).toBe(
+      false,
+    );
+    expect(checkLaunchAsks(claudeProvider, 'ask', { permissionMode: 'auto' }).ok).toBe(false);
+    expect(
+      checkLaunchAsks(claudeProvider, 'auto', { permissionMode: 'bypassPermissions' }).ok,
+    ).toBe(false);
+  });
 
   it('a refusal names the mode asked, the office’s mode, and where the user changes it', () => {
     const result = checkLaunchAsks(claudeProvider, 'ask', { permissionMode: 'acceptEdits' });
