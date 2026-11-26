@@ -36,7 +36,7 @@ const CATEGORIES = [
 
 /** A row each category's page holds here. */
 const A_ROW_OF: Record<(typeof CATEGORIES)[number][0], string> = {
-  general: 'Music Player',
+  general: 'Show Areas',
   sound: 'Sound Notifications',
   agents: 'Watch All Sessions',
   'claude-code': 'Instant Detection (Hooks)',
@@ -107,20 +107,21 @@ test.describe('Standalone / Settings window', () => {
       await expect(window.locator('[data-testid^="settings-page-"]')).toHaveCount(1);
     }
 
-    // The chime has its own page; General keeps the office's look.
+    // Sound holds the radio's player and the chime; General the office's look.
     const rowNames = (scope: typeof window) =>
       scope
         .locator('[data-testid="settings-row"]')
         .evaluateAll((rows) => rows.map((row) => row.getAttribute('data-name')));
     const soundPage = await openSettingsCategory(window, 'sound');
     expect(await rowNames(soundPage)).toEqual([
+      'Music Player',
       'Sound Notifications',
       'Chime Volume',
       ...SOUND_MOMENTS,
     ]);
     const general = await openSettingsCategory(window, 'general');
     // (The default layout has Areas; Display Headless as Ghosts is VS Code's.)
-    expect(await rowNames(general)).toEqual(['Music Player', 'Show Areas']);
+    expect(await rowNames(general)).toEqual(['Show Areas']);
 
     // A description is visible text under its name, not a hover title.
     const agents = await openSettingsCategory(window, 'agents');
@@ -149,8 +150,8 @@ test.describe('Standalone / Settings window', () => {
     const playMusic = page.getByRole('button', { name: 'Play music' });
     await expect(playMusic).toBeVisible();
 
-    const general = await openSettings(page, 'general');
-    const musicPlayer = settingsSwitch(general, 'Music Player');
+    const sound = await openSettings(page, 'sound');
+    const musicPlayer = settingsSwitch(sound, 'Music Player');
     expect(await isSwitchOn(musicPlayer)).toBe(true);
     await musicPlayer.click();
     await expect(musicPlayer).toHaveAttribute('aria-checked', 'false');
@@ -158,13 +159,13 @@ test.describe('Standalone / Settings window', () => {
     await expect(playMusic).toHaveCount(0);
 
     // A click on the row's name works the switch too.
-    await settingsRow(general, 'Music Player').getByText('Music Player', { exact: true }).click();
+    await settingsRow(sound, 'Music Player').getByText('Music Player', { exact: true }).click();
     await expect(musicPlayer).toHaveAttribute('aria-checked', 'true');
     await closeSettings(page);
     await expect(playMusic).toBeVisible();
   });
 
-  test('the chime has a volume and a switch per moment under Sound Notifications, kept across a reload @area:standalone', async ({
+  test('the chime has a volume and a switch per moment, shown only while Sound Notifications is on, kept across a reload @area:standalone', async ({
     page,
     standalone,
   }) => {
@@ -189,15 +190,26 @@ test.describe('Standalone / Settings window', () => {
       .poll(() => readStandaloneSound(standalone.tmpHome))
       .toEqual({ volume: 80, turnDone: true, waitingForInput: false, permissionRequest: true });
 
-    // The master switch off: the moments and the volume do nothing, and say so.
+    // The master switch off: the volume and the moments leave the page, and a
+    // volume move still settling is saved as they go, with no chime.
+    await clearPlayedSounds(page);
+    await volume.fill('70');
     await master.click();
     await expect(master).toHaveAttribute('aria-checked', 'false');
-    await expect(volume).toBeDisabled();
+    await expect(settingsRow(sound, 'Chime Volume')).toHaveCount(0);
     for (const moment of SOUND_MOMENTS) {
-      await expect(settingsSwitch(sound, moment)).toHaveAttribute('aria-disabled', 'true');
+      await expect(settingsRow(sound, moment)).toHaveCount(0);
     }
+    await expect
+      .poll(() => readStandaloneSound(standalone.tmpHome))
+      .toEqual({ volume: 70, turnDone: true, waitingForInput: false, permissionRequest: true });
+    expect(await playedPreviews(page)).toBe(0);
+    // On again: they come back holding what they held.
     await master.click();
-    await expect(volume).toBeEnabled();
+    await expect(volume).toHaveValue('70');
+    expect(await isSwitchOn(settingsSwitch(sound, 'Waiting for Input'))).toBe(false);
+    await volume.fill('80');
+    await expect.poll(() => playedPreviews(page)).toBe(1);
 
     await page.reload();
     sound = await openSettings(page, 'sound');
