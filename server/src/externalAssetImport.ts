@@ -2,15 +2,18 @@
  * Imported assets (CONTEXT.md → Imported asset), the file side: the office's
  * own folder for them, how an import's files reach a staging folder in it
  * (received from a browser, or copied from a path on the host in VS Code),
- * the name an import's folder gets, and which folder an imported entry owns.
+ * which asset a staging folder holds and the name its folder gets
+ * (`findImport`), and which folder an imported entry owns.
  *
  * Every path here comes from a client and is treated as hostile: a relative
  * path that is not plain segments is refused, never sanitized; files are
  * written with exclusive creation into a staging folder this office just
  * made, so nothing written can follow a link out of it; and the sizes are
- * counted as the bytes arrive. What is kept, and when, is ExternalAssets'
- * (externalAssets.ts): it validates a staging folder with the same detection
- * and loader as a linked asset and moves it into place with one rename.
+ * counted as the bytes arrive. An expected refusal is a value with its kind
+ * (`ImportRefusal`), never an exception past this module. What is kept, and
+ * when, is ExternalAssets' (externalAssets.ts): it loads what `findImport`
+ * found with the same loader as a linked asset and moves it into place with
+ * one rename.
  */
 
 import * as fs from 'fs';
@@ -22,6 +25,8 @@ import {
   EXTERNAL_ASSET_IMPORT_MAX_BYTES,
   EXTERNAL_ASSET_IMPORT_MAX_FILES,
 } from '../../core/src/constants.js';
+import type { ExternalAssetKind } from '../../core/src/messages.js';
+import { imageKindOf } from './assetLoader.js';
 import {
   EXTERNAL_ASSET_IMPORT_MAX_LIST_BYTES,
   EXTERNAL_ASSET_IMPORT_MAX_PATH_LENGTH,
@@ -30,21 +35,56 @@ import {
   IMPORTED_ASSETS_DIRECTORY_NAME,
   PIXEL_AGENTS_DIR,
 } from './constants.js';
+import {
+  detectExternalAsset,
+  isFile,
+  isFolder,
+  MANIFEST,
+  nothingRecognised,
+} from './externalAssetShape.js';
 
 /** The office's own folder of imported assets, one folder per import. */
 export function importedAssetsDirectory(): string {
   return path.join(os.homedir(), PIXEL_AGENTS_DIR, IMPORTED_ASSETS_DIRECTORY_NAME);
 }
 
-/** An import refused: the reason the office shows, and the HTTP status the
- *  route answers it with (400 a malformed request, 413 too large, 422 not an
- *  asset). */
-export class ImportRefused extends Error {
+/** Why an import is refused: a malformed request, too large, or not an
+ *  asset; a route answers each with its own status. */
+export type ImportRefusalKind = 'malformed' | 'tooLarge' | 'notAnAsset';
+
+/** An import refused: its kind, and the reason the office shows. */
+export interface ImportRefusal {
+  kind: ImportRefusalKind;
+  reason: string;
+}
+
+/** What an import came to: kept (its entry's id and the name its folder goes
+ *  by), refused, or a collision with an earlier import of the same name
+ *  (nothing kept: the office asks, then sends it again as a confirmed
+ *  replace). */
+export type ImportOutcome =
+  { imported: { id: string; name: string } } | { refused: ImportRefusal } | { collision: string };
+
+/** A refusal thrown out of the receiving and the copying, where unwinding a
+ *  stream callback or a recursion is the simplest thing; caught at their
+ *  edge (`refusalOf`) and returned as a value. */
+class ImportRefused extends Error {
   constructor(
-    readonly status: 400 | 413 | 422,
+    readonly kind: ImportRefusalKind,
     readonly reason: string,
   ) {
     super(reason);
+  }
+}
+
+/** Run `step`; a refusal it throws comes back as a value, null when none. */
+async function refusalOf(step: () => Promise<void>): Promise<ImportRefusal | null> {
+  try {
+    await step();
+    return null;
+  } catch (err) {
+    if (err instanceof ImportRefused) return { kind: err.kind, reason: err.reason };
+    throw err;
   }
 }
 
@@ -82,18 +122,18 @@ interface ImportFile {
 
 /** The list an import's body opens with, checked whole before a byte of any
  *  file is written. */
-export function parseImportList(text: string): ImportFile[] {
+function parseImportList(text: string): ImportFile[] {
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
   } catch {
-    throw new ImportRefused(400, 'The list of files does not parse');
+    throw new ImportRefused('malformed', 'The list of files does not parse');
   }
   const files = (parsed as { files?: unknown } | null)?.files;
   if (!Array.isArray(files) || files.length === 0) {
-    throw new ImportRefused(400, 'No files to import');
+    throw new ImportRefused('malformed', 'No files to import');
   }
-  if (files.length > EXTERNAL_ASSET_IMPORT_MAX_FILES) throw new ImportRefused(413, TOO_MANY);
+  if (files.length > EXTERNAL_ASSET_IMPORT_MAX_FILES) throw new ImportRefused('tooLarge', TOO_MANY);
   const out: ImportFile[] = [];
   const seen = new Set<string>();
   let total = 0;
@@ -101,24 +141,24 @@ export function parseImportList(text: string): ImportFile[] {
     const { path: raw, size } = (file ?? {}) as { path?: unknown; size?: unknown };
     const segments = importPathSegments(raw);
     if (!segments) {
-      throw new ImportRefused(400, `Not a path inside the import: ${JSON.stringify(raw)}`);
+      throw new ImportRefused('malformed', `Not a path inside the import: ${JSON.stringify(raw)}`);
     }
     if (typeof size !== 'number' || !Number.isSafeInteger(size) || size < 0) {
-      throw new ImportRefused(400, `No size for ${String(raw)}`);
+      throw new ImportRefused('malformed', `No size for ${String(raw)}`);
     }
     // Case folded: on macOS and Windows `a.png` and `A.png` are one file.
     const key = segments.join('/').toLowerCase();
-    if (seen.has(key)) throw new ImportRefused(400, `Two files at ${String(raw)}`);
+    if (seen.has(key)) throw new ImportRefused('malformed', `Two files at ${String(raw)}`);
     seen.add(key);
     total += size;
-    if (total > EXTERNAL_ASSET_IMPORT_MAX_BYTES) throw new ImportRefused(413, TOO_LARGE);
+    if (total > EXTERNAL_ASSET_IMPORT_MAX_BYTES) throw new ImportRefused('tooLarge', TOO_LARGE);
     out.push({ segments, size });
   }
   // A file and a folder of one name (`a` and `a/b`) cannot both be written.
   for (const file of out) {
     for (let i = 1; i < file.segments.length; i++) {
       if (seen.has(file.segments.slice(0, i).join('/').toLowerCase())) {
-        throw new ImportRefused(400, `Two files at ${file.segments.slice(0, i).join('/')}`);
+        throw new ImportRefused('malformed', `Two files at ${file.segments.slice(0, i).join('/')}`);
       }
     }
   }
@@ -130,7 +170,7 @@ async function createFile(staging: string, segments: string[]): Promise<fs.promi
   const target = path.join(staging, ...segments);
   // Belt and braces: segments are plain names, so this always holds.
   if (!target.startsWith(staging + path.sep)) {
-    throw new ImportRefused(400, `Not a path inside the import: ${segments.join('/')}`);
+    throw new ImportRefused('malformed', `Not a path inside the import: ${segments.join('/')}`);
   }
   await fs.promises.mkdir(path.dirname(target), { recursive: true });
   try {
@@ -138,7 +178,7 @@ async function createFile(staging: string, segments: string[]): Promise<fs.promi
   } catch (err) {
     const code = (err as NodeJS.ErrnoException).code;
     if (code === 'EEXIST' || code === 'ENOTDIR' || code === 'EISDIR') {
-      throw new ImportRefused(400, `Two files at ${segments.join('/')}`);
+      throw new ImportRefused('malformed', `Two files at ${segments.join('/')}`);
     }
     throw err;
   }
@@ -146,13 +186,17 @@ async function createFile(staging: string, segments: string[]): Promise<fs.promi
 
 /**
  * Receive an import's body into `staging` (a folder this office just made):
- * the one-line list, then each file's bytes. Refused (ImportRefused) as soon
- * as the list is too long or wrong, a file is past the caps, or the body holds
- * more or fewer bytes than the list says; what was written stays in `staging`
- * for the caller to remove. Never reads more of the body than it needs to
- * refuse: the route then answers and closes the connection.
+ * the one-line list, then each file's bytes. Refused as soon as the list is
+ * too long or wrong, a file is past the caps, or the body holds more or fewer
+ * bytes than the list says; what was written stays in `staging` for the
+ * caller to remove. Never reads more of the body than it needs to refuse: the
+ * route then answers and closes the connection.
  */
-export async function receiveImport(body: Readable, staging: string): Promise<void> {
+export function receiveImport(body: Readable, staging: string): Promise<ImportRefusal | null> {
+  return refusalOf(() => receive(body, staging));
+}
+
+async function receive(body: Readable, staging: string): Promise<void> {
   let head: Buffer[] = [];
   let headBytes = 0;
   let files: ImportFile[] | null = null;
@@ -181,7 +225,7 @@ export async function receiveImport(body: Readable, staging: string): Promise<vo
       const part = newline === -1 ? rest : rest.subarray(0, newline);
       headBytes += part.length;
       if (headBytes > EXTERNAL_ASSET_IMPORT_MAX_LIST_BYTES) {
-        throw new ImportRefused(413, 'The list of files is too long');
+        throw new ImportRefused('tooLarge', 'The list of files is too long');
       }
       head.push(part);
       if (newline === -1) return;
@@ -191,7 +235,8 @@ export async function receiveImport(body: Readable, staging: string): Promise<vo
       await next();
     }
     while (rest.length > 0) {
-      if (current === null) throw new ImportRefused(400, 'More bytes than the list of files says');
+      if (current === null)
+        throw new ImportRefused('malformed', 'More bytes than the list of files says');
       const slice = rest.subarray(0, left);
       await current.write(slice);
       left -= slice.length;
@@ -231,16 +276,17 @@ export async function receiveImport(body: Readable, staging: string): Promise<vo
       body.once('end', () => {
         void taking.then(() => {
           if (failed) return;
-          if (!files) fail(new ImportRefused(400, 'No list of files'));
-          else if (index < files.length) fail(new ImportRefused(400, 'The upload ended early'));
+          if (!files) fail(new ImportRefused('malformed', 'No list of files'));
+          else if (index < files.length)
+            fail(new ImportRefused('malformed', 'The upload ended early'));
           else resolve();
         });
       });
       // A request cut short: an error, or (older Node) 'aborted'. Not
       // 'close', which a request whose bytes all arrived may emit while it is
       // paused here between chunks.
-      body.once('error', () => fail(new ImportRefused(400, 'The upload ended early')));
-      body.once('aborted', () => fail(new ImportRefused(400, 'The upload ended early')));
+      body.once('error', () => fail(new ImportRefused('malformed', 'The upload ended early')));
+      body.once('aborted', () => fail(new ImportRefused('malformed', 'The upload ended early')));
     });
   } finally {
     // Close the open file before the caller removes the folder (Windows
@@ -256,13 +302,17 @@ export async function receiveImport(body: Readable, staging: string): Promise<vo
  * link anywhere inside refuses the import (a copy must not reach outside what
  * was picked), and the caps are counted as it copies.
  */
-export async function copyIntoStaging(source: string, staging: string): Promise<void> {
+export function copyIntoStaging(source: string, staging: string): Promise<ImportRefusal | null> {
+  return refusalOf(() => copyIn(source, staging));
+}
+
+async function copyIn(source: string, staging: string): Promise<void> {
   let files = 0;
   let bytes = 0;
   const copy = async (from: string, to: string): Promise<void> => {
     const stat = await fs.promises.lstat(from);
     if (stat.isSymbolicLink()) {
-      throw new ImportRefused(422, `A link inside the import: ${path.basename(from)}`);
+      throw new ImportRefused('notAnAsset', `A link inside the import: ${path.basename(from)}`);
     }
     if (stat.isDirectory()) {
       await fs.promises.mkdir(to);
@@ -271,21 +321,22 @@ export async function copyIntoStaging(source: string, staging: string): Promise<
       }
       return;
     }
-    if (!stat.isFile()) throw new ImportRefused(422, `Not a file: ${path.basename(from)}`);
+    if (!stat.isFile()) throw new ImportRefused('notAnAsset', `Not a file: ${path.basename(from)}`);
     files++;
     bytes += stat.size;
-    if (files > EXTERNAL_ASSET_IMPORT_MAX_FILES) throw new ImportRefused(413, TOO_MANY);
-    if (bytes > EXTERNAL_ASSET_IMPORT_MAX_BYTES) throw new ImportRefused(413, TOO_LARGE);
+    if (files > EXTERNAL_ASSET_IMPORT_MAX_FILES) throw new ImportRefused('tooLarge', TOO_MANY);
+    if (bytes > EXTERNAL_ASSET_IMPORT_MAX_BYTES) throw new ImportRefused('tooLarge', TOO_LARGE);
     await fs.promises.copyFile(from, to, fs.constants.COPYFILE_EXCL);
   };
-  if (!path.isAbsolute(source)) throw new ImportRefused(422, 'Not found: give its full path');
+  if (!path.isAbsolute(source))
+    throw new ImportRefused('notAnAsset', 'Not found: give its full path');
   try {
     await copy(source, path.join(staging, path.basename(source)));
   } catch (err) {
     const code = (err as NodeJS.ErrnoException).code;
-    if (code === 'ENOENT' || code === 'ENOTDIR') throw new ImportRefused(422, 'Not found');
+    if (code === 'ENOENT' || code === 'ENOTDIR') throw new ImportRefused('notAnAsset', 'Not found');
     if (code === 'EACCES' || code === 'EPERM') {
-      throw new ImportRefused(422, `Not readable (${code})`);
+      throw new ImportRefused('notAnAsset', `Not readable (${code})`);
     }
     throw err;
   }
@@ -324,4 +375,90 @@ export function importedFolderOf(entryPath: string, importsDir: string): string 
   const first = relative.split(path.sep)[0];
   if (first === '' || first === '.' || first === '..') return null;
   return path.join(importsDir, first);
+}
+
+/** An import's asset, found in its staging folder. */
+export interface FoundImport {
+  /** The folder that is moved into place (the staging folder, or the one
+   *  folder it holds). */
+  root: string;
+  kind: ExternalAssetKind;
+  /** An image's file, relative to `root`; null for a folder asset. */
+  file: string | null;
+  /** The folder it is kept under. */
+  name: string;
+}
+
+function folderNames(folder: string): string[] {
+  try {
+    return fs.readdirSync(folder);
+  } catch {
+    return [];
+  }
+}
+
+/** A furniture's or a pet's manifest `id`, the name it goes by, when it has one. */
+function manifestId(folder: string): string | null {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(path.join(folder, MANIFEST), 'utf-8')) as {
+      id?: unknown;
+    };
+    return typeof parsed.id === 'string' ? parsed.id : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The asset an import's staging folder holds, by the same detection as a
+ * linked path: the staging folder itself (files sent loose) or the one
+ * folder it holds (a folder sent whole), and in either a lone character or
+ * pet sheet. Refused (not an asset) when it is none of the three; the last
+ * reason found is the one told.
+ *
+ * Its name is the asset's own: a furniture's or a pet's manifest id, else
+ * the folder it was sent in, else a character sheet's file name; a pet sheet
+ * sent alone (always `pet.png`) takes the folder it was picked from on the
+ * host (`sentFrom`) where there is one; else the kind.
+ */
+export async function findImport(
+  staging: string,
+  sentFrom?: string,
+): Promise<FoundImport | { refused: ImportRefusal }> {
+  const roots = [staging];
+  const top = folderNames(staging);
+  if (top.length === 1 && isFolder(path.join(staging, top[0]))) {
+    roots.push(path.join(staging, top[0]));
+  }
+  let reason = nothingRecognised('import');
+  for (const root of roots) {
+    let kind: ExternalAssetKind | null = null;
+    let file: string | null = null;
+    const shape = await detectExternalAsset(root, 'import');
+    if ('kind' in shape) {
+      kind = shape.kind;
+    } else {
+      reason = shape.refused;
+      const images = folderNames(root).filter(
+        (name) => imageKindOf(name) !== null && isFile(path.join(root, name)),
+      );
+      if (images.length === 1) {
+        const image = await detectExternalAsset(path.join(root, images[0]), 'import');
+        if ('kind' in image) [kind, file] = [image.kind, images[0]];
+        else reason = image.refused;
+      }
+    }
+    if (!kind) continue;
+    const character = file !== null && imageKindOf(file) === 'character';
+    const pet = file !== null && !character;
+    let raw = root === staging ? '' : path.basename(root);
+    if (kind === 'furniture' || pet) raw = manifestId(root) ?? raw;
+    if (character && raw === '') raw = file!.replace(/\.png$/i, '');
+    if (pet && raw === '' && sentFrom && imageKindOf(path.basename(sentFrom)) === 'pet') {
+      raw = path.basename(path.dirname(sentFrom));
+    }
+    const fallback = kind !== 'image' ? kind : character ? 'character' : 'pet';
+    return { root, kind, file, name: importedAssetName(raw, fallback) };
+  }
+  return { refused: { kind: 'notAnAsset', reason } };
 }
