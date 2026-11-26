@@ -131,7 +131,7 @@ server/                              Lifecycle runtime + Fastify HTTP/WS server
       localFile.ts                   Finding a sent file already on this machine
       trustPrompt.ts                 --trust-directories: answering the CLI's trust question for launched agents
     usageLimits.ts                   Usage bars: last report per provider, PRIVILEGED_BROADCAST_TYPES
-    soundMessages.ts                 setSoundEnabled / setSound → soundUpdated, both surfaces
+    adapterSettings.ts               Per-adapter settings, both surfaces: keys, reads, the set messages, settingsSnapshot
     cardOrder.ts                     The agent cards' order
     cliSignIn.ts                     CliSignIns: the Intro's sign-in messages, one sign-in per provider, both surfaces
     conversations.ts                 The sidebar's recent conversations
@@ -140,7 +140,6 @@ server/                              Lifecycle runtime + Fastify HTTP/WS server
     pcShellPlace.ts                  Where a PC shell opens
     visits.ts                        Visits: start/end, snapshot, ending on the next turn
     agentMessages.ts                 agentCreatedMessage
-    agentLabels.ts                   The agent label setting per adapter; setAgentLabel for both surfaces
     recentCharacters.ts              The roster's recency
     characterRemap.ts                Renumbering after a save that inserts or deletes characters
     characterProfilesPersistence.ts  The ONE owner of characters.json + wardrobe-items.json
