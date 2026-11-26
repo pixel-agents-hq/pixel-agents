@@ -171,7 +171,8 @@ webview-ui/                          React 19 + Canvas UI (depends only on core/
       pages/AgentsPage.tsx           Agents: Permission Mode, Save Sent Files To (the labels are its sub-category's page, AgentLabelsPage)
       pages/PermissionModeRow.tsx    Agents → Permission Mode: a ChoiceRow of the modes the host's CLI offers (`settingsLoaded.offeredPermissionModes`) under one line; a choice sends `setPermissionMode`
       pages/AgentLabelsPage.tsx      Agents → Labels, the Agent Labels page (a sub-category, `agent-labels`): the preview, then one switch per status (Active, Permission Request, Waiting for Input, Done) the resting agent label shows in, the resting and hovered parts (a checkbox per part), Label Size, Resting Opacity, Reset Agent Labels; each change sends the whole setting (`setAgentLabel`)
-      pages/AgentLabelPreview.tsx    The agent label preview at the top of Agent Labels: two sample characters (the cast's first profile, at rest and hovered) on a patch of floor, each wearing the label `agentLabelView` + `AgentLabel` draw for one fixed set of sample facts under the whole current setting, and a status picker; no office state, only the Active sample's typing frames tick
+      pages/AgentLabelPreview.tsx    The agent label preview at the top of the Agent Labels page: two sample characters (the cast's first profile, at rest and hovered) seated at the workstation of labelPreviewScene.ts, each wearing the label `agentLabelView` + `AgentLabel` draw for one fixed set of sample facts under the whole current setting, and a status picker; no office state, only the Active sample's typing frames (and its PC's, where it animates) tick
+      pages/labelPreviewScene.ts     The preview's workstation: a front chair, a desk and a back-facing PC from the loaded catalogue, read through the office's own rules (layoutToSeats, pairWorkstations, layoutToFurnitureInstances); the PC in its "on" art while working where it has one; null where a piece is missing
       pages/ProviderPage.tsx         The provider's page ("Claude Code"): Instant Detection (Hooks) (the disclosure its hooksStatus carries behind Read more; on is the consent; pending/error from hooksStatus), Usage Bars (its disclosure behind Read more)
       pages/OfficeMcpPage.tsx        Pixel Office MCP: the MCP (its disclosure behind Read more) and Read-only
       pages/ExternalAssetsPage.tsx   External assets: add (picker / typed path) and the list with remove
@@ -296,7 +297,7 @@ webview-ui/                          React 19 + Canvas UI (depends only on core/
         EditorToolbar.tsx
         LayoutFileMenu.tsx           The tool row's More button and the menu it opens upward: Export Layout (the layout on screen: a download in the browser, `exportLayout.layout` to VS Code's save dialog) and Import Layout (the browser's file picker, its input outliving the menu, else `importLayout`)
       layout/
-        furnitureCatalog.ts          The webview's catalogue (core's, entries carrying sprites) in module state; activeCatalog()
+        furnitureCatalog.ts          The webview's catalogue (core's, entries carrying sprites) in module state; activeCatalog(); `getCatalogVersion` / `subscribeCatalog` (bumped on every build, for what draws from it once: the label preview)
         layoutSerializer.ts          layoutToFurnitureInstances (sprites, z order) + core's layoutSerializer bound to the catalogue
         tileMap.ts                   Re-exports core's walkability + BFS pathfinding
         workstations.ts              Re-exports core's seat ↔ workstation pairing (one per seat, screen faces the seat)
