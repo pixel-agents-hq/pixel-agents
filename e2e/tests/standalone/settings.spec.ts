@@ -26,6 +26,7 @@ import {
 /** The categories a standalone office shows, in order, with their titles. */
 const CATEGORIES = [
   ['general', 'General'],
+  ['sound', 'Sound'],
   ['agents', 'Agents'],
   ['claude-code', 'Claude Code'],
   ['pixel-office-mcp', 'Pixel Office MCP'],
@@ -35,7 +36,8 @@ const CATEGORIES = [
 
 /** A row each category's page holds here. */
 const A_ROW_OF: Record<(typeof CATEGORIES)[number][0], string> = {
-  general: 'Sound Notifications',
+  general: 'Music Player',
+  sound: 'Sound Notifications',
   agents: 'Watch All Sessions',
   'claude-code': 'Instant Detection (Hooks)',
   'pixel-office-mcp': 'Pixel Office MCP',
@@ -51,7 +53,7 @@ function readOfficeMcpConsent(tmpHome: string): string | undefined {
     .officeMcpConsent;
 }
 
-/** The chime's moments, each a switch on General. */
+/** The chime's moments, each a switch on Sound. */
 const SOUND_MOMENTS = ['Turn Done', 'Waiting for Input', 'Permission Request'] as const;
 
 /** The standalone office's sound setting in config.json (absent = never set). */
@@ -105,6 +107,21 @@ test.describe('Standalone / Settings window', () => {
       await expect(window.locator('[data-testid^="settings-page-"]')).toHaveCount(1);
     }
 
+    // The chime has its own page; General keeps the office's look.
+    const rowNames = (scope: typeof window) =>
+      scope
+        .locator('[data-testid="settings-row"]')
+        .evaluateAll((rows) => rows.map((row) => row.getAttribute('data-name')));
+    const soundPage = await openSettingsCategory(window, 'sound');
+    expect(await rowNames(soundPage)).toEqual([
+      'Sound Notifications',
+      'Chime Volume',
+      ...SOUND_MOMENTS,
+    ]);
+    const general = await openSettingsCategory(window, 'general');
+    // (The default layout has Areas; Display Headless as Ghosts is VS Code's.)
+    expect(await rowNames(general)).toEqual(['Music Player', 'Show Areas']);
+
     // A description is visible text under its name, not a hover title.
     const agents = await openSettingsCategory(window, 'agents');
     await expect(settingsRow(agents, 'Watch All Sessions')).toContainText(
@@ -151,23 +168,23 @@ test.describe('Standalone / Settings window', () => {
     page,
     standalone,
   }) => {
-    let general = await openSettings(page, 'general');
-    const master = settingsSwitch(general, 'Sound Notifications');
-    const volume = settingsRow(general, 'Chime Volume').getByRole('slider', {
+    let sound = await openSettings(page, 'sound');
+    const master = settingsSwitch(sound, 'Sound Notifications');
+    const volume = settingsRow(sound, 'Chime Volume').getByRole('slider', {
       name: 'Chime Volume',
     });
     // An office that never set them: every moment on, at the original volume.
     expect(await isSwitchOn(master)).toBe(true);
     await expect(volume).toHaveValue('50');
     for (const moment of SOUND_MOMENTS) {
-      expect(await isSwitchOn(settingsSwitch(general, moment))).toBe(true);
+      expect(await isSwitchOn(settingsSwitch(sound, moment))).toBe(true);
     }
 
     // Moving the volume plays the chime once, at the new volume, and saves it.
     await clearPlayedSounds(page);
     await volume.fill('80');
     await expect.poll(() => playedPreviews(page)).toBe(1);
-    await settingsSwitch(general, 'Waiting for Input').click();
+    await settingsSwitch(sound, 'Waiting for Input').click();
     await expect
       .poll(() => readStandaloneSound(standalone.tmpHome))
       .toEqual({ volume: 80, turnDone: true, waitingForInput: false, permissionRequest: true });
@@ -177,22 +194,22 @@ test.describe('Standalone / Settings window', () => {
     await expect(master).toHaveAttribute('aria-checked', 'false');
     await expect(volume).toBeDisabled();
     for (const moment of SOUND_MOMENTS) {
-      await expect(settingsSwitch(general, moment)).toHaveAttribute('aria-disabled', 'true');
+      await expect(settingsSwitch(sound, moment)).toHaveAttribute('aria-disabled', 'true');
     }
     await master.click();
     await expect(volume).toBeEnabled();
 
     await page.reload();
-    general = await openSettings(page, 'general');
+    sound = await openSettings(page, 'sound');
     await expect(
-      settingsRow(general, 'Chime Volume').getByRole('slider', { name: 'Chime Volume' }),
+      settingsRow(sound, 'Chime Volume').getByRole('slider', { name: 'Chime Volume' }),
     ).toHaveValue('80');
-    await expect(settingsSwitch(general, 'Turn Done')).toHaveAttribute('aria-checked', 'true');
-    await expect(settingsSwitch(general, 'Waiting for Input')).toHaveAttribute(
+    await expect(settingsSwitch(sound, 'Turn Done')).toHaveAttribute('aria-checked', 'true');
+    await expect(settingsSwitch(sound, 'Waiting for Input')).toHaveAttribute(
       'aria-checked',
       'false',
     );
-    await expect(settingsSwitch(general, 'Permission Request')).toHaveAttribute(
+    await expect(settingsSwitch(sound, 'Permission Request')).toHaveAttribute(
       'aria-checked',
       'true',
     );

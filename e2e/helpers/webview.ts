@@ -586,15 +586,15 @@ export function getDirectoryAreas(modal: Locator): Locator {
 
 /** The Settings window's categories (settingsCategories.ts ids). */
 export type SettingsCategoryId =
-  'general' | 'agents' | 'claude-code' | 'pixel-office-mcp' | 'external-assets' | 'help';
+  'general' | 'sound' | 'agents' | 'claude-code' | 'pixel-office-mcp' | 'external-assets' | 'help';
 
 /** The category each setting's row lives in, by the row's name. */
 export const SETTING_CATEGORY: Readonly<Record<string, SettingsCategoryId>> = {
-  'Sound Notifications': 'general',
-  'Chime Volume': 'general',
-  'Turn Done': 'general',
-  'Waiting for Input': 'general',
-  'Permission Request': 'general',
+  'Sound Notifications': 'sound',
+  'Chime Volume': 'sound',
+  'Turn Done': 'sound',
+  'Waiting for Input': 'sound',
+  'Permission Request': 'sound',
   'Music Player': 'general',
   'Show Areas': 'general',
   'Display Headless as Ghosts': 'general',
