@@ -7,9 +7,11 @@ import { ReadMoreButton, TermsModal } from '../components/ui/ReadMore.js';
 import { Switch } from '../components/ui/Switch.js';
 
 /**
- * The Settings window's rows. Every page is built from three primitives — a
- * switch row, a choice row and an action row — on one frame, `SettingRow`,
- * which a page's bespoke body (a path field, the asset list) uses directly.
+ * The Settings window's rows. Every page is built from four primitives — a
+ * switch row, a choice row, a text field row and an action row — on one
+ * frame, `SettingRow`, which a page's bespoke body (the asset list, a tool
+ * group) uses directly with the smaller parts here: `ChoiceButtons` (a
+ * choice's options) and `ConfirmLine` (a question asked in place).
  * `SubRows` sets the rows under a switch in from the page's edge.
  *
  * Every row is found the same way: `data-testid="settings-row"` with
@@ -177,18 +179,60 @@ export function SwitchRow({
   );
 }
 
-/** One option of a choice row. */
-export interface ChoiceOption<T extends string> {
+/** One option of a choice. */
+export interface ChoiceOption<T extends string | number> {
   value: T;
   label: string;
+  /** Shown, lit when it is the value, but no choice: it ignores clicks (a
+   *  tool group's Custom, which only switching tools by hand reaches). */
+  inert?: boolean;
 }
 
 /**
- * One of a small set of options, shown side by side, the chosen one lit
- * (none lit when `value` is null: a setting none of the options describes). A
- * `radiogroup` named by the row; each option a `radio` named by its label.
+ * The options of a choice side by side, the chosen one lit (none lit when
+ * `value` is null: a setting none of the options describes). A `radiogroup`
+ * named `name`; each option a `radio` named by its label.
  */
-export function ChoiceRow<T extends string>({
+export function ChoiceButtons<T extends string | number>({
+  name,
+  describedBy,
+  value,
+  options,
+  onChange,
+}: {
+  name: string;
+  /** The id of the text that describes the choice (its row's description). */
+  describedBy?: string;
+  value: T | null;
+  options: ReadonlyArray<ChoiceOption<T>>;
+  onChange: (value: T) => void;
+}) {
+  return (
+    <div
+      role="radiogroup"
+      aria-label={name}
+      aria-describedby={describedBy}
+      className="flex flex-wrap gap-4"
+    >
+      {options.map((option) => (
+        <Button
+          key={String(option.value)}
+          role="radio"
+          aria-checked={option.value === value}
+          aria-disabled={option.inert || undefined}
+          variant={option.value === value ? 'active' : 'default'}
+          size="sm"
+          onClick={option.inert ? undefined : () => onChange(option.value)}
+        >
+          {option.label}
+        </Button>
+      ))}
+    </div>
+  );
+}
+
+/** A choice of a small set of options (`ChoiceButtons`) under the row's text. */
+export function ChoiceRow<T extends string | number>({
   name,
   description,
   value,
@@ -208,27 +252,127 @@ export function ChoiceRow<T extends string>({
       description={description}
       descriptionId={`${id}-description`}
       below={
-        <div
-          role="radiogroup"
-          aria-label={name}
-          aria-describedby={`${id}-description`}
-          className="flex flex-wrap gap-4"
-        >
-          {options.map((option) => (
-            <Button
-              key={option.value}
-              role="radio"
-              aria-checked={option.value === value}
-              variant={option.value === value ? 'active' : 'default'}
-              size="sm"
-              onClick={() => onChange(option.value)}
-            >
-              {option.label}
-            </Button>
-          ))}
-        </div>
+        <ChoiceButtons
+          name={name}
+          describedBy={`${id}-description`}
+          value={value}
+          options={options}
+          onChange={onChange}
+        />
       }
     />
+  );
+}
+
+/**
+ * A typed value (a path on the host, which the browser has no picker for)
+ * with the button that submits it, under the row's text. The row's name is
+ * the field's label; Enter submits as the button does. `below`: under the
+ * field (what the last submit answered).
+ */
+export function TextFieldRow({
+  name,
+  description,
+  value,
+  onChange,
+  onSubmit,
+  action,
+  actionDisabled = false,
+  placeholder,
+  below,
+}: {
+  name: string;
+  description: ReactNode;
+  value: string;
+  onChange: (value: string) => void;
+  onSubmit: () => void;
+  /** The button's verb ("Save", "Add"). */
+  action: string;
+  /** The button is dimmed and ignores clicks (nothing to submit). */
+  actionDisabled?: boolean;
+  placeholder?: string;
+  below?: ReactNode;
+}) {
+  const id = useId();
+  const field = (
+    <div className="flex items-center gap-4">
+      <input
+        id={`${id}-field`}
+        type="text"
+        value={value}
+        placeholder={placeholder}
+        aria-describedby={`${id}-description`}
+        autoCapitalize="off"
+        autoCorrect="off"
+        spellCheck={false}
+        onChange={(e) => onChange(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') onSubmit();
+        }}
+        className="flex-1 min-w-0 text-sm py-2 px-4 bg-bg-dark border-2 border-border rounded-none text-text"
+      />
+      <Button
+        variant="default"
+        size="sm"
+        onClick={onSubmit}
+        disabled={actionDisabled}
+        className="shrink-0"
+      >
+        {action}
+      </Button>
+    </div>
+  );
+  return (
+    <SettingRow
+      name={name}
+      controlId={`${id}-field`}
+      descriptionId={`${id}-description`}
+      description={description}
+      below={
+        below ? (
+          <div className="flex flex-col gap-4">
+            {field}
+            {below}
+          </div>
+        ) : (
+          field
+        )
+      }
+    />
+  );
+}
+
+/**
+ * A question asked in place under a row before something is done that cannot
+ * be undone (deleting an import's copy, replacing one): the message, the
+ * accent button that does it, and Cancel.
+ */
+export function ConfirmLine({
+  testId,
+  message,
+  accept,
+  onAccept,
+  onCancel,
+}: {
+  testId: string;
+  message: ReactNode;
+  /** The button that does it ("Delete", "Replace"). */
+  accept: string;
+  onAccept: () => void;
+  onCancel: () => void;
+}) {
+  return (
+    <div role="alert" data-testid={testId} className="flex flex-wrap items-center gap-6 text-sm">
+      <span className="leading-snug">{message}</span>
+      <span className="flex items-center gap-4">
+        <Button size="sm" variant="accent" onClick={onAccept}>
+          {accept}
+        </Button>
+        <Button size="sm" onClick={onCancel}>
+          Cancel
+        </Button>
+      </span>
+    </div>
   );
 }
 

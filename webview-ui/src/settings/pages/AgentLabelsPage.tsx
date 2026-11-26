@@ -55,7 +55,7 @@ const SIZE_OPTIONS = AGENT_LABEL_SIZES.map((size) => ({
 }));
 
 const OPACITY_OPTIONS = AGENT_LABEL_OPACITIES.map((opacity) => ({
-  value: String(opacity) as `${AgentLabelOpacity}`,
+  value: opacity,
   label: `${opacity}%`,
 }));
 
@@ -125,14 +125,12 @@ export function AgentLabelsPage({ env }: SettingsPageProps) {
         options={SIZE_OPTIONS}
         onChange={(size) => label.change({ ...setting, size })}
       />
-      <ChoiceRow<`${AgentLabelOpacity}`>
+      <ChoiceRow<AgentLabelOpacity>
         name="Resting Opacity"
         description="How faint a label is at rest."
-        value={`${setting.restingOpacity}`}
+        value={setting.restingOpacity}
         options={OPACITY_OPTIONS}
-        onChange={(value) =>
-          label.change({ ...setting, restingOpacity: Number(value) as AgentLabelOpacity })
-        }
+        onChange={(restingOpacity) => label.change({ ...setting, restingOpacity })}
       />
       <ActionRow
         name="Reset Agent Labels"

@@ -279,6 +279,7 @@ webview-ui/                          React 19 + Canvas UI (depends only on core/
         useCanvasTouchGestures.ts    Touch pan / pinch / tap
         ToolOverlay.tsx              Agent labels + speech bubbles over the characters
         AgentLabel.tsx               The agent label, drawn from plain facts
+        SpriteCanvas.tsx             A cached sprite canvas shown in the DOM
         FurnitureLabel.tsx           The Furniture labels (the piece's line; a clicked piece also takes the camera: `cameraPieceUid`)
 
 e2e/                                 Playwright suite (real VS Code + mock-claude scenarios)

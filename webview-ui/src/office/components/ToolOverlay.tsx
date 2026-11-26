@@ -34,6 +34,7 @@ import { speechBubbleSprite } from '../sprites/spriteData.js';
 import type { Character, ToolActivity } from '../types.js';
 import { CharacterState } from '../types.js';
 import { AgentLabel } from './AgentLabel.js';
+import { SpriteCanvas } from './SpriteCanvas.js';
 
 interface ToolOverlayProps {
   officeState: OfficeState;
@@ -160,27 +161,6 @@ function labelFactsOf(
   };
 }
 
-/** A speech-bubble sprite blitted into a DOM canvas. Bubbles live in the DOM
- *  (not the office canvas) so they can stack ABOVE the status label panels —
- *  canvas content can never out-paint the DOM overlay. */
-function OverlayBubble({ cached, dpr }: { cached: HTMLCanvasElement; dpr: number }) {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    canvas.width = cached.width;
-    canvas.height = cached.height;
-    canvas.getContext('2d')?.drawImage(cached, 0, 0);
-  }, [cached]);
-  return (
-    <canvas
-      ref={canvasRef}
-      className="block"
-      style={{ width: cached.width / dpr, height: cached.height / dpr }}
-    />
-  );
-}
-
 /** A Message's gist as a speech bubble: text in a pixel panel, wrapping at
  *  MESSAGE_BUBBLE_MAX_WIDTH_PX. Its height goes in `heights` whenever the
  *  text changes (the label above it needs it), and leaves with it. */
@@ -230,7 +210,7 @@ export function ToolOverlay({
 
   const el = containerRef.current;
   if (!el) return null;
-  // dpr is also needed to size the bubble canvases in CSS px (OverlayBubble).
+  // dpr is also needed to size the bubble canvases in CSS px (SpriteCanvas).
   const dpr = window.devicePixelRatio || 1;
   const project = overlayProjection(
     officeState.getLayout(),
@@ -328,7 +308,7 @@ export function ToolOverlay({
               data-bubble={bubbleKind}
               data-agent-id={id}
             >
-              <OverlayBubble cached={cachedBubble} dpr={dpr} />
+              <SpriteCanvas source={cachedBubble} dpr={dpr} />
             </div>
           );
         }
