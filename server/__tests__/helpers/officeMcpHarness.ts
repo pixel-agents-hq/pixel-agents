@@ -332,6 +332,8 @@ export interface StandaloneOffice extends AgentSide {
   /** Settings sets one tool group's level (or every group's: `'all'`), once
    *  the status says so. */
   setToolGroup(group: OfficeMcpToolGroupId | 'all', level: OfficeMcpToolLevel): Promise<void>;
+  /** Settings switches one tool on or off by hand, once the status says so. */
+  setTool(tool: string, on: boolean): Promise<void>;
   /** What `claude` on the PATH runs from now on. */
   useClaude(script: string): void;
   /** mock-claude's invocations.log lines. */
@@ -499,6 +501,23 @@ export function useStandaloneOffice(options: StandaloneOfficeOptions = {}): Stan
                 ),
             ),
         `tool group ${group} at ${level}`,
+      );
+    },
+    async setTool(tool, on) {
+      const before = received.length;
+      h.send({ type: 'setOfficeMcpTool', tool, on });
+      await waitFor(
+        () =>
+          received
+            .slice(before)
+            .some(
+              (m) =>
+                m.type === 'officeMcpStatus' &&
+                (m.toolGroups as Json[]).some((g) =>
+                  (g.tools as Json[]).some((t) => t.name === tool && t.on === on),
+                ),
+            ),
+        `${tool} switched ${on ? 'on' : 'off'}`,
       );
     },
     useClaude(script) {

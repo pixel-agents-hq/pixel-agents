@@ -25,6 +25,8 @@ export interface OfficeMcpControls extends OfficeMcpEntry {
   setToolGroup: (group: OfficeMcpToolGroupId, level: OfficeMcpToolLevel) => void;
   /** Settings → Set all: every tool group at one level. */
   setAllToolGroups: (level: OfficeMcpToolLevel) => void;
+  /** Settings: one tool on or off by hand, inside its group. */
+  setTool: (tool: string, on: boolean) => void;
 }
 
 /** The Pixel Office MCP's state and the messages that change it (officeMcpStore.ts). */
@@ -40,5 +42,6 @@ export function useOfficeMcp(): OfficeMcpControls {
     setEnabled: (enabled) => transport.send({ type: 'setOfficeMcpEnabled', enabled }),
     setToolGroup: (group, level) => transport.send({ type: 'setOfficeMcpToolGroup', group, level }),
     setAllToolGroups: (level) => transport.send({ type: 'setAllOfficeMcpToolGroups', level }),
+    setTool: (tool, on) => transport.send({ type: 'setOfficeMcpTool', tool, on }),
   };
 }

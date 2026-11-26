@@ -177,6 +177,153 @@ describe('Pixel Office MCP tool groups (composed server, mock-claude launches)',
   });
 });
 
+describe('Pixel Office MCP tools switched by hand (composed server, mock-claude launches)', () => {
+  const h = useStandaloneOffice({ name: 'pxl-tools-by-hand', launch: true, close: true });
+
+  const config = (): Json =>
+    JSON.parse(fs.readFileSync(path.join(h.home, '.pixel-agents', 'config.json'), 'utf8')) as Json;
+  const lastStatus = (): Json => h.received.filter((m) => m.type === 'officeMcpStatus').at(-1)!;
+  const groupOf = (id: string): Json =>
+    (lastStatus().toolGroups as Json[]).find((g) => g.id === id)!;
+  const toolOf = (group: string, name: string): Json =>
+    (groupOf(group).tools as Json[]).find((t) => t.name === name)!;
+  const offered = async (client: Client): Promise<string[]> =>
+    (await client.listTools()).tools.map((t) => t.name);
+
+  async function agent(): Promise<Client> {
+    await h.answer('allow');
+    return (await h.launchAgent()).client;
+  }
+
+  it('a tool switched off in a full group is hidden and refused while its neighbours work, and the group reads custom', async () => {
+    const client = await agent();
+    await h.setTool('close_agent', false);
+
+    expect(groupOf('agents').level).toBe('custom');
+    expect(toolOf('agents', 'close_agent').on).toBe(false);
+    expect(toolOf('agents', 'launch_agent').on).toBe(true);
+    // Other groups keep their level.
+    expect(groupOf('layout').level).toBe('full');
+
+    const tools = await offered(client);
+    expect(tools).not.toContain('close_agent');
+    expect(tools).toEqual(expect.arrayContaining(['launch_agent', 'list_agents', 'send_message']));
+    const refused = await h.callTool(client, 'close_agent', { agent_id: 1 });
+    expect(refused.isError).toBe(true);
+    expect(refused.text).toContain('close_agent is turned off in Pixel Agents settings');
+    expect((await h.listAgents(client)).length).toBe(1);
+    expect(config().officeMcpTools.byHand).toEqual({ close_agent: false });
+  });
+
+  it('a changing tool switched on in a read-only group works', async () => {
+    const client = await agent();
+    await h.setToolGroup('directories', 'readOnly');
+    expect(await offered(client)).not.toContain('edit_directories');
+
+    await h.setTool('edit_directories', true);
+    expect(groupOf('directories').level).toBe('custom');
+    expect(await offered(client)).toContain('edit_directories');
+    const reply = await h.callTool(client, 'edit_directories', {
+      ops: [{ op: 'add', path: h.workspace, name: 'By hand' }],
+    });
+    expect(reply.isError).toBe(false);
+    expect((config().directories as Json[]).map((d) => d.name)).toContain('By hand');
+  });
+
+  it("choosing a level on a custom group clears its hand switches, and only its own; Set all clears every group's", async () => {
+    await agent();
+    await h.setTool('close_agent', false);
+    await h.setTool('edit_layout', false);
+
+    await h.setToolGroup('agents', 'full');
+    expect(groupOf('agents').level).toBe('full');
+    expect(toolOf('agents', 'close_agent').on).toBe(true);
+    // The Layout group's hand switch stays.
+    expect(groupOf('layout').level).toBe('custom');
+    expect(config().officeMcpTools.byHand).toEqual({ edit_layout: false });
+
+    // Choosing the level the group already had still clears.
+    await h.setTool('visit', false);
+    await h.setToolGroup('agents', 'full');
+    expect(toolOf('agents', 'visit').on).toBe(true);
+
+    await h.setTool('close_agent', false);
+    await h.setToolGroup('all', 'full');
+    expect((lastStatus().toolGroups as Json[]).every((g) => g.level === 'full')).toBe(true);
+    expect(config().officeMcpTools.byHand).toEqual({});
+  });
+
+  it('undoing the last real difference returns a group from custom to its level', async () => {
+    await agent();
+    await h.setToolGroup('layout', 'readOnly');
+    await h.setTool('edit_layout', true);
+    await h.setTool('get_layout', false);
+    expect(groupOf('layout').level).toBe('custom');
+
+    await h.setTool('edit_layout', false);
+    expect(groupOf('layout').level).toBe('custom');
+    await h.setTool('get_layout', true);
+    expect(groupOf('layout').level).toBe('readOnly');
+    // A switch that repeats the level is not stored.
+    expect(config().officeMcpTools.byHand).toEqual({});
+  });
+
+  it('refuses switching `tutorial`, a tool no office has, or a malformed one, and an unprivileged office', async () => {
+    await agent();
+    const spectator = await h.connectOffice({ privileged: false });
+    const before = h.received.length;
+    h.send({ type: 'setOfficeMcpTool', tool: 'tutorial', on: false });
+    h.send({ type: 'setOfficeMcpTool', tool: 'no_such_tool', on: false });
+    h.send({ type: 'setOfficeMcpTool', tool: 'edit_layout', on: 'no' });
+    spectator.socket.send(
+      JSON.stringify({ type: 'setOfficeMcpTool', tool: 'edit_layout', on: false }),
+    );
+    await new Promise((r) => setTimeout(r, 300));
+    expect(h.received.slice(before).some((m) => m.type === 'officeMcpStatus')).toBe(false);
+    expect(spectator.received.some((m) => String(m.type).startsWith('officeMcp'))).toBe(false);
+    expect(config().officeMcpTools?.byHand ?? {}).toEqual({});
+    spectator.socket.close();
+  });
+});
+
+describe('Pixel Office MCP tools switched by hand: settings stored before some tools existed', () => {
+  const h = useStandaloneOffice({
+    name: 'pxl-tools-by-hand-older',
+    launch: true,
+    prepare: ({ home }) => {
+      fs.mkdirSync(path.join(home, '.pixel-agents'), { recursive: true });
+      fs.writeFileSync(
+        path.join(home, '.pixel-agents', 'config.json'),
+        JSON.stringify({
+          officeMcpConsent: 'granted',
+          // Only get_layout and a tool that no longer exists were ever switched.
+          officeMcpTools: {
+            levels: { layout: 'readOnly' },
+            byHand: { get_layout: false, retired_tool: true },
+          },
+        }),
+      );
+    },
+  });
+
+  it('a tool the stored settings never named follows its group; a retired one is ignored', async () => {
+    const status = await waitFor(
+      () => h.received.find((m) => m.type === 'officeMcpStatus'),
+      'the status',
+    );
+    const layout = (status.toolGroups as Json[]).find((g) => g.id === 'layout')!;
+    expect(layout.level).toBe('custom');
+    const { client } = await h.launchAgent();
+    const tools = (await client.listTools()).tools.map((t) => t.name);
+    expect(tools).not.toContain('get_layout');
+    expect(tools).toContain('list_catalog');
+    expect(tools).not.toContain('edit_layout');
+    expect(tools).not.toContain('retired_tool');
+    // Every other group is untouched: full.
+    expect(tools).toContain('edit_characters');
+  });
+});
+
 describe('Pixel Office MCP tool groups: an office that had the read-only switch on', () => {
   const h = useStandaloneOffice({
     name: 'pxl-tool-groups-ro',

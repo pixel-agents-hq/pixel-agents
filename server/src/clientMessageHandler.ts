@@ -397,6 +397,7 @@ export function handleClientMessage(
     case 'setOfficeMcpEnabled':
     case 'setOfficeMcpToolGroup':
     case 'setAllOfficeMcpToolGroups':
+    case 'setOfficeMcpTool':
     case 'startTutorial':
     case 'skipTutorialQuest':
     case 'quitTutorial':

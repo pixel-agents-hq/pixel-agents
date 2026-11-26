@@ -25,10 +25,13 @@ import { DEFAULT_SOUND_SETTING, readSoundSetting } from '../../core/src/soundSet
 import { CONFIG_FILE_NAME, PIXEL_AGENTS_DIR } from './constants.js';
 import {
   everyGroupAt,
+  type GroupedTool,
   parseToolSettings,
   type ToolGroup,
   type ToolLevel,
   type ToolSettings,
+  withHandSwitch,
+  withLevels,
 } from './mcp/toolGroups.js';
 
 export interface AdapterSettings {
@@ -526,14 +529,29 @@ export function getOfficeMcpTools(): ToolSettings {
   return readConfig().officeMcpTools ?? { levels: {}, byHand: {} };
 }
 
-/** Set some tool groups' levels (one group, or every one for Set all), in
- *  ONE write. Returns whether the record now says so. */
-export function setOfficeMcpToolLevels(groups: readonly ToolGroup[], level: ToolLevel): boolean {
+/** Set some tool groups' levels (one group, or every one for Set all) and
+ *  clear the hand switches of those groups' tools among `tools`, in ONE
+ *  write. Returns whether the record now says so. */
+export function setOfficeMcpToolLevels(
+  groups: readonly ToolGroup[],
+  level: ToolLevel,
+  tools: readonly GroupedTool[],
+): boolean {
+  return updateOfficeMcpTools((current) => withLevels(current, groups, level, tools));
+}
+
+/** Switch one tool on or off by hand (kept only where it differs from its
+ *  group's level), in ONE write. Returns whether the record now says so. */
+export function setOfficeMcpToolByHand(tool: GroupedTool, on: boolean): boolean {
+  return updateOfficeMcpTools((current) => withHandSwitch(current, tool, on));
+}
+
+function updateOfficeMcpTools(change: (current: ToolSettings) => ToolSettings): boolean {
   const cfg = readConfig();
-  const tools = cfg.officeMcpTools ?? { levels: {}, byHand: {} };
-  if (groups.every((group) => tools.levels[group] === level)) return true;
-  for (const group of groups) tools.levels[group] = level;
-  cfg.officeMcpTools = tools;
+  const current = cfg.officeMcpTools ?? { levels: {}, byHand: {} };
+  const next = change(current);
+  if (JSON.stringify(next) === JSON.stringify(current)) return true;
+  cfg.officeMcpTools = next;
   return writeConfig(cfg);
 }
 

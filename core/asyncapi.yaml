@@ -195,6 +195,7 @@ components:
         - $ref: '#/components/schemas/SetOfficeMcpEnabled'
         - $ref: '#/components/schemas/SetOfficeMcpToolGroup'
         - $ref: '#/components/schemas/SetAllOfficeMcpToolGroups'
+        - $ref: '#/components/schemas/SetOfficeMcpTool'
         - $ref: '#/components/schemas/StartTutorial'
         - $ref: '#/components/schemas/SkipTutorialQuest'
         - $ref: '#/components/schemas/QuitTutorial'
@@ -1322,6 +1323,14 @@ components:
       type: string
       enum: ['off', readOnly, full]
 
+    OfficeMcpToolGroupLevel:
+      description: |
+        A tool group's level as the status reports it: one of the three
+        levels, or `custom` while any of its tools is switched by hand
+        (status only: a client sets a level, never `custom`).
+      type: string
+      enum: ['off', readOnly, full, custom]
+
     OfficeMcpToolGroup:
       description: One tool group as the office's Settings shows it, with its tools.
       type: object
@@ -1336,7 +1345,7 @@ components:
           type: string
           description: One line saying what its tools do.
         level:
-          $ref: '#/components/schemas/OfficeMcpToolLevel'
+          $ref: '#/components/schemas/OfficeMcpToolGroupLevel'
         tools:
           type: array
           description: Its tools this office serves, in the order agents see them.
@@ -1344,7 +1353,9 @@ components:
             $ref: '#/components/schemas/OfficeMcpToolState'
 
     OfficeMcpToolState:
-      description: One Pixel Office MCP tool and whether agents are offered it now.
+      description: |
+        One Pixel Office MCP tool and whether agents are offered it now: its
+        hand switch if it has one, else its group's level.
       type: object
       additionalProperties: false
       required: [name, title, changes, 'on']
@@ -2636,10 +2647,11 @@ components:
 
     SetOfficeMcpToolGroup:
       description: |
-        Settings → Pixel Office MCP: one tool group's level. Machine-wide,
-        and takes effect at once for running agents (their next request is
-        offered only the tools that are on). Answered with an
-        `officeMcpStatus` broadcast.
+        Settings → Pixel Office MCP: one tool group's level, clearing its
+        tools' hand switches in the same write. Machine-wide, and takes
+        effect at once for running agents (their next request is offered
+        only the tools that are on). Answered with an `officeMcpStatus`
+        broadcast.
       type: object
       additionalProperties: false
       required: [type, group, level]
@@ -2653,8 +2665,9 @@ components:
 
     SetAllOfficeMcpToolGroups:
       description: |
-        Settings → Pixel Office MCP → Set all: every tool group at one level,
-        in one write. Answered with an `officeMcpStatus` broadcast.
+        Settings → Pixel Office MCP → Set all: every tool group at one level
+        and every hand switch cleared, in one write. Answered with an
+        `officeMcpStatus` broadcast.
       type: object
       additionalProperties: false
       required: [type, level]
@@ -2663,6 +2676,25 @@ components:
           const: setAllOfficeMcpToolGroups
         level:
           $ref: '#/components/schemas/OfficeMcpToolLevel'
+
+    SetOfficeMcpTool:
+      description: |
+        Settings → Pixel Office MCP → a group's tools: switch one tool on or
+        off by hand, winning over its group's level until a level is chosen
+        for its group again (or Set all). A switch that only repeats what the
+        level gives is not kept. Refused for `tutorial` and for a tool this
+        office does not serve. Answered with an `officeMcpStatus` broadcast.
+      type: object
+      additionalProperties: false
+      required: [type, tool, 'on']
+      properties:
+        type:
+          const: setOfficeMcpTool
+        tool:
+          type: string
+          description: The tool's name, as `officeMcpStatus` lists it.
+        'on':
+          type: boolean
 
     HooksConsentResponse:
       description: |

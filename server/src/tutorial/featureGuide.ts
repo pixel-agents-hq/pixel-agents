@@ -165,7 +165,9 @@ export const FEATURE_GUIDE: readonly FeatureGuideTopic[] = [
       'when a change failed, and both say what they change behind a Read more. Pixel Office MCP (where the ' +
       'office offers it): the MCP itself (its terms behind a Read more), then its tool groups (Layout, ' +
       'Characters, Agents, Directories, PC shells on standalone, Help), each Off, Read-only or Full with a line ' +
-      'saying what its tools do, and a Set all row. External ' +
+      'saying what its tools do, and a Set all row; Tools opens a group to switch each of its tools on or off by ' +
+      'hand (each marked as reading or changing), and a group switched that way reads Custom until a level is ' +
+      'chosen for it again. External ' +
       'assets: add a folder of furniture, characters or pets (a picker in VS Code, a typed path in the browser) and ' +
       "remove one. Help: Replay the Intro (it can be closed at any step, on the x beside the greeter's name or Escape), " +
       'Replay the Tutorial, Open Sessions Folder (VS Code) and Debug View. About: the version, who makes Pixel ' +
@@ -185,7 +187,8 @@ export const FEATURE_GUIDE: readonly FeatureGuideTopic[] = [
       'plain terminals a PC opens on this machine, shown to the user as a card and a lit PC (list_pc_shells, ' +
       'open_pc_shell, read_pc_shell, type_in_pc_shell, close_pc_shell). Agents adopted from outside never get it. Settings → Pixel ' +
       'Office MCP turns it off, and sets each tool group (layout, characters, agents, Directories, PC shells, help) to ' +
-      'off, read-only (its reading tools alone) or full, at once for running agents: an agent is offered only the ' +
+      'off, read-only (its reading tools alone) or full — or switches single tools on or off inside a group (say, ' +
+      'launch_agent on but close_agent off) — at once for running agents: an agent is offered only the ' +
       'tools that are on, and one that calls a tool that is off is told it is off in Settings. The tutorial tool is ' +
       'not a setting. Claude Code still asks permission for each tool.',
   },
