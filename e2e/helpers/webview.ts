@@ -595,7 +595,7 @@ export const SETTING_CATEGORY: Readonly<Record<string, SettingsCategoryId>> = {
   'Turn Done': 'sound',
   'Waiting for Input': 'sound',
   'Permission Request': 'sound',
-  'Music Player': 'general',
+  'Music Player': 'sound',
   'Show Areas': 'general',
   'Display Headless as Ghosts': 'general',
   [PERMISSION_MODE_LABEL]: 'agents',

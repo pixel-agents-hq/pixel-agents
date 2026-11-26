@@ -1,5 +1,3 @@
-import { officeRadio } from '../../music/musicEngine.js';
-import { useOfficeRadio } from '../../music/useOfficeRadio.js';
 import { isBrowserRuntime } from '../../runtime.js';
 import { SwitchRow } from '../rows.js';
 import type { SettingsPageProps } from '../settingsEnv.js';
@@ -17,16 +15,8 @@ export interface GeneralEnv {
 /** General: the office's look. */
 export function GeneralPage({ env }: SettingsPageProps) {
   const { showAreas, ghostHeadlessAgents } = env.general;
-  // The office radio's player is a per-browser setting the radio keeps itself.
-  const radio = useOfficeRadio();
   return (
     <>
-      <SwitchRow
-        name="Music Player"
-        description="The office radio's player, at the foot of the office. Kept per browser."
-        checked={!radio.hidden}
-        onChange={(next) => officeRadio.setHidden(!next)}
-      />
       {showAreas && (
         <SwitchRow
           name="Show Areas"

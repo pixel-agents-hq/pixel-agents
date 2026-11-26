@@ -125,7 +125,7 @@ export const FEATURE_GUIDE: readonly FeatureGuideTopic[] = [
     body:
       'Bottom-right (on a phone, swipe up from the bottom): procedural 8-bit background music. Play/pause, skip, ' +
       'volume, a mood (Auto or one of several), and a song code to share a tune or play a shared one. It never plays ' +
-      'by itself. Settings → General → Music Player hides it.',
+      'by itself. Settings → Sound → Music Player hides it.',
   },
   {
     id: 'subagents',
@@ -145,8 +145,8 @@ export const FEATURE_GUIDE: readonly FeatureGuideTopic[] = [
       'line saying what it does, on/off settings as switches. A change applies at once (no Save); Escape or a click ' +
       'outside closes it, and it reopens on the category left open. Where it is too narrow for the list beside the ' +
       'page (a phone, a narrow VS Code panel) it fills the screen: the categories first, then a page with Back. ' +
-      'General: Music Player, Show Areas (once the layout has Areas), Display Headless as Ghosts (VS Code). Sound: ' +
-      'Sound Notifications, and under it Chime Volume (moving it plays the chime once at the new volume) and ' +
+      'General: Show Areas (once the layout has Areas), Display Headless as Ghosts (VS Code). Sound: Music Player, ' +
+      'Sound Notifications, and under it, while it is on, Chime Volume (moving it plays the chime once at the new volume) and ' +
       'a switch per moment (Turn Done, Waiting for Input, Permission Request). Agents: Permission Mode, for every launch and resume from the office (Ask: the CLI asks as it ' +
       'always does; Auto: safe actions go through, risky ones still ask; Skip: never asks — a warning sign marks it; ' +
       'an agent launching another through the Pixel Office MCP may ask for no looser mode; ' +
