@@ -17,7 +17,6 @@ interface Toggle {
 export interface AgentsEnv {
   /** The Permission mode the host applies to every launch from here. */
   permissionMode: PermissionModeChoice;
-  watchAllSessions: Toggle;
   /** Whether the launch drawer lists the host's own Directories. */
   showHostDirectories: Toggle;
   /** Where the host saves files sent to a terminal; null leaves the row out
@@ -26,18 +25,12 @@ export interface AgentsEnv {
   alwaysShowLabels: Toggle;
 }
 
-/** Agents: how agents launch, which sessions join, where their files go, their labels. */
+/** Agents: how agents launch, where their files go, their labels. */
 export function AgentsPage({ env }: SettingsPageProps) {
   const a = env.agents;
   return (
     <>
       <PermissionModeRow choice={a.permissionMode} />
-      <SwitchRow
-        name="Watch All Sessions"
-        description="Bring in sessions started anywhere on this machine, not only in the office's folders."
-        checked={a.watchAllSessions.on}
-        onChange={a.watchAllSessions.toggle}
-      />
       {/* The host's own Directories in the launch drawer, named for what each
           host contributes: VS Code its workspace folders, standalone the
           directory the server was started from. */}

@@ -23,7 +23,7 @@ export const FEATURE_GUIDE: readonly FeatureGuideTopic[] = [
       'Click a character to select it (white outline) and the camera follows it; click a free chair to give it that seat. ' +
       'Middle-drag pans, the zoom buttons (top-left) zoom. Pets wander too and belong to nobody. ' +
       'Agents are launched from the office or adopted: a Claude Code session started in a terminal of your own ' +
-      "in one of the office's folders joins on its own (Settings → Agents → Watch All Sessions adopts sessions from every folder).",
+      "in one of the office's folders joins on its own (Settings → General → Watch All Sessions adopts sessions from every folder).",
   },
   {
     id: 'cards',
@@ -145,13 +145,13 @@ export const FEATURE_GUIDE: readonly FeatureGuideTopic[] = [
       'line saying what it does, on/off settings as switches. A change applies at once (no Save); Escape or a click ' +
       'outside closes it, and it reopens on the category left open. Where it is too narrow for the list beside the ' +
       'page (a phone, a narrow VS Code panel) it fills the screen: the categories first, then a page with Back. ' +
-      'General: Show Areas (once the layout has Areas), Display Headless as Ghosts (VS Code). Sound: Music Player, ' +
+      'General: Show Areas (once the layout has Areas), Watch All Sessions, Display Headless as Ghosts (where the office runs terminals). Sound: Music Player, ' +
       'Sound Notifications, and under it, while it is on, Chime Volume (moving it plays the chime once at the new volume) and ' +
       'a switch per moment (Turn Done, Waiting for Input, Permission Request). Agents: Permission Mode, for every launch and resume from the office (Ask: the CLI asks as it ' +
       'always does; Auto: safe actions go through, risky ones still ask; Skip: never asks — a warning sign marks it; ' +
       'an agent launching another through the Pixel Office MCP may ask for no looser mode; ' +
       "the tutorial's Guide always runs in Auto), " +
-      "Watch All Sessions, Show Start Directory / Show Workspace Folders (the host's own folders in the launch " +
+      "Show Start Directory / Show Workspace Folders (the host's own folders in the launch " +
       'drawer), Save Sent Files To (standalone), Always Show Labels. Claude Code: Instant Detection (Hooks: Claude Code ' +
       'tells the office what happens instead of the office reading transcripts) and Usage Bars; each says under it ' +
       'when a change failed, and both say what they change behind a Read more. Pixel Office MCP (where the ' +

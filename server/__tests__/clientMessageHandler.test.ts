@@ -156,6 +156,29 @@ describe('clientMessageHandler: areas + carpet wire ordering', () => {
     });
   });
 
+  // ── setGhostHeadlessAgents ───────────────────────────────────
+
+  describe('setGhostHeadlessAgents', () => {
+    it('persists in the standalone namespace and comes back in the next settings snapshot', () => {
+      handleClientMessage(
+        { type: 'setGhostHeadlessAgents', enabled: true },
+        (m) => sent.push(m),
+        ctx,
+      );
+
+      const cfg = readConfig();
+      expect(cfg.standalone.ghostHeadlessAgents).toBe(true);
+      expect(cfg.vscode.ghostHeadlessAgents).toBe(false);
+
+      // A reload (or another office on this server) asks again and is told.
+      sent = [];
+      handleClientMessage({ type: 'webviewReady' }, (m) => sent.push(m), ctx);
+      expect(sent).toContainEqual(
+        expect.objectContaining({ type: 'settingsLoaded', ghostHeadlessAgents: true }),
+      );
+    });
+  });
+
   // ── hooksStatus (actual install state, not the hooksEnabled setting) ──
 
   describe('hooksStatus', () => {

@@ -209,6 +209,37 @@ export async function expectCharacterGhosted(
 }
 
 /**
+ * Assert which of the office's characters are drawn as ghosts, by agent id
+ * (in any order) — the same two canvas-only inputs as expectCharacterGhosted,
+ * for an office with more than one character.
+ */
+export async function expectGhostedAgents(frame: OverlaySurface, ids: number[]): Promise<void> {
+  await expect
+    .poll(
+      async () =>
+        await frame.evaluate(() => {
+          interface GhostHooks {
+            getCharacters?: () => Array<{ id: number; isHeadless?: boolean }>;
+            getGhostHeadlessAgents?: () => boolean;
+          }
+          const hooks = (window as { __pixelAgentsTestHooks?: GhostHooks }).__pixelAgentsTestHooks;
+          if (!(hooks?.getGhostHeadlessAgents?.() ?? false)) return [];
+          return (hooks?.getCharacters?.() ?? [])
+            .filter((ch) => ch.isHeadless === true)
+            .map((ch) => ch.id)
+            .sort((a, b) => a - b);
+        }),
+      { timeout: OVERLAY_TIMEOUT_MS },
+    )
+    .toEqual([...ids].sort((a, b) => a - b));
+  narrate.check(
+    ids.length === 0
+      ? 'no character is drawn as a ghost'
+      : `agents ${ids.join(', ')} drawn as ghosts`,
+  );
+}
+
+/**
  * Assert the named teammate character occupies the free seat closest to its
  * lead. Seats and characters render only on the canvas (no DOM), so this reads
  * through the test hooks — the same rationale as getCharacters/getPets.
