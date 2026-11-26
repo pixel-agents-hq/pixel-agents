@@ -54,6 +54,7 @@ export type ServerMessage =
   | UsageBridgeStatus
   | UsageLimits
   | ExternalAssetsLoaded
+  | ExternalAssetRejected
   | AreaMappingsLoaded
   | CardOrderLoaded
   | DirectoriesLoaded
@@ -701,7 +702,7 @@ export interface ExternalAsset {
   problems: string[];
 }
 
-export type ExternalAssetKind = 'pack';
+export type ExternalAssetKind = 'pack' | 'furniture' | 'image';
 
 export type ExternalAssetOrigin = 'linked';
 
@@ -715,6 +716,12 @@ export interface ExternalAssetLoadedIds {
   furniture: string[];
   characters: number[];
   pets: number[];
+}
+
+export interface ExternalAssetRejected {
+  type: 'externalAssetRejected';
+  path: string;
+  reason: string;
 }
 
 export interface AreaMappingsLoaded {

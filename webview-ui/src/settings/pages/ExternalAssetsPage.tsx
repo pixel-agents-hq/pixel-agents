@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 
 import type {
   ExternalAsset,
@@ -20,35 +20,69 @@ export interface ExternalAssetsEnv {
 }
 
 /** How an entry names its kind and origin on the tab. */
-const KIND_LABEL: Record<ExternalAssetKind, string> = { pack: 'pack' };
+const KIND_LABEL: Record<ExternalAssetKind, string> = {
+  pack: 'pack',
+  furniture: 'furniture',
+  image: 'image',
+};
 const ORIGIN_LABEL: Record<ExternalAssetOrigin, string> = { linked: 'linked' };
 const ORIGIN_MEANS: Record<ExternalAssetOrigin, string> = {
   linked: 'Read where it lives on the host; removing it only forgets it, the files stay.',
 };
 
+/** What Link Asset takes: the three shapes, said once for both adds. */
+const LINK_ASSET_TAKES =
+  'A pack (a folder of furniture, characters or pets), one furniture (a folder holding its manifest.json) or one image (a character sheet char_N.png, a pet sheet pet.png), read where it is.';
+
+/** A refused add, as the server answered it. */
+interface Refusal {
+  path: string;
+  reason: string;
+}
+
+/** The server's newest refusal of an add from this office, until the next add. */
+function useAddRefusal(): [Refusal | null, () => void] {
+  const [refusal, setRefusal] = useState<Refusal | null>(null);
+  useEffect(
+    () =>
+      transport.onMessage((msg) => {
+        if (msg.type === 'externalAssetRejected') {
+          setRefusal({ path: msg.path, reason: msg.reason });
+        }
+      }),
+    [],
+  );
+  return [refusal, () => setRefusal(null)];
+}
+
 /**
  * External assets: art the user added beyond the built-ins. An Add control
- * (VS Code: the host's picker; the browser has no picker for the host's disk,
- * so it takes a typed path), a Reload for all, and one entry per asset: its
- * full path, what it is, what it gave the office (counts and thumbnails),
- * every problem the loader found, and its own Reload and Remove.
+ * (VS Code: the host's picker, a file or a folder; the browser has no picker
+ * for the host's disk, so it takes a typed path), a Reload for all, and one
+ * entry per asset: its full path, what it is (pack, furniture, image), what it
+ * gave the office (counts and thumbnails), every problem the loader found, and
+ * its own Reload and Remove. A path that is none of the three is refused, with
+ * the reason shown under the Add control.
  */
-export function ExternalAssetsPage({ env, close }: SettingsPageProps) {
+export function ExternalAssetsPage({ env }: SettingsPageProps) {
   const { assets } = env.externalAssets;
+  const [refusal, clearRefusal] = useAddRefusal();
   return (
     <>
       {isBrowserRuntime ? (
-        <AddByPathRow />
+        <AddByPathRow refusal={refusal} clearRefusal={clearRefusal} />
       ) : (
         <ActionRow
-          name="Link Asset Pack"
-          description="A folder of furniture, characters or pets, read where it is."
+          name="Link Asset"
+          description={LINK_ASSET_TAKES}
           action="Add"
           onAction={() => {
-            // The host's picker opens over the office.
+            // The host's picker (a file or a folder) opens over the office;
+            // Settings stays open to show a refusal's reason.
+            clearRefusal();
             transport.send({ type: 'addLinkedAsset' });
-            close();
           }}
+          below={refusal && <RefusalLine refusal={refusal} />}
         />
       )}
       {assets.length > 0 && (
@@ -68,6 +102,18 @@ export function ExternalAssetsPage({ env, close }: SettingsPageProps) {
   );
 }
 
+function RefusalLine({ refusal }: { refusal: Refusal }) {
+  return (
+    <p
+      role="alert"
+      data-testid="external-asset-refusal"
+      className="m-0 text-sm text-status-error leading-snug break-all"
+    >
+      Not linked: {refusal.reason}
+    </p>
+  );
+}
+
 /** "2 furniture · 1 character · 3 pets", leaving out what it has none of. */
 function countsText(asset: ExternalAsset): string {
   const { furniture, characters, pets } = asset.counts;
@@ -81,7 +127,9 @@ function countsText(asset: ExternalAsset): string {
 }
 
 function AssetEntry({ asset }: { asset: ExternalAsset }) {
-  const name = asset.path.split(/[/\\]/).filter(Boolean).pop() ?? asset.path;
+  // A folder by its name; an image by its folder too (every pet sheet is a pet.png).
+  const parts = asset.path.split(/[/\\]/).filter(Boolean);
+  const name = parts.slice(asset.kind === 'image' ? -2 : -1).join('/') || asset.path;
   const counts = countsText(asset);
   return (
     <SettingRow
@@ -140,41 +188,55 @@ function AssetEntry({ asset }: { asset: ExternalAsset }) {
   );
 }
 
-function AddByPathRow() {
+function AddByPathRow({
+  refusal,
+  clearRefusal,
+}: {
+  refusal: Refusal | null;
+  clearRefusal: () => void;
+}) {
   const id = useId();
   const [draft, setDraft] = useState('');
+  // A refused path comes back to the field, to be corrected.
+  useEffect(() => {
+    if (refusal) setDraft((current) => current || refusal.path);
+  }, [refusal]);
   const add = () => {
     const path = draft.trim();
     if (!path) return;
+    clearRefusal();
     transport.send({ type: 'addLinkedAsset', path });
     setDraft('');
   };
   return (
     <SettingRow
-      name="Link Asset Pack"
+      name="Link Asset"
       controlId={`${id}-path`}
       descriptionId={`${id}-description`}
-      description="A folder of furniture, characters or pets on the host, read where it is. Type its full path."
+      description={`${LINK_ASSET_TAKES} Type its full path on the host.`}
       below={
-        <div className="flex items-center gap-4">
-          <input
-            id={`${id}-path`}
-            type="text"
-            value={draft}
-            placeholder="Full path on the host"
-            aria-describedby={`${id}-description`}
-            autoCapitalize="off"
-            autoCorrect="off"
-            spellCheck={false}
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') add();
-            }}
-            className="flex-1 min-w-0 text-sm py-2 px-4 bg-bg-dark border-2 border-border rounded-none text-text"
-          />
-          <Button variant="default" size="sm" onClick={add} className="shrink-0">
-            Add
-          </Button>
+        <div className="flex flex-col gap-4">
+          <div className="flex items-center gap-4">
+            <input
+              id={`${id}-path`}
+              type="text"
+              value={draft}
+              placeholder="Full path on the host"
+              aria-describedby={`${id}-description`}
+              autoCapitalize="off"
+              autoCorrect="off"
+              spellCheck={false}
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') add();
+              }}
+              className="flex-1 min-w-0 text-sm py-2 px-4 bg-bg-dark border-2 border-border rounded-none text-text"
+            />
+            <Button variant="default" size="sm" onClick={add} className="shrink-0">
+              Add
+            </Button>
+          </div>
+          {refusal && <RefusalLine refusal={refusal} />}
         </div>
       }
     />

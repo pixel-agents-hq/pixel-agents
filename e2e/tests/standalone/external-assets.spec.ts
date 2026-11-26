@@ -4,6 +4,8 @@ import path from 'node:path';
 import { PNG } from 'pngjs';
 
 import { expect, test } from '../../fixtures/standalone';
+import { paintTile, readFurniture } from '../../helpers/editor';
+import { buildSeedLayout } from '../../helpers/layout-seed';
 import { closeSettings, openSettings, settingsRow } from '../../helpers/webview';
 
 // The server reads the pack and re-sends the art and the list after the add;
@@ -17,9 +19,8 @@ function png(): Buffer {
   return PNG.sync.write(image);
 }
 
-/** A pack holding one decor furniture `id` named `name`, or a manifest that does not parse. */
-function writePack(pack: string, id: string, name: string, manifest?: string): void {
-  const dir = path.join(pack, 'assets', 'furniture', id);
+/** One decor furniture `id` named `name` in `dir` (its manifest.json and image), or a manifest that does not parse. */
+function writeFurniture(dir: string, id: string, name: string, manifest?: string): void {
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(
     path.join(dir, 'manifest.json'),
@@ -36,6 +37,11 @@ function writePack(pack: string, id: string, name: string, manifest?: string): v
       }),
   );
   fs.writeFileSync(path.join(dir, `${id}.png`), png());
+}
+
+/** A pack holding one decor furniture `id` named `name`, or a manifest that does not parse. */
+function writePack(pack: string, id: string, name: string, manifest?: string): void {
+  writeFurniture(path.join(pack, 'assets', 'furniture', id), id, name, manifest);
 }
 
 test.describe('Standalone / External assets', () => {
@@ -96,5 +102,61 @@ test.describe('Standalone / External assets', () => {
     await expect(entry).toBeVisible({ timeout: ASSET_LOAD_TIMEOUT_MS });
     await expect(entry.getByText('Loaded nothing')).toBeVisible();
     await expect(entry.getByTestId('external-asset-problem')).toContainText('E2E_BROKEN');
+  });
+
+  test.describe('one furniture, no pack around it', () => {
+    // Open floor, nothing placed: the linked item goes down on it.
+    test.use({ standaloneOptions: { seedLayout: buildSeedLayout({ cols: 12, rows: 12 }) } });
+
+    test('a furniture folder linked by path is listed as furniture and placed from the palette @area:standalone', async ({
+      page,
+      standalone,
+    }) => {
+      const folder = path.join(standalone.workspaceDir, 'solo-plant');
+      writeFurniture(folder, 'E2E_PLANT', 'E2E Plant');
+
+      const tab = await openSettings(page, 'external-assets');
+      await tab.getByPlaceholder('Full path on the host').fill(folder);
+      await tab.getByRole('button', { name: 'Add', exact: true }).click();
+
+      const entry = settingsRow(tab, 'solo-plant');
+      await expect(entry).toBeVisible({ timeout: ASSET_LOAD_TIMEOUT_MS });
+      await expect(entry.getByText('linked furniture')).toBeVisible();
+      await expect(entry.getByText('1 furniture', { exact: true })).toBeAttached();
+      await expect(entry.getByTestId('external-asset-thumbnail')).toHaveAttribute(
+        'title',
+        'E2E Plant',
+      );
+
+      // Placed from the editor's palette onto the floor.
+      await closeSettings(page);
+      await page.locator('button[title="Edit office layout"]').click();
+      await page.locator('button[title="Place furniture"]').click();
+      await page.getByRole('button', { name: 'Decor', exact: true }).click();
+      await page.locator('button[title="E2E Plant"]').click();
+      await paintTile(page.mainFrame(), 5, 5);
+      await expect
+        .poll(async () => (await readFurniture(page.mainFrame())).map((f) => f.type))
+        .toContain('E2E_PLANT');
+    });
+
+    test('a path that is no asset is refused with the reason, and nothing is listed @area:standalone', async ({
+      page,
+      standalone,
+    }) => {
+      const notes = path.join(standalone.workspaceDir, 'notes.txt');
+      fs.writeFileSync(notes, 'not art');
+
+      const tab = await openSettings(page, 'external-assets');
+      await tab.getByPlaceholder('Full path on the host').fill(notes);
+      await tab.getByRole('button', { name: 'Add', exact: true }).click();
+
+      await expect(tab.getByTestId('external-asset-refusal')).toContainText('PNG', {
+        timeout: ASSET_LOAD_TIMEOUT_MS,
+      });
+      // The refused path is back in the field, to be corrected.
+      await expect(tab.getByPlaceholder('Full path on the host')).toHaveValue(notes);
+      await expect(tab.getByText('No external assets yet.')).toBeVisible();
+    });
   });
 });

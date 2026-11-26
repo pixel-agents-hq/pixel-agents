@@ -139,6 +139,7 @@ components:
         - $ref: '#/components/schemas/UsageBridgeStatus'
         - $ref: '#/components/schemas/UsageLimits'
         - $ref: '#/components/schemas/ExternalAssetsLoaded'
+        - $ref: '#/components/schemas/ExternalAssetRejected'
         - $ref: '#/components/schemas/AreaMappingsLoaded'
         - $ref: '#/components/schemas/CardOrderLoaded'
         - $ref: '#/components/schemas/DirectoriesLoaded'
@@ -1566,10 +1567,32 @@ components:
 
     ExternalAssetKind:
       description: >-
-        What an external asset is: `pack`, a folder of many
-        (assets/furniture, assets/characters, assets/pets).
+        What an external asset is, detected when it is added: `pack`, a
+        folder of many (assets/furniture, assets/characters, assets/pets);
+        `furniture`, one furniture's folder (its manifest.json and images);
+        `image`, one PNG, a character sheet (`char_N.png`) or a pet sheet
+        (`pet.png`).
       type: string
-      enum: [pack]
+      enum: [pack, furniture, image]
+
+    ExternalAssetRejected:
+      description: >-
+        An `addLinkedAsset` whose path is none of the three kinds (not found,
+        not readable, a folder with nothing recognised, a file that is not a
+        PNG, an image that is neither a character nor a pet sheet by its name
+        and size). To its sender alone; nothing was saved.
+      type: object
+      additionalProperties: false
+      required: [type, path, reason]
+      properties:
+        type:
+          const: externalAssetRejected
+        path:
+          type: string
+          description: The path as submitted (or picked), before `~` is expanded.
+        reason:
+          type: string
+          description: Why it was refused, shown in place on the External assets tab.
 
     ExternalAssetOrigin:
       description: >-
@@ -2881,11 +2904,15 @@ components:
 
     AddLinkedAsset:
       description: >-
-        Link an external asset: a pack folder on the host, read where it is.
-        In VS Code the office omits `path` and the host's picker asks for it;
-        the browser has no picker for the host's disk, so it sends the path
-        the user typed. A path already listed is not added twice. Answered by
-        `externalAssetsLoaded` and the office's art, to every office.
+        Link an external asset on the host, read where it is: a pack folder,
+        one furniture's folder, or one image (a character or pet sheet); its
+        kind is detected from the path. In VS Code the office omits `path` and
+        the host's picker (a file or a folder) asks for it; the browser has no
+        picker for the host's disk, so it sends the path the user typed. A
+        path already listed is not added twice. Answered by
+        `externalAssetsLoaded` and the office's art, to every office, or by
+        `externalAssetRejected` to the sender alone when the path is none of
+        the three.
       type: object
       additionalProperties: false
       required: [type]
