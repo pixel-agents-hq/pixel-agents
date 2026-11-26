@@ -1,5 +1,5 @@
 import type { StateAdapter } from '../../core/src/adapter.js';
-import type { Directory } from '../../core/src/messages.js';
+import type { Directory, SetSound, SetSoundEnabled } from '../../core/src/messages.js';
 import { rosterPick } from '../../core/src/paletteUtils.js';
 import type { HookProvider } from '../../core/src/provider.js';
 import { resendAgentActivity } from './agentActivityResend.js';
@@ -50,6 +50,7 @@ import { applyConsentChoice } from './providers/hook/consentExecutor.js';
 import { hooksConsentRequest, replayIntroAsks } from './providers/hook/consentGate.js';
 import { claudeProvider, hookProviderById, hookProviders } from './providers/index.js';
 import { recentCharactersMessage } from './recentCharacters.js';
+import { handleSoundMessage, soundSettingsOf } from './soundMessages.js';
 import { parseUploadDirectory, resolveUploadDirectory } from './terminal/fileUploads.js';
 import { closeStandaloneAgent } from './terminal/standaloneClose.js';
 import {
@@ -138,7 +139,6 @@ export interface ClientMessageContext {
 }
 
 // ── Setting key constants (mirror adapters/vscode/constants.ts) ──
-const KEY_SOUND_ENABLED = 'pixel-agents.soundEnabled';
 const KEY_LAST_SEEN_VERSION = 'pixel-agents.lastSeenVersion';
 const KEY_ALWAYS_SHOW_LABELS = 'pixel-agents.alwaysShowLabels';
 const KEY_GHOST_HEADLESS_AGENTS = 'pixel-agents.ghostHeadlessAgents';
@@ -457,7 +457,14 @@ export function handleClientMessage(
       break;
 
     case 'setSoundEnabled':
-      adapter?.setSetting(KEY_SOUND_ENABLED, msg.enabled);
+    case 'setSound':
+      // Every office plays what its own Settings shows, so every office hears of it.
+      handleSoundMessage(
+        msg as unknown as SetSoundEnabled | SetSound,
+        adapter,
+        (m) => store.broadcast({ ...m }),
+        (m) => send({ ...m }),
+      );
       break;
 
     case 'setLastSeenVersion':
@@ -954,7 +961,7 @@ function handleWebviewReady(send: WsSend, ctx: ClientMessageContext): void {
 function settingsSnapshot(adapter: StateAdapter | undefined) {
   return {
     type: 'settingsLoaded',
-    soundEnabled: adapter?.getSetting(KEY_SOUND_ENABLED, true) ?? true,
+    ...soundSettingsOf(adapter),
     lastSeenVersion: adapter?.getSetting(KEY_LAST_SEEN_VERSION, '') ?? '',
     extensionVersion: process.env.PIXEL_AGENTS_VERSION ?? '',
     watchAllSessions: adapter?.getSetting(KEY_WATCH_ALL_SESSIONS, false) ?? false,
@@ -1010,6 +1017,7 @@ function refuseReadOnly(
       return;
     }
     case 'setSoundEnabled':
+    case 'setSound':
     case 'setAlwaysShowLabels':
     case 'setGhostHeadlessAgents':
     case 'setWatchAllSessions':

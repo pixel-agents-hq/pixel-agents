@@ -122,6 +122,7 @@ components:
         # Settings & config
         - $ref: '#/components/schemas/OfficeAccess'
         - $ref: '#/components/schemas/SettingsLoaded'
+        - $ref: '#/components/schemas/SoundUpdated'
         - $ref: '#/components/schemas/BypassPermissionsUpdated'
         - $ref: '#/components/schemas/HooksStatus'
         - $ref: '#/components/schemas/HooksConsentRequest'
@@ -179,6 +180,7 @@ components:
         - $ref: '#/components/schemas/CharactersEditing'
         - $ref: '#/components/schemas/UndoAgentCharacterEdit'
         - $ref: '#/components/schemas/SetSoundEnabled'
+        - $ref: '#/components/schemas/SetSound'
         - $ref: '#/components/schemas/SetLastSeenVersion'
         - $ref: '#/components/schemas/SetAlwaysShowLabels'
         - $ref: '#/components/schemas/SetGhostHeadlessAgents'
@@ -958,6 +960,7 @@ components:
       required:
         - type
         - soundEnabled
+        - sound
         - lastSeenVersion
         - extensionVersion
         - watchAllSessions
@@ -973,6 +976,8 @@ components:
           const: settingsLoaded
         soundEnabled:
           type: boolean
+        sound:
+          $ref: '#/components/schemas/SoundSetting'
         lastSeenVersion:
           type: string
         extensionVersion:
@@ -1008,6 +1013,25 @@ components:
             Where files sent to a terminal are saved on the host, as an absolute
             path: the user's choice, else the server's own uploads folder.
             Sent by hosts with a terminal (standalone).
+
+    SoundUpdated:
+      description: |
+        The chime's settings on this adapter, as stored: broadcast to every
+        connected office after an accepted `setSoundEnabled` or `setSound`, so
+        every office plays what its Settings shows; sent to the sender alone
+        when its `setSound` was refused (a malformed value), so its controls
+        snap back to the stored setting.
+      type: object
+      additionalProperties: false
+      required: [type, soundEnabled, sound]
+      properties:
+        type:
+          const: soundUpdated
+        soundEnabled:
+          type: boolean
+          description: The master switch (Sound Notifications); off silences every moment.
+        sound:
+          $ref: '#/components/schemas/SoundSetting'
 
     BypassPermissionsUpdated:
       description: |
@@ -2157,6 +2181,45 @@ components:
           const: setSoundEnabled
         enabled:
           type: boolean
+
+    SetSound:
+      description: |
+        Settings → General: the whole sound setting (volume and moments) under
+        the master switch, which stays `setSoundEnabled`. Refused unless it is
+        a valid `SoundSetting` (core/src/soundSetting.ts), the stored one then
+        re-sent as `soundUpdated`.
+      type: object
+      additionalProperties: false
+      required: [type, sound]
+      properties:
+        type:
+          const: setSound
+        sound:
+          $ref: '#/components/schemas/SoundSetting'
+
+    SoundSetting:
+      description: |
+        The chime's volume and the moments it plays at, per adapter (validated
+        by core/src/soundSetting.ts parseSoundSetting). Absent from an older
+        settings file = every moment on at today's volume.
+      type: object
+      additionalProperties: false
+      required: [volume, turnDone, waitingForInput, permissionRequest]
+      properties:
+        volume:
+          type: integer
+          minimum: 0
+          maximum: 100
+          description: 0 to 100; 50 is the chime's original level.
+        turnDone:
+          type: boolean
+          description: Chime when an agent's turn is done.
+        waitingForInput:
+          type: boolean
+          description: Chime when an agent stops to wait for the user's input.
+        permissionRequest:
+          type: boolean
+          description: Chime when an agent asks for permission.
 
     SetLastSeenVersion:
       type: object

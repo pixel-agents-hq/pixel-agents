@@ -240,6 +240,9 @@ export const PERMISSION_NOTE_1_START_SEC = 0;
 export const PERMISSION_NOTE_2_START_SEC = 0.12;
 export const PERMISSION_NOTE_DURATION_SEC = 0.15;
 export const PERMISSION_VOLUME = 0.12;
+/** The volume slider waits this long after the last move before it plays the
+ *  chime at the new volume and saves it: one chime per setting, not per step. */
+export const SOUND_VOLUME_SETTLE_MS = 250;
 
 // ── Furniture Animation ─────────────────────────────────────
 export const FURNITURE_ANIM_INTERVAL_SEC = 0.2;

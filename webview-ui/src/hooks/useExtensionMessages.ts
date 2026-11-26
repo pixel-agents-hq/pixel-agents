@@ -15,7 +15,7 @@ import { handleCastMessage } from '../characters/castMessages.js';
 import { castStore } from '../characters/castStore.js';
 import { startOfficeSync } from '../characters/officeSprites.js';
 import { type Card, cardOrderOf } from '../components/cardBar.js';
-import { playDoneSound, playPermissionSound, setSoundEnabled } from '../notificationSound.js';
+import { applySoundSettings, playChime } from '../notificationSound.js';
 import { clearAgentContextUsed, setAgentContextUsed } from '../office/contextGauge.js';
 import { applyAgentVisit } from '../office/engine/agentVisit.js';
 import type { ExistingAgentMeta, PendingAgent } from '../office/engine/existingAgents.js';
@@ -753,7 +753,8 @@ export function useExtensionMessages(
         os.setAgentActive(id, status === 'active');
         if (status === 'waiting') {
           os.showWaitingBubble(id, msg.awaitingInput === true);
-          playDoneSound();
+          // Two moments, one status: the fact it arrives with tells them apart.
+          playChime(msg.awaitingInput === true ? 'waitingForInput' : 'turnDone');
         }
       } else if (msg.type === 'agentToolPermission') {
         const id = msg.id as number;
@@ -766,7 +767,7 @@ export function useExtensionMessages(
           };
         });
         os.showPermissionBubble(id);
-        playPermissionSound();
+        playChime('permissionRequest');
       } else if (msg.type === 'subagentToolPermission') {
         const id = msg.id as number;
         const parentToolId = msg.parentToolId as string;
@@ -939,8 +940,7 @@ export function useExtensionMessages(
           seq: (prev?.seq ?? 0) + 1,
         }));
       } else if (msg.type === 'settingsLoaded') {
-        const soundOn = msg.soundEnabled as boolean;
-        setSoundEnabled(soundOn);
+        applySoundSettings(msg.soundEnabled, msg.sound);
         if (typeof msg.watchAllSessions === 'boolean') {
           setWatchAllSessions(msg.watchAllSessions as boolean);
         }
@@ -974,6 +974,9 @@ export function useExtensionMessages(
         if (typeof msg.extensionVersion === 'string') {
           setExtensionVersion(msg.extensionVersion as string);
         }
+      } else if (msg.type === 'soundUpdated') {
+        // This office's change, another office's, or a refused one put back.
+        applySoundSettings(msg.soundEnabled, msg.sound);
       } else if (msg.type === 'bypassPermissionsUpdated') {
         // Another office (or this one) changed the host's posture: every launch
         // uses it, so the Settings toggle must show it.

@@ -6,7 +6,7 @@ import { carpetJunctionCase } from './office/sprites/carpetTiles.js';
 declare global {
   interface Window {
     __pixelAgentsTestHooks?: {
-      playedSounds?: Array<{ kind: string; at: number }>;
+      playedSounds?: Array<{ kind: string; moment?: string; at: number }>;
       getCharacters?: () => Array<{
         id: number;
         matrixEffect: 'spawn' | 'despawn' | null;
