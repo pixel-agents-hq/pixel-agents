@@ -1,9 +1,21 @@
+import { useId } from 'react';
+
 import type {
+  AgentLabelOpacity,
+  AgentLabelPart,
   AgentLabelSetting,
+  AgentLabelSize,
   AgentLabelStatus,
 } from '../../../../core/src/agentLabelSetting.js';
-import { AGENT_LABEL_STATUSES } from '../../../../core/src/agentLabelSetting.js';
-import { SwitchRow } from '../rows.js';
+import {
+  AGENT_LABEL_OPACITIES,
+  AGENT_LABEL_PARTS,
+  AGENT_LABEL_SIZES,
+  AGENT_LABEL_STATUSES,
+  DEFAULT_AGENT_LABEL,
+} from '../../../../core/src/agentLabelSetting.js';
+import { Checkbox } from '../../components/ui/Checkbox.js';
+import { ActionRow, ChoiceRow, SettingRow, SwitchRow } from '../rows.js';
 
 /** The agent label setting, as the office holds it and changes it. */
 export interface AgentLabelEnv {
@@ -23,27 +35,55 @@ const STATUS_ROWS: Record<AgentLabelStatus, { name: string; description: string 
   done: { name: 'Done', description: 'Once its turn is over, and before its first one.' },
 };
 
+/** Each part's checkbox label, in `AGENT_LABEL_PARTS` order. */
+const PART_LABELS: Record<AgentLabelPart, string> = {
+  dot: 'Status Dot',
+  name: 'Name',
+  teamRole: 'Team Role',
+  activity: 'Activity',
+  directory: 'Directory',
+  branch: 'Branch',
+  gauge: 'Context Gauge',
+};
+
+const SIZE_OPTIONS = AGENT_LABEL_SIZES.map((size) => ({
+  value: size,
+  label: { small: 'Small', normal: 'Normal', large: 'Large' }[size],
+}));
+
+const OPACITY_OPTIONS = AGENT_LABEL_OPACITIES.map((opacity) => ({
+  value: String(opacity) as `${AgentLabelOpacity}`,
+  label: `${opacity}%`,
+}));
+
+/** `values` with `value` switched on or off, in `order`. */
+function toggled<T>(order: readonly T[], values: readonly T[], value: T, on: boolean): T[] {
+  return order.filter((v) => (v === value ? on : values.includes(v)));
+}
+
 /**
  * The Agents page's label designer: in which statuses an agent's short
- * resting label stays over its character. All off: no label until the
- * character is hovered or selected. The hovered label is always the full one.
+ * resting label stays over its character (all off: no label until the
+ * character is hovered or selected), the parts of each form, the size and how
+ * faint a resting label is. A hovered or selected label is always opaque.
  */
 export function AgentLabelSection({ label }: { label: AgentLabelEnv }) {
-  const { statuses } = label.setting.resting;
+  const setting = label.setting;
+  const { statuses } = setting.resting;
   const setShown = (status: AgentLabelStatus, on: boolean) =>
     label.change({
-      ...label.setting,
+      ...setting,
       resting: {
-        ...label.setting.resting,
-        statuses: AGENT_LABEL_STATUSES.filter((s) => (s === status ? on : statuses.includes(s))),
+        ...setting.resting,
+        statuses: toggled(AGENT_LABEL_STATUSES, statuses, status, on),
       },
     });
   return (
     <section aria-label="Agent Labels" className="pt-8">
       <h3 className="m-0 pt-4 px-12 text-lg font-normal text-accent-bright">Agent Labels</h3>
       <p className="m-0 px-12 pb-4 text-sm text-text-muted leading-tight">
-        The statuses in which an agent keeps a faint label over its character. All off: none until
-        you hover or select the character, which always shows its full label.
+        The label over each character. At rest it shows in the statuses switched on, faint; hovered
+        or selected, it shows in full. Sub-agents&apos; labels follow only the size.
       </p>
       {AGENT_LABEL_STATUSES.map((status) => (
         <SwitchRow
@@ -54,6 +94,86 @@ export function AgentLabelSection({ label }: { label: AgentLabelEnv }) {
           onChange={(on) => setShown(status, on)}
         />
       ))}
+      <PartsRow
+        name="Resting Parts"
+        description={
+          setting.resting.parts.length === 0
+            ? 'None chosen: an agent shows no label at rest.'
+            : 'What a label shows at rest.'
+        }
+        parts={setting.resting.parts}
+        onChange={(parts) => label.change({ ...setting, resting: { ...setting.resting, parts } })}
+      />
+      <PartsRow
+        name="Hovered Parts"
+        description="What a label shows while its character is hovered or selected."
+        parts={setting.hovered.parts}
+        onChange={(parts) => label.change({ ...setting, hovered: { parts } })}
+      />
+      <ChoiceRow<AgentLabelSize>
+        name="Label Size"
+        description="The size of every label's text, sub-agents' included."
+        value={setting.size}
+        options={SIZE_OPTIONS}
+        onChange={(size) => label.change({ ...setting, size })}
+      />
+      <ChoiceRow<`${AgentLabelOpacity}`>
+        name="Resting Opacity"
+        description="How faint a label is at rest."
+        value={`${setting.restingOpacity}`}
+        options={OPACITY_OPTIONS}
+        onChange={(value) =>
+          label.change({ ...setting, restingOpacity: Number(value) as AgentLabelOpacity })
+        }
+      />
+      <ActionRow
+        name="Reset Agent Labels"
+        description="Back to the defaults: no label at rest, every part, normal size, 75%."
+        action="Reset"
+        onAction={() => label.change(DEFAULT_AGENT_LABEL)}
+      />
     </section>
+  );
+}
+
+/** One form's parts: a checkbox per part, in the list's order. */
+function PartsRow({
+  name,
+  description,
+  parts,
+  onChange,
+}: {
+  name: string;
+  description: string;
+  parts: readonly AgentLabelPart[];
+  onChange: (parts: AgentLabelPart[]) => void;
+}) {
+  const id = useId();
+  return (
+    <SettingRow
+      name={name}
+      description={description}
+      descriptionId={`${id}-description`}
+      below={
+        <div
+          role="group"
+          aria-label={name}
+          aria-describedby={`${id}-description`}
+          className="flex flex-wrap gap-x-12 gap-y-4 text-sm"
+        >
+          {AGENT_LABEL_PARTS.map((part) => (
+            <Checkbox
+              key={part}
+              variant="inline"
+              label={PART_LABELS[part]}
+              checked={parts.includes(part)}
+              onChange={() =>
+                onChange(toggled(AGENT_LABEL_PARTS, parts, part, !parts.includes(part)))
+              }
+            />
+          ))}
+        </div>
+      }
+    />
   );
 }

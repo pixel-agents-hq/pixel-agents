@@ -49,8 +49,11 @@ describe('FileStateAdapter', () => {
 
     expect(adapter.getSetting('pixel-agents.soundEnabled', true)).toBe(false);
     expect(adapter.getSetting('pixel-agents.lastSeenVersion', '')).toBe('1.3');
-    expect(adapter.getSetting('pixel-agents.agentLabel', null)).toEqual({
+    // Read through the setting's parser: the parts, size and opacity it
+    // left out take their defaults.
+    expect(adapter.getSetting('pixel-agents.agentLabel', null)).toMatchObject({
       resting: { statuses: ['done'] },
+      size: 'normal',
     });
     expect(adapter.getSetting('pixel-agents.watchAllSessions', false)).toBe(true);
 

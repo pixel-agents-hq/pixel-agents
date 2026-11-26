@@ -265,8 +265,13 @@ export const TOOL_OVERLAY_VERTICAL_OFFSET = 32;
 /** CSS px between the label's bottom and the sprite's top edge (or the bubble
  *  over it). Negative: most hair stops a little below that edge. */
 export const TOOL_OVERLAY_GAP_PX = -2;
-/** A resting agent label is drawn this faint; a hovered or selected one in full. */
-export const RESTING_AGENT_LABEL_OPACITY = 0.75;
+/** An agent label's text sizes, per size setting: whole pixels of the pixel
+ *  font, never a scale transform. `normal` is the label as it always was. */
+export const AGENT_LABEL_FONT_PX = {
+  small: { teamRole: 16, activity: 18, subagentActivity: 16, origin: 14 },
+  normal: { teamRole: 18, activity: 22, subagentActivity: 20, origin: 16 },
+  large: { teamRole: 22, activity: 26, subagentActivity: 24, origin: 20 },
+} as const;
 
 // ── Greeter + Intro bubble ──────────────────────────────────
 /** Reserved character id for the Intro's greeter. Far outside both real agent

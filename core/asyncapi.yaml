@@ -1028,29 +1028,72 @@ components:
         request, Waiting for input, Done; an agent that has not taken a turn
         yet counts as Done) in which an agent's short resting label stays on
         screen; empty = no label until the character is hovered or selected.
-        Each status at most once.
+        `resting.parts` / `hovered.parts`: the parts each form shows (a part
+        the agent lacks is left out; a resting form with none shows nothing).
+        `size`: the label's text size, for sub-agents' labels too.
+        `restingOpacity`: how opaque a resting label is, in percent; a hovered
+        or selected one is always opaque. Each status and part at most once.
       type: object
       additionalProperties: false
-      required: [resting]
+      required: [resting, hovered, size, restingOpacity]
       properties:
         resting:
           $ref: '#/components/schemas/RestingAgentLabel'
+        hovered:
+          $ref: '#/components/schemas/HoveredAgentLabel'
+        size:
+          $ref: '#/components/schemas/AgentLabelSize'
+        restingOpacity:
+          $ref: '#/components/schemas/AgentLabelOpacity'
 
     RestingAgentLabel:
       description: The agent label's short resting form.
       type: object
       additionalProperties: false
-      required: [statuses]
+      required: [statuses, parts]
       properties:
         statuses:
           type: array
           items:
             $ref: '#/components/schemas/AgentLabelStatus'
+        parts:
+          type: array
+          items:
+            $ref: '#/components/schemas/AgentLabelPart'
+
+    HoveredAgentLabel:
+      description: The agent label's full form, on a hovered or selected character.
+      type: object
+      additionalProperties: false
+      required: [parts]
+      properties:
+        parts:
+          type: array
+          items:
+            $ref: '#/components/schemas/AgentLabelPart'
 
     AgentLabelStatus:
       description: An agent's status, as the agent label setting names it.
       type: string
       enum: [active, permissionRequest, waitingForInput, done]
+
+    AgentLabelPart:
+      description: >-
+        One part of an agent label: the status dot, the agent's name (its
+        Nickname, else its character's name), its team role, the activity
+        label, its Directory, its worktree branch, its context gauge.
+      type: string
+      enum: [dot, name, teamRole, activity, directory, branch, gauge]
+
+    AgentLabelSize:
+      description: The agent label's text size.
+      type: string
+      enum: [small, normal, large]
+
+    AgentLabelOpacity:
+      description: A resting agent label's opacity, in percent.
+      type: integer
+      enum: [50, 75, 100]
 
     AgentLabelUpdated:
       description: |

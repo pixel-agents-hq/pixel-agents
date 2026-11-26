@@ -8,14 +8,14 @@
 import { Button } from '../../components/ui/Button.js';
 import { PixelIcon } from '../../components/ui/PixelIcon.js';
 import {
+  AGENT_LABEL_FONT_PX,
   CONTEXT_GAUGE_GAP_PX,
   CONTEXT_GAUGE_HEIGHT_PX,
   CONTEXT_GAUGE_WIDTH_PX,
-  RESTING_AGENT_LABEL_OPACITY,
   TEAM_LEAD_COLOR,
   TEAM_ROLE_COLOR,
 } from '../../constants.js';
-import type { AgentLabelFacts, AgentLabelView } from '../agentLabelView.js';
+import { type AgentLabelFacts, agentLabelName, type AgentLabelView } from '../agentLabelView.js';
 import { ContextBar } from '../ContextBar.js';
 import { contextLeft } from '../contextGauge.js';
 
@@ -35,9 +35,12 @@ export function AgentLabel({
   onClose?: () => void;
 }) {
   // A label that gives way draws nothing.
-  if (view.parts.length === 0) return null;
+  if (view.parts.length === 0 && !view.close) return null;
   const has = (part: AgentLabelView['parts'][number]) => view.parts.includes(part);
-  const origin = [has('directory') && facts.directory, has('name') && facts.name].filter(Boolean);
+  const font = AGENT_LABEL_FONT_PX[view.size];
+  const origin = [has('directory') && facts.directory, has('name') && agentLabelName(facts)].filter(
+    Boolean,
+  );
   const branch = has('branch') ? facts.branch : null;
   const gauge = has('gauge') ? facts.gauge : null;
   const used = gauge ? gauge.tokens / gauge.maxTokens : 0;
@@ -46,7 +49,7 @@ export function AgentLabel({
       // Grows upward from where it is placed, so extra lines and the context
       // gauge never reach down over the head.
       className="flex flex-col items-center"
-      style={{ opacity: view.form === 'resting' ? RESTING_AGENT_LABEL_OPACITY : 1 }}
+      style={{ opacity: view.opacity }}
     >
       <div className="flex items-center border-border px-8 pt-2 pb-4 gap-5 pixel-panel whitespace-nowrap max-w-2xs">
         {has('dot') && facts.dot && (
@@ -60,7 +63,7 @@ export function AgentLabel({
             <span
               className="overflow-hidden text-ellipsis block leading-none"
               style={{
-                fontSize: '18px',
+                fontSize: font.teamRole,
                 color: facts.teamRole.lead ? TEAM_LEAD_COLOR : TEAM_ROLE_COLOR,
                 fontWeight: facts.teamRole.lead ? 'bold' : undefined,
               }}
@@ -72,7 +75,7 @@ export function AgentLabel({
             <span
               className="overflow-hidden text-ellipsis block leading-none"
               style={{
-                fontSize: facts.isSubagent ? '20px' : '22px',
+                fontSize: facts.isSubagent ? font.subagentActivity : font.activity,
                 fontStyle: facts.isSubagent ? 'italic' : undefined,
               }}
             >
@@ -83,7 +86,8 @@ export function AgentLabel({
             // `<directory> · <name> · <icon> <branch>`, each part when it has one.
             <span
               data-testid="agent-overlay-origin"
-              className="text-2xs leading-none overflow-hidden text-ellipsis block"
+              className="leading-none overflow-hidden text-ellipsis block"
+              style={{ fontSize: font.origin }}
             >
               {origin.join(' · ')}
               {branch && (

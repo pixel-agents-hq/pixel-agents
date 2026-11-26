@@ -267,8 +267,9 @@ This section is auto-generated. Do not edit between the markers; CI fails on dri
 
 ### `@area:standalone` (73 tests)
 
-- `e2e/standalone/agent-labels.spec.ts:32` — a resting label shows only in the statuses switched on (Standalone / agent labels at rest)
-- `e2e/standalone/agent-labels.spec.ts:73` — a change in one office reaches another office open on the same server (Standalone / agent labels at rest)
+- `e2e/standalone/agent-labels.spec.ts:37` — a resting label shows only in the statuses switched on (Standalone / agent labels at rest)
+- `e2e/standalone/agent-labels.spec.ts:78` — a change in one office reaches another office open on the same server (Standalone / agent labels at rest)
+- `e2e/standalone/agent-labels.spec.ts:117` — each form carries the parts chosen for it, at the chosen size and opacity (Standalone / agent labels at rest)
 - `e2e/standalone/characters.spec.ts:26` — a part picked in the Characters view is saved by Save and survives a reload (Standalone / Characters)
 - `e2e/standalone/characters.spec.ts:87` — a piece saved as a new item is worn, saved beside the cast, and offered after a reload (Standalone / Characters items)
 - `e2e/standalone/characters.spec.ts:143` — Agents opens the roster beside the + button: a click launches as that character, the pencil edits it (Standalone / Characters roster)

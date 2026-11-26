@@ -91,13 +91,15 @@ const editorState = new EditorState();
 // unbounded logs in a real user's session.
 if (isE2E) installTestHooks(officeStateRef);
 
+/** The name of the character a palette wears, in the cast as it stands. */
+const characterNameOf = (palette: number): string | undefined =>
+  castStore.getState().profiles[palette]?.name || undefined;
+
 function getOfficeState(): OfficeState {
   if (!officeStateRef.current) {
     const os = new OfficeState();
     // A Furniture label names the agent at a piece by its character's name too.
-    os.pieces.setCharacterName(
-      (palette) => castStore.getState().profiles[palette]?.name || undefined,
-    );
+    os.pieces.setCharacterName(characterNameOf);
     officeStateRef.current = os;
   }
   return officeStateRef.current;
@@ -860,6 +862,7 @@ function App() {
               onCloseAgent={handleCloseAgent}
               agentLabel={agentLabel}
               editing={editor.isEditMode}
+              characterNameOf={characterNameOf}
             />
             <FurnitureLabel
               officeState={officeState}
@@ -870,7 +873,11 @@ function App() {
               // The Directory selector stands where the label would.
               hidden={directoryChoice !== null}
               // Shown at rest where agents' labels are (in any status).
-              alwaysShow={agentLabel.resting.statuses.length > 0 && !editor.isEditMode}
+              alwaysShow={
+                agentLabel.resting.statuses.length > 0 &&
+                agentLabel.resting.parts.length > 0 &&
+                !editor.isEditMode
+              }
               onCloseShell={canOpenPanels ? closePcShell : undefined}
             />
             {directoryChoice && canOpenPanels && !editor.isEditMode && (

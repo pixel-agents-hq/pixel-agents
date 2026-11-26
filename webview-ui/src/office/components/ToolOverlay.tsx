@@ -48,6 +48,8 @@ interface ToolOverlayProps {
   agentLabel: AgentLabelSetting;
   /** The layout editor is open: resting labels are hidden. */
   editing: boolean;
+  /** The name of the character a palette wears (the cast's), for the name part. */
+  characterNameOf: (palette: number) => string | undefined;
 }
 
 /** Derive a short human-readable activity string from tools/status */
@@ -90,6 +92,7 @@ function labelFactsOf(
   agentTools: Record<number, ToolActivity[]>,
   subagentTools: Record<number, Record<string, ToolActivity[]>>,
   subagentCharacters: SubagentCharacter[],
+  characterNameOf: (palette: number) => string | undefined,
 ): AgentLabelFacts {
   const isSub = ch.isSubagent;
   const hasWaitingBubble = ch.bubbleType === 'waiting';
@@ -142,7 +145,8 @@ function labelFactsOf(
     dot,
     teamRole: teamRole ? { text: teamRole, lead: !!ch.isTeamLead } : null,
     directory: ch.directoryName || null,
-    name: ch.nickname || null,
+    nickname: ch.nickname || null,
+    characterName: characterNameOf(ch.palette) || null,
     branch: ch.worktree?.branch ?? null,
     // Every agent gets one — lead, teammate, adopted, headless — as soon as the
     // server reports its context (a cleared session's 0 included: a full
@@ -216,6 +220,7 @@ export function ToolOverlay({
   onCloseAgent,
   agentLabel,
   editing,
+  characterNameOf,
 }: ToolOverlayProps) {
   useFrameTick();
   // Each shown gist bubble's height (CSS px), measured when its text changes:
@@ -325,6 +330,7 @@ export function ToolOverlay({
           agentTools,
           subagentTools,
           subagentCharacters,
+          characterNameOf,
         );
         const view = agentLabelView(agentLabel, facts, {
           hovered: isHovered,

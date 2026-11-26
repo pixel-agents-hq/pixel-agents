@@ -527,13 +527,28 @@ export interface SoundSetting {
 
 export interface AgentLabelSetting {
   resting: RestingAgentLabel;
+  hovered: HoveredAgentLabel;
+  size: AgentLabelSize;
+  restingOpacity: AgentLabelOpacity;
 }
 
 export interface RestingAgentLabel {
   statuses: AgentLabelStatus[];
+  parts: AgentLabelPart[];
 }
 
 export type AgentLabelStatus = 'active' | 'permissionRequest' | 'waitingForInput' | 'done';
+
+export type AgentLabelPart =
+  'dot' | 'name' | 'teamRole' | 'activity' | 'directory' | 'branch' | 'gauge';
+
+export interface HoveredAgentLabel {
+  parts: AgentLabelPart[];
+}
+
+export type AgentLabelSize = 'small' | 'normal' | 'large';
+
+export type AgentLabelOpacity = 50 | 75 | 100;
 
 export type PermissionMode = 'ask' | 'auto' | 'skip';
 
