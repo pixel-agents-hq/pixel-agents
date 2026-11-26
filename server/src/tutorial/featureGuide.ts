@@ -149,6 +149,7 @@ export const FEATURE_GUIDE: readonly FeatureGuideTopic[] = [
       'a switch per moment (Turn Done, Waiting for Input, Permission Request), Music Player, Show Areas (once the layout has Areas), Display Headless as Ghosts ' +
       '(VS Code). Agents: Permission Mode, for every launch and resume from the office (Ask: the CLI asks as it ' +
       'always does; Auto: safe actions go through, risky ones still ask; Skip: never asks — a warning sign marks it; ' +
+      'an agent launching another through the Pixel Office MCP may ask for no looser mode; ' +
       "the tutorial's Guide always runs in Auto), " +
       "Watch All Sessions, Show Start Directory / Show Workspace Folders (the host's own folders in the launch " +
       'drawer), Save Sent Files To (standalone), Always Show Labels. Claude Code: Instant Detection (Hooks: Claude Code ' +

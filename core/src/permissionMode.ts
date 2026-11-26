@@ -32,6 +32,32 @@ export function offeredPermissionModes(provider: ProviderModes): PermissionMode[
   );
 }
 
+/** The office's Permission mode as this provider's launches run it: a mode
+ *  it does not offer runs as ask. */
+export function effectivePermissionMode(
+  provider: ProviderModes,
+  mode: PermissionMode,
+): PermissionMode {
+  return offeredPermissionModes(provider).includes(mode) ? mode : 'ask';
+}
+
+/** The least office Permission mode under which a launch may ask for the
+ *  provider's own `mode` by name: the provider's ranking
+ *  (`permissionModeNeeds`), skip for a mode it does not rank. */
+export function officeModeNeededFor(
+  provider: Pick<HookProvider, 'permissionModeNeeds'>,
+  mode: string,
+): PermissionMode {
+  const needs = provider.permissionModeNeeds;
+  const ranked = needs && Object.hasOwn(needs, mode) ? needs[mode] : undefined;
+  return isPermissionMode(ranked) ? ranked : 'skip';
+}
+
+/** True when `mode` asks at least as much as `ceiling` (ask < auto < skip). */
+export function isPermissionModeAtMost(mode: PermissionMode, ceiling: PermissionMode): boolean {
+  return PERMISSION_MODES.indexOf(mode) <= PERMISSION_MODES.indexOf(ceiling);
+}
+
 /** What a launch in `mode` passes to the provider's `buildLaunchCommand`: ask
  *  adds nothing, auto is its auto mode, skip its skip flag. A mode the
  *  provider does not offer launches as ask. */
@@ -39,9 +65,9 @@ export function launchPermissions(
   provider: ProviderModes,
   mode: PermissionMode,
 ): { bypassPermissions: boolean; permissionMode?: string } {
-  if (!offeredPermissionModes(provider).includes(mode)) return { bypassPermissions: false };
-  if (mode === 'skip') return { bypassPermissions: true };
-  if (mode === 'auto')
+  const effective = effectivePermissionMode(provider, mode);
+  if (effective === 'skip') return { bypassPermissions: true };
+  if (effective === 'auto')
     return { bypassPermissions: false, permissionMode: provider.autoPermissionMode };
   return { bypassPermissions: false };
 }

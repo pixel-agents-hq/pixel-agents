@@ -141,7 +141,8 @@ describe('launch_agent (composed server, mock-claude in a PTY)', () => {
       directory: 'proj',
       first_message: message,
       model: 'opus',
-      permission_mode: 'plan',
+      // At the office's ask: a mode that never does unasked what ask would ask about.
+      permission_mode: 'dontAsk',
       character: label,
       nickname: '  reviewer ',
     });
@@ -150,7 +151,7 @@ describe('launch_agent (composed server, mock-claude in a PTY)', () => {
     // The prompt is the last argv entry, after `--`, byte for byte.
     expect(args.slice(-2)).toEqual(['--', message]);
     expect(args[args.indexOf('--model') + 1]).toBe('opus');
-    expect(args[args.indexOf('--permission-mode') + 1]).toBe('plan');
+    expect(args[args.indexOf('--permission-mode') + 1]).toBe('dontAsk');
     expect(args).not.toContain('--dangerously-skip-permissions');
     expect(reply.character).toMatchObject({ label, palette: 2 });
 
@@ -199,7 +200,14 @@ describe('launch_agent (composed server, mock-claude in a PTY)', () => {
       [{ directory: 'proj', character: 99 }, /no character 99/],
       [{ directory: 'proj', seat: 'no-such-seat' }, /no seat no-such-seat/],
       [{ directory: 'proj', permission_mode: 'yolo' }, /not a permission mode.*acceptEdits/],
-      [{ directory: 'proj', permission_mode: 'bypassPermissions' }, /doesn't allow that/],
+      [
+        { directory: 'proj', permission_mode: 'bypassPermissions' },
+        /needs the office's Permission mode at skip/,
+      ],
+      [
+        { directory: 'proj', permission_mode: 'acceptEdits' },
+        /needs the office's Permission mode at auto/,
+      ],
       [{ directory: 'proj', model: '--dangerously-skip-permissions' }, /not a model name/],
       [{ directory: 'proj', nickname: '   ' }, /at least one visible character/],
       [{ directory: 'proj', nickname: 'x'.repeat(40) }, /at most 32/],

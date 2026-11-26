@@ -7,7 +7,7 @@
  * speculation.
  */
 
-import type { CliSignInAccount, UsageWindow } from './messages.js';
+import type { CliSignInAccount, PermissionMode, UsageWindow } from './messages.js';
 import type { TeamProvider } from './teamProvider.js';
 
 // ── Normalized Events (all provider types produce these) ──────
@@ -396,6 +396,13 @@ export interface HookProvider {
    *  launched as `bypassPermissions` rather than as a mode. Undefined = skip
    *  is not offered. */
   readonly bypassPermissionMode?: string;
+  /** For each of `permissionModes`, the least of the office's Permission modes
+   *  (ask < auto < skip) under which a launch may ask for it by name (the
+   *  Pixel Office MCP's launch_agent): a mode belongs under an office mode when
+   *  it never lets the agent do, without asking the user, something that
+   *  office mode would have asked about. A mode listed but not ranked needs
+   *  skip; undefined = every mode needs skip. */
+  readonly permissionModeNeeds?: Readonly<Record<string, PermissionMode>>;
   /** A session transcript's title as the CLI shows it (a user rename wins over
    *  the generated one), or undefined when it has none. Read by the sidebar's
    *  recent conversations; undefined = this provider names no conversations

@@ -2,7 +2,8 @@
  * The tutorial on the standalone surface: the Guide is launched like any drawer
  * launch (launchIntoDirectory) into the start Directory, with the Pixel Office
  * MCP, the greeter's look and its first message, in the provider's auto
- * permission mode (else the office's Permission mode, skip launched as ask),
+ * permission mode (else ask: its CLI's default), whatever the office's
+ * Permission mode (the office's own choice, not held to it as an agent's is),
  * never with prompts skipped whatever the office's mode (the tutorial's ask promises
  * the CLI still asks before anything risky), on the provider's most capable
  * model, and ended as its card's ×.
@@ -41,8 +42,10 @@ export function standaloneTutorialSurface(
             nickname: request.nickname,
             firstMessage: request.firstMessage,
             // Safe actions go through, risky ones still ask (the ask says so),
-            // on the CLI's most capable model, whatever the user's defaults.
-            permissionMode: deps.provider.autoPermissionMode,
+            // on the CLI's most capable model, whatever the user's defaults:
+            // the office's own choice of mode, not an agent's request, so it
+            // is not held to the Permission mode setting.
+            officePermissionMode: 'auto',
             neverSkipPermissions: true,
             model: deps.provider.mostCapableModel,
             seatId: request.seatId,
