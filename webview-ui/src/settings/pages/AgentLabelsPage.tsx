@@ -66,8 +66,9 @@ function toggled<T>(order: readonly T[], values: readonly T[], value: T, on: boo
 /**
  * Agents → Labels, the Agent Labels page: in which statuses an agent's short
  * resting label stays over its character (all off: no label until the
- * character is hovered or selected), the parts of each form, the size and how
- * faint a resting label is. A hovered or selected label is always opaque.
+ * character is hovered or selected), whether the permission request's speech
+ * bubble shows, the parts of each form, the size and how faint a resting
+ * label is. A hovered or selected label is always opaque.
  */
 export function AgentLabelsPage({ env }: SettingsPageProps) {
   const label = env.agents.agentLabel;
@@ -97,6 +98,12 @@ export function AgentLabelsPage({ env }: SettingsPageProps) {
           onChange={(on) => setShown(status, on)}
         />
       ))}
+      <SwitchRow
+        name="Permission Bubble"
+        description="The “…” speech bubble over an agent that asks for permission."
+        checked={setting.permissionBubble}
+        onChange={(permissionBubble) => label.change({ ...setting, permissionBubble })}
+      />
       <PartsRow
         name="Resting Parts"
         description={
@@ -131,7 +138,7 @@ export function AgentLabelsPage({ env }: SettingsPageProps) {
       />
       <ActionRow
         name="Reset Agent Labels"
-        description="Back to the defaults: no label at rest, every part, normal size, 75%."
+        description="Back to the defaults: no label at rest, every part, normal size, 75%, the permission bubble on."
         action="Reset"
         onAction={() => label.change(DEFAULT_AGENT_LABEL)}
       />

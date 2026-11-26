@@ -32,6 +32,7 @@ function restingIn(...statuses: string[]): Json {
     hovered: { parts: EVERY_PART },
     size: 'normal',
     restingOpacity: 75,
+    permissionBubble: true,
   };
 }
 
@@ -56,6 +57,7 @@ describe('agent label setting: a fresh office', () => {
       hovered: { parts: ['name', 'activity'] },
       size: 'large',
       restingOpacity: 50,
+      permissionBubble: false,
     };
     h.send({ type: 'setAgentLabel', agentLabel: setting });
 
@@ -65,6 +67,7 @@ describe('agent label setting: a fresh office', () => {
       hovered: { parts: ['name', 'activity'] },
       size: 'large',
       restingOpacity: 50,
+      permissionBubble: false,
     };
     const heard = await waitFor(() => labelUpdates(other.received, before)[0], 'the broadcast');
     expect(heard.agentLabel).toEqual(canonical);
@@ -81,6 +84,7 @@ describe('agent label setting: a fresh office', () => {
     ['an unknown hovered part', { ...DEFAULT, hovered: { parts: ['portrait'] } }],
     ['an unknown size', { ...DEFAULT, size: 'huge' }],
     ['an opacity off the steps', { ...DEFAULT, restingOpacity: 0.75 }],
+    ['a permission bubble that is not a boolean', { ...DEFAULT, permissionBubble: 'off' }],
     ['statuses that are not a list', { resting: { statuses: 'active' } }],
     ['no resting form', {}],
     ['not an object', true],
@@ -150,7 +154,7 @@ describe('agent label setting: migrated from Always Show Labels off', () => {
   });
 });
 
-describe('agent label setting: saved before the parts, size and opacity existed', () => {
+describe('agent label setting: saved before the parts, size, opacity and permission bubble existed', () => {
   const h = useStandaloneOffice({
     name: 'pxl-agent-label-statuses-only',
     prepare: ({ home }) => {

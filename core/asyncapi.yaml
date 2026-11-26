@@ -1032,10 +1032,13 @@ components:
         the agent lacks is left out; a resting form with none shows nothing).
         `size`: the label's text size, for sub-agents' labels too.
         `restingOpacity`: how opaque a resting label is, in percent; a hovered
-        or selected one is always opaque. Each status and part at most once.
+        or selected one is always opaque. `permissionBubble`: whether the "…"
+        speech bubble shows over an agent (or sub-agent) in a permission
+        request; off, nothing else about the request changes, and a label
+        stands where it would with no bubble. Each status and part at most once.
       type: object
       additionalProperties: false
-      required: [resting, hovered, size, restingOpacity]
+      required: [resting, hovered, size, restingOpacity, permissionBubble]
       properties:
         resting:
           $ref: '#/components/schemas/RestingAgentLabel'
@@ -1045,6 +1048,8 @@ components:
           $ref: '#/components/schemas/AgentLabelSize'
         restingOpacity:
           $ref: '#/components/schemas/AgentLabelOpacity'
+        permissionBubble:
+          type: boolean
 
     RestingAgentLabel:
       description: The agent label's short resting form.

@@ -13,6 +13,7 @@ import {
   type AgentLabelLook,
   agentLabelName,
   agentLabelView,
+  speechBubbleShown,
 } from '../src/office/agentLabelView.js';
 
 const ALL_STATUSES: AgentLabelStatus[] = ['active', 'permissionRequest', 'waitingForInput', 'done'];
@@ -208,10 +209,22 @@ describe('parseAgentLabelSetting', () => {
       hovered: { parts: ['name', 'activity'] },
       size: 'large',
       restingOpacity: 50,
+      permissionBubble: true,
     });
   });
 
+  it('reads the permission bubble switch: on when absent, off when saved off', () => {
+    expect(parseAgentLabelSetting({ resting: { statuses: [] } })?.permissionBubble).toBe(true);
+    const off = { ...DEFAULT_AGENT_LABEL, permissionBubble: false };
+    expect(parseAgentLabelSetting(off)).toEqual(off);
+    expect(parseAgentLabelSetting(JSON.parse(JSON.stringify(off)))).toEqual(off);
+  });
+
   it.each([
+    [
+      'a permission bubble that is not a boolean',
+      { resting: { statuses: [] }, permissionBubble: 'off' },
+    ],
     ['an unknown status', { resting: { statuses: ['sleeping'] } }],
     ['an unknown part', { resting: { statuses: [], parts: ['avatar'] } }],
     ['an unknown hovered part', { resting: { statuses: [] }, hovered: { parts: ['x'] } }],
@@ -359,5 +372,34 @@ describe('agentLabelView: size and opacity', () => {
     expect(
       agentLabelView(DEFAULT_AGENT_LABEL, { ...SUB, characterName: 'Byte' }, HOVERED)?.parts,
     ).toEqual(['activity', 'branch']);
+  });
+});
+
+describe('speechBubbleShown: the permission bubble switch', () => {
+  const off: AgentLabelSetting = { ...DEFAULT_AGENT_LABEL, permissionBubble: false };
+
+  it('shows both speech bubbles by default', () => {
+    expect(speechBubbleShown(DEFAULT_AGENT_LABEL, 'permission')).toBe(true);
+    expect(speechBubbleShown(DEFAULT_AGENT_LABEL, 'waiting')).toBe(true);
+  });
+
+  it("off, hides the permission request's speech bubble and leaves the Done checkmark", () => {
+    expect(speechBubbleShown(off, 'permission')).toBe(false);
+    expect(speechBubbleShown(off, 'waiting')).toBe(true);
+  });
+
+  it('off, changes nothing about the label of an agent in a permission request', () => {
+    const asking: AgentLabelFacts = {
+      ...FULL,
+      status: 'permissionRequest',
+      activity: 'Needs approval',
+      dot: 'attention',
+    };
+    const setting = restingIn('permissionRequest');
+    for (const look of [AT_REST, HOVERED, SELECTED]) {
+      expect(agentLabelView({ ...setting, permissionBubble: false }, asking, look)).toEqual(
+        agentLabelView(setting, asking, look),
+      );
+    }
   });
 });

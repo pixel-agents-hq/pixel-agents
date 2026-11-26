@@ -19,7 +19,7 @@ import {
 } from '../../constants.js';
 import type { SubagentCharacter } from '../../hooks/useExtensionMessages.js';
 import { useFrameTick } from '../../hooks/useFrameTick.js';
-import { type AgentLabelFacts, agentLabelView } from '../agentLabelView.js';
+import { type AgentLabelFacts, agentLabelView, speechBubbleShown } from '../agentLabelView.js';
 import type { OfficeState } from '../engine/officeState.js';
 import { overlayProjection } from '../projection.js';
 import { getCachedSprite } from '../sprites/spriteCache.js';
@@ -295,7 +295,13 @@ export function ToolOverlay({
               <GistBubble text={gist} id={id} heights={gistHeights.current} />
             </div>
           );
-        } else if (ch.bubbleType && !(ch.bubbleType === 'waiting' && ch.waitingAwaitingInput)) {
+        } else if (
+          ch.bubbleType &&
+          !(ch.bubbleType === 'waiting' && ch.waitingAwaitingInput) &&
+          // The permission bubble switch (Settings → Agents → Labels): off,
+          // no "…" and no room kept for it; the request is otherwise unchanged.
+          speechBubbleShown(agentLabel, ch.bubbleType)
+        ) {
           const cachedBubble = getCachedSprite(
             ch.bubbleType === 'permission' ? BUBBLE_PERMISSION_SPRITE : BUBBLE_WAITING_SPRITE,
             zoom,
@@ -317,6 +323,9 @@ export function ToolOverlay({
                 opacity: alpha,
                 zIndex: OVERLAY_BUBBLE_Z_INDEX,
               }}
+              data-testid="agent-speech-bubble"
+              data-bubble={ch.bubbleType}
+              data-agent-id={id}
             >
               <OverlayBubble cached={cachedBubble} dpr={dpr} />
             </div>

@@ -138,6 +138,19 @@ export function agentLabelView(
   return { ...drawn, parts, close: look.selected && !facts.isSubagent };
 }
 
+/**
+ * Whether a character's speech bubble of `kind` is drawn under `setting`: the
+ * permission request's "…" only while the permission bubble switch is on (over
+ * agents and sub-agents alike); the Done checkmark always. A bubble not drawn
+ * takes no room: the label stands where it would with none.
+ */
+export function speechBubbleShown(
+  setting: AgentLabelSetting,
+  kind: 'permission' | 'waiting',
+): boolean {
+  return kind !== 'permission' || setting.permissionBubble;
+}
+
 /** Whether `view`'s label draws its box: a part that lives in it is shown,
  *  or its close button (a selected agent with no hovered part still gets one,
  *  so it can be closed). A gauge with neither is just the bar. */
