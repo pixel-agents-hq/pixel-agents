@@ -9,8 +9,9 @@ import type { HookProvider } from './provider.js';
 
 export type { PermissionMode };
 
-/** A host that has chosen nothing launches in the CLI's own default. */
-export const DEFAULT_PERMISSION_MODE: PermissionMode = 'ask';
+/** A host that has chosen nothing launches in auto (run as ask by a
+ *  provider that declares no auto mode: `effectivePermissionMode`). */
+export const DEFAULT_PERMISSION_MODE: PermissionMode = 'auto';
 
 const PERMISSION_MODES: readonly PermissionMode[] = ['ask', 'auto', 'skip'];
 
@@ -38,7 +39,16 @@ export function effectivePermissionMode(
   provider: ProviderModes,
   mode: PermissionMode,
 ): PermissionMode {
-  return offeredPermissionModes(provider).includes(mode) ? mode : 'ask';
+  return permissionModeAmong(offeredPermissionModes(provider), mode);
+}
+
+/** `mode` as launches run it among the `offered` modes: itself when offered,
+ *  else ask (what Settings shows as chosen, from the offered list alone). */
+export function permissionModeAmong(
+  offered: readonly PermissionMode[],
+  mode: PermissionMode,
+): PermissionMode {
+  return offered.includes(mode) ? mode : 'ask';
 }
 
 /** The least office Permission mode under which a launch may ask for the

@@ -31,7 +31,8 @@ export interface AdapterSettings {
   showAreas: boolean;
   areaMappings: Record<string, string[]>;
   /** The Permission mode every launch and resume on this host runs in. An
-   *  older config's `bypassPermissions` flag is read as skip (on) or ask. */
+   *  older config's `bypassPermissions` flag is read as skip (on) or the
+   *  default, auto. */
   permissionMode: PermissionMode;
   /** Whether the host's own Directories (VS Code's workspace folders, standalone's
    *  start directory) are listed in the launch drawer. Off by default. */
@@ -296,7 +297,7 @@ export function withDirectoryWorktrees(
 }
 
 /** The saved Permission mode, else the one an older config's Skip Permissions
- *  flag meant (on = skip, else ask): migrated once, as settings are read, and
+ *  flag meant (on = skip, else the default, auto): migrated once, as settings are read, and
  *  written as the mode by the next write (the flag is no setting any more). */
 function permissionModeFrom(obj: { permissionMode?: unknown; bypassPermissions?: unknown }) {
   if (isPermissionMode(obj.permissionMode)) return obj.permissionMode;

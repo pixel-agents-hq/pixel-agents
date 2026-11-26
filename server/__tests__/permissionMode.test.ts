@@ -13,9 +13,12 @@ import { describe, expect, it } from 'vitest';
 
 import { normalizeProjectPath } from '../../core/src/normalizeProjectPath.js';
 import {
+  DEFAULT_PERMISSION_MODE,
+  effectivePermissionMode,
   launchPermissions,
   offeredPermissionModes,
   type PermissionMode,
+  permissionModeAmong,
 } from '../../core/src/permissionMode.js';
 import { claudeProvider } from '../src/providers/index.js';
 import { type Json, useStandaloneOffice, waitFor } from './helpers/officeMcpHarness.js';
@@ -78,11 +81,16 @@ describe('the permission mode (composed server, mock-claude in a PTY)', () => {
     return found.args;
   }
 
-  it('starts at ask, offering ask, auto and skip', () => {
+  it('starts at auto, offering ask, auto and skip, and a launch with nothing stored runs in auto', async () => {
     expect(settings(h.received)).toMatchObject({
-      permissionMode: 'ask',
+      permissionMode: 'auto',
       offeredPermissionModes: ['ask', 'auto', 'skip'],
     });
+    const launched = await h.launchFromOffice();
+    expectLaunchedIn(startOf(launched.sessionId), 'auto');
+    h.send({ type: 'resumeConversation', sessionId: RESUMED, directoryPath: h.workspace });
+    await waitFor(() => h.starts().find((s) => s.sessionId === RESUMED), 'the resume');
+    expectLaunchedIn(startOf(RESUMED), 'auto');
   });
 
   for (const mode of ['ask', 'auto', 'skip'] as const) {
@@ -173,10 +181,10 @@ describe('the permission mode (composed server, mock-claude in a PTY)', () => {
       () => viewer.received.slice(before).some((m) => m.type === 'settingsLoaded'),
       'the truth',
     );
-    expect(settings(viewer.received)).toMatchObject({ permissionMode: 'ask' });
+    expect(settings(viewer.received)).toMatchObject({ permissionMode: 'auto' });
     expect(h.received.some((m) => m.type === 'permissionModeUpdated')).toBe(false);
     const launched = await h.launchFromOffice();
-    expectLaunchedIn(startOf(launched.sessionId), 'ask');
+    expectLaunchedIn(startOf(launched.sessionId), 'auto');
   });
 
   it('a mode that is none of the three is ignored', async () => {
@@ -222,12 +230,12 @@ describe('the permission mode migrated from Skip Permissions off', () => {
     launch: true,
   });
 
-  it('starts at ask', async () => {
+  it('starts at the default, auto', async () => {
     expect(h.received.find((m) => m.type === 'settingsLoaded')).toMatchObject({
-      permissionMode: 'ask',
+      permissionMode: 'auto',
     });
     const launched = await h.launchFromOffice();
-    expectLaunchedIn(h.starts().find((s) => s.sessionId === launched.sessionId)!.args, 'ask');
+    expectLaunchedIn(h.starts().find((s) => s.sessionId === launched.sessionId)!.args, 'auto');
   });
 });
 
@@ -245,6 +253,16 @@ describe('the permission mode with a CLI that declares no auto mode', () => {
   it('is offered ask and skip only', () => {
     expect(offeredPermissionModes(noAuto)).toEqual(['ask', 'skip']);
     expect(offeredPermissionModes({})).toEqual(['ask']);
+  });
+
+  it('runs the default, auto, as ask, and Settings shows ask chosen', () => {
+    expect(DEFAULT_PERMISSION_MODE).toBe('auto');
+    expect(effectivePermissionMode(noAuto, DEFAULT_PERMISSION_MODE)).toBe('ask');
+    // The row's choice, from the offered list the office is sent.
+    expect(permissionModeAmong(offeredPermissionModes(noAuto), DEFAULT_PERMISSION_MODE)).toBe(
+      'ask',
+    );
+    expect(permissionModeAmong(['ask', 'auto', 'skip'], 'auto')).toBe('auto');
   });
 
   it('launches a saved auto as ask', async () => {

@@ -258,8 +258,8 @@ describe('configPersistence: areas', () => {
       expect(cfg.standalone.areaMappings).toEqual({});
     });
 
-    it('defaults the Permission mode to ask, reading an older Skip Permissions flag as skip', () => {
-      expect(readConfig().standalone.permissionMode).toBe('ask');
+    it('defaults the Permission mode to auto, reading an older Skip Permissions flag as skip', () => {
+      expect(readConfig().standalone.permissionMode).toBe('auto');
 
       const configDir = path.join(tempHome, '.pixel-agents');
       fs.mkdirSync(configDir, { recursive: true });
@@ -273,7 +273,8 @@ describe('configPersistence: areas', () => {
       );
 
       const cfg = readConfig();
-      expect(cfg.vscode.permissionMode).toBe('ask');
+      // A flag that is not on, beside a mode that is none: the default.
+      expect(cfg.vscode.permissionMode).toBe('auto');
       expect(cfg.standalone.permissionMode).toBe('skip');
       expect(cfg.standalone).not.toHaveProperty('bypassPermissions');
     });

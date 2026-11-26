@@ -193,6 +193,12 @@ describe('launch_agent (composed server, mock-claude in a PTY)', () => {
 
   it('refuses what it cannot do, saying why, and launches nothing', async () => {
     const { client } = await caller();
+    // At ask, so a mode that needs auto is refused too (the default is auto).
+    send({ type: 'setPermissionMode', mode: 'ask' });
+    await waitFor(
+      () => h.received.some((m) => m.type === 'permissionModeUpdated' && m.mode === 'ask'),
+      'the setting',
+    );
     const before = h.store.size;
     const cases: Array<[Json, RegExp]> = [
       [{ directory: 'nowhere' }, /neither a Directory nor an existing folder.*proj/],

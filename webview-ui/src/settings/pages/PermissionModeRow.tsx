@@ -1,4 +1,4 @@
-import type { PermissionMode } from '../../../../core/src/permissionMode.js';
+import { type PermissionMode, permissionModeAmong } from '../../../../core/src/permissionMode.js';
 import { PixelIcon } from '../../components/ui/PixelIcon.js';
 import { type ChoiceOption, ChoiceRow } from '../rows.js';
 
@@ -29,7 +29,8 @@ const MODES: Record<PermissionMode, { label: string; line: string; warning?: boo
  * Settings → Agents → Permission Mode: how much the agents launched from the
  * office ask before they act. Set once instead of per launch; the host maps
  * the mode onto its CLI for every launch and resume (the Tutorial's Guide
- * always launches in auto). A mode the CLI cannot run is not offered.
+ * always launches in auto). A mode the CLI cannot run is not offered, and a
+ * stored (or default) mode it cannot run shows as the one launches run: ask.
  */
 export function PermissionModeRow({ choice }: { choice: PermissionModeChoice }) {
   if (choice.offered.length === 0) return null;
@@ -55,7 +56,7 @@ export function PermissionModeRow({ choice }: { choice: PermissionModeChoice }) 
           ))}
         </span>
       }
-      value={choice.mode}
+      value={permissionModeAmong(choice.offered, choice.mode)}
       options={options}
       onChange={choice.choose}
     />

@@ -62,16 +62,16 @@ describe('FileStateAdapter', () => {
     expect(adapter.getSetting('pixel-agents.permissionMode', 'ask')).toBe('auto');
   });
 
-  it('defaults the Permission mode to ask and keeps it per-namespace', () => {
+  it('defaults the Permission mode to auto and keeps it per-namespace', () => {
     const vscode = new FileStateAdapter({ namespace: 'vscode' });
     const standalone = new FileStateAdapter({ namespace: 'standalone' });
 
-    expect(standalone.getSetting('pixel-agents.permissionMode', 'skip')).toBe('ask');
+    expect(standalone.getSetting('pixel-agents.permissionMode', 'skip')).toBe('auto');
 
     standalone.setSetting('pixel-agents.permissionMode', 'skip');
 
     expect(standalone.getSetting('pixel-agents.permissionMode', 'ask')).toBe('skip');
-    expect(vscode.getSetting('pixel-agents.permissionMode', 'skip')).toBe('ask');
+    expect(vscode.getSetting('pixel-agents.permissionMode', 'skip')).toBe('auto');
   });
 
   it('vscode and standalone namespaces are isolated in config.json', () => {

@@ -147,7 +147,7 @@ export const FEATURE_GUIDE: readonly FeatureGuideTopic[] = [
       'page (a phone, a narrow VS Code panel) it fills the screen: the categories first, then a page with Back. ' +
       'General: Show Areas (once the layout has Areas), Watch All Sessions, Display Headless as Ghosts (where the office runs terminals). Sound: Music Player, ' +
       'Sound Notifications, and under it, while it is on, Chime Volume (moving it plays the chime once at the new volume) and ' +
-      'a switch per moment (Turn Done, Waiting for Input, Permission Request). Agents: Permission Mode, for every launch and resume from the office (Ask: the CLI asks as it ' +
+      'a switch per moment (Turn Done, Waiting for Input, Permission Request). Agents: Permission Mode, for every launch and resume from the office, Auto until you choose another (Ask: the CLI asks as it ' +
       'always does; Auto: safe actions go through, risky ones still ask; Skip: never asks — a warning sign marks it; ' +
       'an agent launching another through the Pixel Office MCP may ask for no looser mode; ' +
       "the tutorial's Guide always runs in Auto), " +

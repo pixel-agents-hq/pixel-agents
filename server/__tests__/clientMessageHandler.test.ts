@@ -1084,13 +1084,14 @@ describe('clientMessageHandler: standalone terminal control plane', () => {
   it('launchAgent applies the persisted Permission mode, not a per-launch field', () => {
     const { manager, spawnArgs } = workingPtyManager();
 
-    // Mode ask: no flag, and a stale client field cannot turn it on — the
-    // launch message carries no permission field.
+    // Nothing stored: the default, auto — and a stale client field cannot
+    // turn skip on — the launch message carries no permission field.
     dispatch(
       { type: 'launchAgent', bypassPermissions: true },
       ctx({ runtime, ptyManager: manager }),
     );
     expect(spawnArgs[0]).not.toContain('--dangerously-skip-permissions');
+    expect(spawnArgs[0]?.[spawnArgs[0].indexOf('--permission-mode') + 1]).toBe('auto');
 
     // Mode skip: every launch gets the flag without the client saying so.
     dispatch({ type: 'setPermissionMode', mode: 'skip' }, ctx());
@@ -1118,12 +1119,12 @@ describe('clientMessageHandler: standalone terminal control plane', () => {
 
     dispatch({ type: 'setPermissionMode', mode: 'skip' }, ctx({ privileged: false }));
 
-    expect(store.getAdapter()!.getSetting('pixel-agents.permissionMode', 'ask')).toBe('ask');
+    expect(store.getAdapter()!.getSetting('pixel-agents.permissionMode', 'ask')).toBe('auto');
     // Nothing changed, so nothing is published to the other offices.
     expect(broadcasts.filter((m) => m.type === 'permissionModeUpdated')).toEqual([]);
     // The optimistic choice snaps back: the refused client gets the real value.
     expect(sent).toContainEqual(
-      expect.objectContaining({ type: 'settingsLoaded', permissionMode: 'ask' }),
+      expect.objectContaining({ type: 'settingsLoaded', permissionMode: 'auto' }),
     );
     dispatch({ type: 'launchAgent' }, ctx({ runtime, ptyManager: manager }));
     expect(spawnArgs[0]).not.toContain('--dangerously-skip-permissions');
