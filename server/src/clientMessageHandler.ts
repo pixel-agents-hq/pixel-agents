@@ -48,7 +48,11 @@ import { getPaletteCount } from './paletteAssigner.js';
 import { handlePcShellMessage, type PcShellRegistry, type PcShellView } from './pcShells.js';
 import type { ConsentEffects } from './providers/hook/consentExecutor.js';
 import { applyConsentChoice } from './providers/hook/consentExecutor.js';
-import { hooksConsentRequest, replayIntroAsks } from './providers/hook/consentGate.js';
+import {
+  hooksConsentRequest,
+  hooksStatusMessage,
+  replayIntroAsks,
+} from './providers/hook/consentGate.js';
 import { claudeProvider, hookProviderById, hookProviders } from './providers/index.js';
 import { recentCharactersMessage } from './recentCharacters.js';
 import { handleSoundMessage, soundSettingsOf } from './soundMessages.js';
@@ -675,7 +679,7 @@ async function applyHooksPreference(
     }
     // Always report the ACTUAL install state — the toggle expresses intent,
     // not outcome (the installer refuses to touch an unparseable file).
-    send({ type: 'hooksStatus', providerId: provider.id, installed });
+    send({ ...hooksStatusMessage(provider, installed) });
   } catch (err) {
     console.error('[Pixel Agents] Applying the hooks preference failed:', err);
   }
@@ -714,11 +718,7 @@ function standaloneConsentEffects(
     },
     reportHooksStatus: async () => {
       try {
-        send({
-          type: 'hooksStatus',
-          providerId: provider.id,
-          installed: await provider.areHooksInstalled(),
-        });
+        send({ ...hooksStatusMessage(provider, await provider.areHooksInstalled()) });
       } catch {
         // Never let a status broadcast mask the error already surfaced.
       }
@@ -823,7 +823,7 @@ function handleWebviewReady(send: WsSend, ctx: ClientMessageContext): void {
         return false;
       })
       .then((installed) => {
-        send({ type: 'hooksStatus', providerId: provider.id, installed });
+        send({ ...hooksStatusMessage(provider, installed) });
         // 4a-bis. First-run consent, asked in the app: this connect is the moment the user can be asked, so the ask
         // rides the handshake and consentGate owns every condition (VS Code calls the same function). The record is
         // re-read here rather than taken from startup — another tab may have answered while this one loaded.
@@ -1016,7 +1016,7 @@ function refuseReadOnly(
       if (!provider) return;
       void provider
         .areHooksInstalled()
-        .then((installed) => send({ type: 'hooksStatus', providerId: provider.id, installed }));
+        .then((installed) => send({ ...hooksStatusMessage(provider, installed) }));
       return;
     }
     case 'setSoundEnabled':

@@ -155,6 +155,7 @@ function App() {
     setGhostHeadlessAgents,
     hooksInstalled,
     hooksStatusSeq,
+    hooksDisclosure,
     consentRequest,
     dismissConsentRequest,
     areaMappings,
@@ -1187,6 +1188,7 @@ function App() {
             provider: {
               hooksInstalled: claudeHooksInstalled,
               hooksStatusSeq: hooksStatusSeq['claude'] ?? 0,
+              hooksDisclosure: hooksDisclosure['claude'] ?? null,
               setHooksEnabled: (enabled) => {
                 // Sets the DISPLAYED state (actual install), not the preference: when the two disagree — preference
                 // on, nothing installed while consent is pending — toggling the preference would turn hooks OFF for a

@@ -80,6 +80,7 @@ import type { ConsentEffects } from '../../server/src/providers/hook/consentExec
 import { applyConsentChoice } from '../../server/src/providers/hook/consentExecutor.js';
 import {
   hooksConsentRequest,
+  hooksStatusMessage,
   replayIntroAsks,
 } from '../../server/src/providers/hook/consentGate.js';
 import {
@@ -543,7 +544,7 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
     }
     // Report the truth either way: on failure the entries are still on disk and
     // still firing, and a checkbox stuck "off" over live hooks offers no retry.
-    this.sendOrBuffer({ type: 'hooksStatus', providerId: provider.id, installed });
+    this.sendOrBuffer({ ...hooksStatusMessage(provider, installed) });
   }
 
   /** Broadcast the ACTUAL install state, re-derived from the provider's settings file. Every failure path calls it so
@@ -551,11 +552,7 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
    *  free (it re-derives after every toggle); VS Code has no equivalent seam, so failure paths report explicitly. */
   private async reportHooksStatus(provider: HookProvider): Promise<void> {
     try {
-      this.sendOrBuffer({
-        type: 'hooksStatus',
-        providerId: provider.id,
-        installed: await provider.areHooksInstalled(),
-      });
+      this.sendOrBuffer({ ...hooksStatusMessage(provider, await provider.areHooksInstalled()) });
     } catch {
       // Never let a status broadcast mask the error already surfaced.
     }
@@ -963,11 +960,7 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
             );
             return false;
           });
-          this.webview?.postMessage({
-            type: 'hooksStatus',
-            providerId: provider.id,
-            installed,
-          });
+          this.webview?.postMessage(hooksStatusMessage(provider, installed));
           const consentRequest = hooksConsentRequest(
             {
               installed,

@@ -5,7 +5,11 @@
  * side of it. The full rule, with its rejected alternatives, is docs/adr/0001.
  */
 
-import type { HooksConsentRequest, ServerMessage } from '../../../../core/src/messages.js';
+import type {
+  HooksConsentRequest,
+  HooksStatus,
+  ServerMessage,
+} from '../../../../core/src/messages.js';
 import type { HookProvider } from '../../../../core/src/provider.js';
 
 /** Inputs to the ask-or-not decision, as each surface already knows them. */
@@ -69,6 +73,17 @@ export function replayIntroAsks(
 ): void {
   for (const provider of providers) send({ ...replayedConsentRequest(provider) });
   officeMcp?.replayAsk((m) => send({ ...m }));
+}
+
+/** The `hooksStatus` for one provider: its install state, and its own consent copy for the Settings switch, which
+ *  confirms with it before turning the hooks on (an office past its Intro has no ask to read the terms from). Every
+ *  site on both surfaces builds it here, so the terms can never differ by path. */
+export function hooksStatusMessage(
+  provider: Pick<HookProvider, 'id' | 'consentDisclosure'>,
+  installed: boolean,
+): HooksStatus {
+  const { headline, disclosure } = provider.consentDisclosure();
+  return { type: 'hooksStatus', providerId: provider.id, installed, headline, disclosure };
 }
 
 /** What the server should DO about an answer. The Intro lets the user walk BACK from the closing step and re-answer,
