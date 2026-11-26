@@ -317,6 +317,8 @@ export interface StandaloneOffice extends AgentSide {
   readonly office: OfficeOperations;
   readonly officeMcp: OfficeMcpFeature;
   readonly server: PixelAgentsServer;
+  /** The external assets' owner, as cli.ts composes it (with `externalAssets` only). */
+  readonly externalAssets: ExternalAssets | undefined;
   readonly port: number;
   /** The server token (privileged offices and hook posts carry it). */
   readonly token: string;
@@ -392,6 +394,7 @@ export function useStandaloneOffice(options: StandaloneOfficeOptions = {}): Stan
   let pcShells: StandalonePcShells;
   let officeMcp: OfficeMcpFeature;
   let server: PixelAgentsServer;
+  let externalAssets: ExternalAssets | undefined;
   let unhold: (() => void) | undefined;
   let profilesWatcher: JsonFileWatcher;
   let port: number;
@@ -447,6 +450,9 @@ export function useStandaloneOffice(options: StandaloneOfficeOptions = {}): Stan
     },
     get server() {
       return server;
+    },
+    get externalAssets() {
+      return externalAssets;
     },
     get port() {
       return port;
@@ -707,7 +713,7 @@ export function useStandaloneOffice(options: StandaloneOfficeOptions = {}): Stan
     pcShells.restore();
     // As cli.ts: the one load of the bundled and external assets, the cache
     // every connect reads updated in place after each change.
-    let externalAssets: ExternalAssets | undefined;
+    externalAssets = undefined;
     let assetCache: AssetCache | undefined;
     if (options.externalAssets) {
       const assets = new ExternalAssets({

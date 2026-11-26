@@ -379,15 +379,18 @@ export class ExternalAssets {
    * Read everything from disk: the bundled furniture and pets, then every
    * external asset listed. At startup (VS Code: every time its office opens).
    * Tells no office: the surface sends the art itself, as part of a connect.
+   * In turn with the changes, so a load never runs between a change's steps.
    */
-  async load(): Promise<OfficeAssets> {
-    const root = this.surface.assetsRoot();
-    [this.bundledFurniture, this.bundledPets] = root
-      ? await Promise.all([loadFurnitureAssets(root), loadPetSprites(root)])
-      : [null, null];
-    this.loads.clear();
-    await this.compose();
-    return this.assets;
+  load(): Promise<OfficeAssets> {
+    return this.run(async () => {
+      const root = this.surface.assetsRoot();
+      [this.bundledFurniture, this.bundledPets] = root
+        ? await Promise.all([loadFurnitureAssets(root), loadPetSprites(root)])
+        : [null, null];
+      this.loads.clear();
+      await this.compose();
+      return this.assets;
+    });
   }
 
   /** The office's art as last loaded. */
