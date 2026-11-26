@@ -291,7 +291,7 @@ function folderNames(folder: string): string[] {
   }
 }
 
-/** A furniture manifest's `id`, the name it goes by, when it has one. */
+/** A furniture's or a pet's manifest `id`, the name it goes by, when it has one. */
 function manifestId(folder: string): string | null {
   try {
     const parsed = JSON.parse(fs.readFileSync(path.join(folder, MANIFEST), 'utf-8')) as {
@@ -309,8 +309,13 @@ function manifestId(folder: string): string | null {
  * folder it holds (a folder sent whole), and in either a lone character or
  * pet sheet. Refused (422) when it is none of the three; the last reason
  * found is the one told.
+ *
+ * Its name is the asset's own: a furniture's or a pet's manifest id, else
+ * the folder it was sent in, else a character sheet's file name; a pet sheet
+ * sent alone (always `pet.png`) takes the folder it was picked from on the
+ * host (`sentFrom`) where there is one; else the kind.
  */
-async function findImport(staging: string): Promise<FoundImport> {
+async function findImport(staging: string, sentFrom?: string): Promise<FoundImport> {
   const roots = [staging];
   const top = folderNames(staging);
   if (top.length === 1 && isFolder(path.join(staging, top[0]))) {
@@ -337,9 +342,13 @@ async function findImport(staging: string): Promise<FoundImport> {
     }
     if (!kind) continue;
     const character = file !== null && imageKindOf(file) === 'character';
+    const pet = file !== null && !character;
     let raw = root === staging ? '' : path.basename(root);
-    if (kind === 'furniture') raw = manifestId(root) ?? raw;
+    if (kind === 'furniture' || pet) raw = manifestId(root) ?? raw;
     if (character && raw === '') raw = file!.replace(/\.png$/i, '');
+    if (pet && raw === '' && sentFrom && imageKindOf(path.basename(sentFrom)) === 'pet') {
+      raw = path.basename(path.dirname(sentFrom));
+    }
     const fallback = kind !== 'image' ? kind : character ? 'character' : 'pet';
     return { root, kind, file, name: importedAssetName(raw, fallback) };
   }
@@ -452,6 +461,7 @@ export class ExternalAssets {
           const source = normalizePath(typed);
           const outcome = await this.importAsset((staging) => copyIntoStaging(source, staging), {
             replace: msg.replace === true,
+            sentFrom: source,
           });
           if ('refused' in outcome) {
             send({
@@ -536,18 +546,20 @@ export class ExternalAssets {
    * place with one rename only if it loads. A name an earlier import goes by
    * is a collision unless `replace` says the office confirmed it: the old copy
    * is set aside, the new one renamed in, the old one deleted. The staging
-   * folder is gone in every outcome, a thrown error included.
+   * folder is gone in every outcome, a thrown error included. `sentFrom` is
+   * the path on the host the files were copied from, when there is one: a pet
+   * sheet alone is named by its folder there.
    */
   async importAsset(
     stage: (staging: string) => Promise<void>,
-    opts: { replace: boolean },
+    opts: { replace: boolean; sentFrom?: string },
   ): Promise<ImportOutcome> {
     const importsDir = importedAssetsDirectory();
     await fs.promises.mkdir(importsDir, { recursive: true });
     const staging = await fs.promises.mkdtemp(path.join(importsDir, IMPORT_STAGING_PREFIX));
     try {
       await stage(staging);
-      return await this.run(() => this.keepImport(staging, importsDir, opts.replace));
+      return await this.run(() => this.keepImport(staging, importsDir, opts));
     } catch (err) {
       if (err instanceof ImportRefused) {
         console.log(`[Pixel Agents] External asset import refused: ${err.reason}`);
@@ -562,9 +574,9 @@ export class ExternalAssets {
   private async keepImport(
     staging: string,
     importsDir: string,
-    replace: boolean,
+    { replace, sentFrom }: { replace: boolean; sentFrom?: string },
   ): Promise<ImportOutcome> {
-    const found = await findImport(staging);
+    const found = await findImport(staging, sentFrom);
     const assetPath = found.file ? path.join(found.root, found.file) : found.root;
     const load = await loadExternalAsset({ kind: found.kind, path: assetPath });
     if (isEmpty(load)) {
