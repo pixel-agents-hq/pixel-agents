@@ -808,6 +808,59 @@ describe('external assets: imported from the office’s device', () => {
     );
   });
 
+  it('names a pet sent as loose files by its manifest, so two different pets are both kept', async () => {
+    const looseCat = importBody([
+      { path: 'manifest.json', data: JSON.stringify({ id: 'whiskers', name: 'Whiskers' }) },
+      { path: 'pet.png', data: png(96, 96) },
+    ]);
+    const cat = await imported(looseCat);
+    expect(cat).toMatchObject({
+      kind: 'image',
+      path: path.join(importsDir(), 'whiskers', 'pet.png'),
+    });
+    const dog = await imported(
+      importBody([
+        { path: 'manifest.json', data: JSON.stringify({ id: 'biscuit', name: 'Biscuit' }) },
+        { path: 'pet.png', data: png(96, 96, 120) },
+      ]),
+    );
+    expect(dog).toMatchObject({
+      kind: 'image',
+      path: path.join(importsDir(), 'biscuit', 'pet.png'),
+    });
+    expect(kept()).toEqual(['biscuit', 'whiskers']);
+    const names = newest(h.received, 'petSpritesLoaded')!.petNames as string[];
+    expect(names).toEqual(expect.arrayContaining(['Whiskers', 'Biscuit']));
+
+    // The same pet again is still a collision.
+    expect(await send(looseCat)).toEqual({ status: 409, json: { collision: 'whiskers' } });
+    expect(kept()).toEqual(['biscuit', 'whiskers']);
+  });
+
+  it('names a pet sheet picked on the host by the folder it is in', async () => {
+    const names: string[] = [];
+    for (const folder of ['Mittens', 'Rufus']) {
+      const sheet = path.join(h.workspace, 'pets', folder, 'pet.png');
+      fs.mkdirSync(path.dirname(sheet), { recursive: true });
+      fs.writeFileSync(sheet, png(96, 96));
+      const before = h.received.length;
+      h.send({ type: 'importExternalAsset', path: sheet });
+      const entry = await waitFor(
+        async () =>
+          (await assetList(h.received, before)).find(
+            (a) => a.origin === 'imported' && !names.includes(a.path as string),
+          ),
+        'the pet listed',
+      );
+      names.push(entry.path as string);
+    }
+    expect(names).toEqual([
+      path.join(importsDir(), 'mittens', 'pet.png'),
+      path.join(importsDir(), 'rufus', 'pet.png'),
+    ]);
+    expect(kept()).toEqual(['mittens', 'rufus']);
+  });
+
   it('refuses an import without the token, under a Host not allowed, or from a read-only office', async () => {
     const body = importBody(furnitureFiles('Guarded', 'GUARD_CHAIR'));
     expect((await send(body, { token: null })).status).toBe(401);
