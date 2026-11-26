@@ -3,18 +3,13 @@ import { useEffect, useState } from 'react';
 import { transport } from '../../transport/index.js';
 import { TextFieldRow } from '../rows.js';
 import type { SettingsPageProps } from '../settingsEnv.js';
-import type { AgentLabelEnv } from './AgentLabelsPage.js';
-import { type PermissionModeChoice, PermissionModeRow } from './PermissionModeRow.js';
+import { PermissionModeRow } from './PermissionModeRow.js';
 
 /** Agents' part of the office. */
 export interface AgentsEnv {
-  /** The Permission mode the host applies to every launch from here. */
-  permissionMode: PermissionModeChoice;
   /** Where the host saves files sent to a terminal; null leaves the row out
    *  (no terminal here to send files to). */
   uploadDirectory: { path: string } | null;
-  /** How agents' labels are shown over their characters (its own page, Agents → Labels). */
-  agentLabel: AgentLabelEnv;
 }
 
 /** Agents: how agents launch, where their files go (their labels: Agents → Labels). */
@@ -22,7 +17,7 @@ export function AgentsPage({ env }: SettingsPageProps) {
   const a = env.agents;
   return (
     <>
-      <PermissionModeRow choice={a.permissionMode} />
+      <PermissionModeRow />
       {a.uploadDirectory && <UploadDirectoryRow stored={a.uploadDirectory} />}
     </>
   );

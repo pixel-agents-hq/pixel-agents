@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 
-import type { AgentLabelSetting } from '../../core/src/agentLabelSetting.js';
 import { toMajorMinor } from './changelogData.js';
 import { castStore } from './characters/castStore.js';
 import { replayPalette } from './characters/profiles.js';
@@ -53,6 +52,7 @@ import { MobileShell } from './mobile/MobileShell.js';
 import { useMobileMenu } from './mobile/useMobileMenu.js';
 import { useMobileShell } from './mobile/useMobileShell.js';
 import { MusicPlayer } from './music/MusicPlayer.js';
+import { agentLabelsRest } from './office/agentLabelView.js';
 import { FurnitureLabel } from './office/components/FurnitureLabel.js';
 import { OfficeCanvas } from './office/components/OfficeCanvas.js';
 import { ToolOverlay } from './office/components/ToolOverlay.js';
@@ -73,6 +73,7 @@ import { closePcShell } from './pcShells/pcShellStore.js';
 import { usePcShellPanels } from './pcShells/usePcShellPanels.js';
 import { isBrowserRuntime, isE2E, officeRunsTerminals } from './runtime.js';
 import { SettingsWindow } from './settings/SettingsWindow.js';
+import { useSettings } from './settings/useSettings.js';
 import { installTestHooks } from './testHooks.js';
 import { transport } from './transport/index.js';
 import { TutorialPanel } from './tutorial/TutorialPanel.js';
@@ -149,13 +150,10 @@ function App() {
     agentCloseQuestion,
     clearAgentCloseQuestion,
     agentDirectoryNames,
-    externalAssets,
     lastSeenVersion,
     extensionVersion,
     watchAllSessions,
     setWatchAllSessions,
-    agentLabel,
-    setAgentLabel,
     ghostHeadlessAgents,
     setGhostHeadlessAgents,
     hooksInstalled,
@@ -167,9 +165,6 @@ function App() {
     setAreaMappings,
     showAreas,
     setShowAreas,
-    permissionMode,
-    setPermissionMode,
-    offeredPermissionModes,
     showHostDirectories,
     setShowHostDirectories,
     uploadDirectory,
@@ -181,6 +176,8 @@ function App() {
     cards,
     saveCardOrder,
   } = useExtensionMessages(getOfficeState, editor.setLastSavedLayout, isEditDirty);
+  // How agent labels are shown (Settings → Agents), for the labels over the office.
+  const { agentLabel } = useSettings();
   const usage = useUsageBridge();
   const showUsageBars = useUsageBarsShown(usage);
 
@@ -309,15 +306,6 @@ function App() {
   });
 
   const handleToggleDebugMode = useCallback(() => setIsDebugMode((prev) => !prev), []);
-  // The agent label setting, changed in Settings: drawn at once, and the
-  // server's agentLabelUpdated (to every office) settles it.
-  const changeAgentLabel = useCallback(
-    (next: AgentLabelSetting) => {
-      setAgentLabel(next);
-      transport.send({ type: 'setAgentLabel', agentLabel: next });
-    },
-    [setAgentLabel],
-  );
 
   // Toggle "Display headless as ghosts". setGhostHeadlessAgents also updates the
   // renderer's module copy, so the office redraws on the next frame.
@@ -873,11 +861,7 @@ function App() {
               // The Directory selector stands where the label would.
               hidden={directoryChoice !== null}
               // Shown at rest where agents' labels are (in any status).
-              alwaysShow={
-                agentLabel.resting.statuses.length > 0 &&
-                agentLabel.resting.parts.length > 0 &&
-                !editor.isEditMode
-              }
+              alwaysShow={agentLabelsRest(agentLabel) && !editor.isEditMode}
               onCloseShell={canOpenPanels ? closePcShell : undefined}
             />
             {directoryChoice && canOpenPanels && !editor.isEditMode && (
@@ -1190,16 +1174,7 @@ function App() {
               },
             },
             agents: {
-              permissionMode: {
-                mode: permissionMode,
-                offered: offeredPermissionModes,
-                choose: (mode) => {
-                  setPermissionMode(mode);
-                  transport.send({ type: 'setPermissionMode', mode });
-                },
-              },
               uploadDirectory: terminalAvailable ? uploadDirectory : null,
-              agentLabel: { setting: agentLabel, change: changeAgentLabel },
             },
             provider: {
               hooksInstalled: claudeHooksInstalled,
@@ -1216,7 +1191,6 @@ function App() {
                 return true;
               },
             },
-            externalAssets: { assets: externalAssets },
             help: {
               replayIntro: !introUnfinished
                 ? () => {

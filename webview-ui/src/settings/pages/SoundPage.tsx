@@ -1,20 +1,14 @@
 import type { CSSProperties } from 'react';
 import { useCallback, useEffect, useId, useRef } from 'react';
 
-import type { SoundSetting } from '../../../../core/src/messages.js';
 import { SOUND_VOLUME_MAX, type SoundMoment } from '../../../../core/src/soundSetting.js';
 import { PixelText } from '../../components/ui/PixelText.js';
 import { SOUND_VOLUME_SETTLE_MS } from '../../constants.js';
 import { officeRadio } from '../../music/musicEngine.js';
 import { useOfficeRadio } from '../../music/useOfficeRadio.js';
-import {
-  previewChime,
-  setSoundEnabled,
-  setSoundSetting,
-  useSoundSettings,
-} from '../../notificationSound.js';
-import { transport } from '../../transport/index.js';
+import { previewChime } from '../../notificationSound.js';
 import { SettingRow, SubRows, SwitchRow } from '../rows.js';
+import { changeSound, changeSoundEnabled, showSound, useSettings } from '../useSettings.js';
 
 /** The moments the chime plays at, each with its own switch under the master. */
 const SOUND_MOMENTS: ReadonlyArray<{ moment: SoundMoment; name: string; description: string }> = [
@@ -137,13 +131,9 @@ function VolumeRow({
  * is on (off, they leave the page; what they hold is kept).
  */
 export function SoundPage() {
-  const { soundEnabled, sound } = useSoundSettings();
+  const { soundEnabled, sound } = useSettings();
   // The office radio's player is a per-browser setting the radio keeps itself.
   const radio = useOfficeRadio();
-  const changeSound = (next: SoundSetting) => {
-    setSoundSetting(next);
-    transport.send({ type: 'setSound', sound: next });
-  };
   return (
     <>
       <SwitchRow
@@ -156,16 +146,13 @@ export function SoundPage() {
         name="Sound Notifications"
         description="A chime when an agent finishes its turn or needs you. On, you choose its volume and the moments it plays at."
         checked={soundEnabled}
-        onChange={(next) => {
-          setSoundEnabled(next);
-          transport.send({ type: 'setSoundEnabled', enabled: next });
-        }}
+        onChange={changeSoundEnabled}
       />
       {soundEnabled && (
         <SubRows>
           <VolumeRow
             volume={sound.volume}
-            onChange={(volume) => setSoundSetting({ ...sound, volume })}
+            onChange={(volume) => showSound({ ...sound, volume })}
             onSave={(volume) => changeSound({ ...sound, volume })}
             onPreview={previewChime}
           />

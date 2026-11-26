@@ -181,6 +181,12 @@ export function speechBubbleShown(setting: AgentLabelSetting, kind: SpeechBubble
   return kind === 'waiting' || setting.permissionBubble;
 }
 
+/** Whether resting labels show at all under `setting`: in some status, with
+ *  some part. The Furniture labels rest where agents' labels do. */
+export function agentLabelsRest(setting: AgentLabelSetting): boolean {
+  return setting.resting.statuses.length > 0 && setting.resting.parts.length > 0;
+}
+
 /** Whether `view`'s label draws its box: a part that lives in it is shown,
  *  or its close button (a selected agent with no hovered part still gets one,
  *  so it can be closed). A gauge with neither is just the bar. */

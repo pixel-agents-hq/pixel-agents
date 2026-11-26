@@ -1,33 +1,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import {
-  type AgentLabelSetting,
-  DEFAULT_AGENT_LABEL,
-  parseAgentLabelSetting,
-} from '../../../core/src/agentLabelSetting.js';
 import type {
   AgentCloseQuestion,
   AgentMessageShow,
   AgentVisit,
   AgentWorktree,
   Directory,
-  ExternalAsset,
-  ExternalAssetsLoaded,
   GridShift,
   HooksConsentRequest,
   LayoutBuildout,
   WorktreeSummary,
 } from '../../../core/src/messages.js';
-import {
-  DEFAULT_PERMISSION_MODE,
-  isPermissionMode,
-  type PermissionMode,
-} from '../../../core/src/permissionMode.js';
 import { handleCastMessage } from '../characters/castMessages.js';
 import { castStore } from '../characters/castStore.js';
 import { startOfficeSync } from '../characters/officeSprites.js';
 import { type Card, cardOrderOf } from '../components/cardBar.js';
-import { applySoundSettings, playChime } from '../notificationSound.js';
+import { playChime } from '../notificationSound.js';
 import { clearAgentContextUsed, setAgentContextUsed } from '../office/contextGauge.js';
 import { applyAgentVisit } from '../office/engine/agentVisit.js';
 import type { ExistingAgentMeta, PendingAgent } from '../office/engine/existingAgents.js';
@@ -55,6 +43,8 @@ import { handleAgentLayoutEditMessage } from '../officeMcp/agentLayoutEdits.js';
 import { handleOfficeMcpMessage } from '../officeMcp/officeMcpStore.js';
 import { handlePcShellMessage, usePcShells } from '../pcShells/pcShellStore.js';
 import { isE2E, officeRunsTerminals } from '../runtime.js';
+import { handleExternalAssetsMessage } from '../settings/externalAssetsStore.js';
+import { handleSettingsMessage } from '../settings/settingsStore.js';
 import { handleSignInMessage } from '../signIn/signInStore.js';
 import { transport } from '../transport/index.js';
 import { onReconnect } from '../transport/onReconnect.js';
@@ -180,15 +170,10 @@ interface ExtensionMessageState {
   clearAgentCloseQuestion: () => void;
   /** Distinct directoryNames seen across agents this session — source for the Areas Directory dropdown. */
   agentDirectoryNames: string[];
-  /** The external assets the user added, as the server lists them (privileged offices only). */
-  externalAssets: ExternalAsset[];
   lastSeenVersion: string;
   extensionVersion: string;
   watchAllSessions: boolean;
   setWatchAllSessions: (v: boolean) => void;
-  /** How agent labels are shown (Settings → Agents), as the server keeps it. */
-  agentLabel: AgentLabelSetting;
-  setAgentLabel: (setting: AgentLabelSetting) => void;
   ghostHeadlessAgents: boolean;
   setGhostHeadlessAgents: (v: boolean) => void;
   hooksEnabled: boolean;
@@ -214,11 +199,6 @@ interface ExtensionMessageState {
   setAreaMappings: (m: Record<string, string[]>) => void;
   showAreas: boolean;
   setShowAreas: (v: boolean) => void;
-  /** The host's persisted Permission mode; the host applies it at launch. */
-  permissionMode: PermissionMode;
-  setPermissionMode: (v: PermissionMode) => void;
-  /** The modes the host's CLI can launch in (no auto for one without it). */
-  offeredPermissionModes: readonly PermissionMode[];
   /** Whether the host lists its own Directories (workspace folders / start directory). */
   showHostDirectories: boolean;
   setShowHostDirectories: (v: boolean) => void;
@@ -297,11 +277,9 @@ export function useExtensionMessages(
   const [agentCloseQuestion, setAgentCloseQuestion] = useState<AgentCloseQuestion | null>(null);
   const clearAgentCloseQuestion = useCallback(() => setAgentCloseQuestion(null), []);
   const [agentDirectoryNames, setAgentDirectoryNames] = useState<string[]>([]);
-  const [externalAssets, setExternalAssets] = useState<ExternalAsset[]>([]);
   const [lastSeenVersion, setLastSeenVersion] = useState('');
   const [extensionVersion, setExtensionVersion] = useState('');
   const [watchAllSessions, setWatchAllSessions] = useState(false);
-  const [agentLabel, setAgentLabel] = useState<AgentLabelSetting>(DEFAULT_AGENT_LABEL);
   const [ghostHeadlessAgents, setGhostHeadlessAgentsState] = useState(false);
   const [hooksEnabled, setHooksEnabled] = useState(true);
   const [hooksInstalled, setHooksInstalled] = useState<Record<string, boolean>>({});
@@ -316,10 +294,6 @@ export function useExtensionMessages(
   const consentRequest = consentQueue[0] ?? null;
   const [areaMappings, setAreaMappings] = useState<Record<string, string[]>>({});
   const [showAreas, setShowAreas] = useState(false);
-  const [permissionMode, setPermissionMode] = useState<PermissionMode>(DEFAULT_PERMISSION_MODE);
-  const [offeredPermissionModes, setOfferedPermissionModes] = useState<readonly PermissionMode[]>(
-    [],
-  );
   const [showHostDirectories, setShowHostDirectories] = useState(false);
   const [uploadDirectory, setUploadDirectory] = useState<{ path: string } | null>(null);
   // Never sent under VS Code, so it stays false there.
@@ -463,6 +437,12 @@ export function useExtensionMessages(
 
       // Usage bars (usage/usageStore.ts): the bridge's state and the plan usage.
       if (handleUsageMessage(msg)) return;
+      // The per-adapter settings (settings/settingsStore.ts): sound, agent
+      // labels, the Permission mode. It reads settingsLoaded's share and
+      // leaves the rest of it to the branch below.
+      if (handleSettingsMessage(msg)) return;
+      // Settings → External assets (settings/externalAssetsStore.ts).
+      if (handleExternalAssetsMessage(msg)) return;
       if (handleSignInMessage(msg)) return;
       // The Pixel Office MCP (officeMcp/officeMcpStore.ts): its settings and Intro step.
       if (handleOfficeMcpMessage(msg)) return;
@@ -970,12 +950,9 @@ export function useExtensionMessages(
           seq: (prev?.seq ?? 0) + 1,
         }));
       } else if (msg.type === 'settingsLoaded') {
-        applySoundSettings(msg.soundEnabled, msg.sound);
         if (typeof msg.watchAllSessions === 'boolean') {
           setWatchAllSessions(msg.watchAllSessions as boolean);
         }
-        const label = parseAgentLabelSetting(msg.agentLabel);
-        if (label) setAgentLabel(label);
         if (typeof msg.ghostHeadlessAgents === 'boolean') {
           applyGhostHeadlessAgents(msg.ghostHeadlessAgents as boolean);
         }
@@ -984,12 +961,6 @@ export function useExtensionMessages(
         }
         if (typeof msg.showAreas === 'boolean') {
           setShowAreas(msg.showAreas as boolean);
-        }
-        if (isPermissionMode(msg.permissionMode)) {
-          setPermissionMode(msg.permissionMode);
-        }
-        if (Array.isArray(msg.offeredPermissionModes)) {
-          setOfferedPermissionModes(msg.offeredPermissionModes.filter(isPermissionMode));
         }
         if (typeof msg.showHostDirectories === 'boolean') {
           setShowHostDirectories(msg.showHostDirectories as boolean);
@@ -1002,19 +973,6 @@ export function useExtensionMessages(
         }
         if (typeof msg.extensionVersion === 'string') {
           setExtensionVersion(msg.extensionVersion as string);
-        }
-      } else if (msg.type === 'soundUpdated') {
-        // This office's change, another office's, or a refused one put back.
-        applySoundSettings(msg.soundEnabled, msg.sound);
-      } else if (msg.type === 'agentLabelUpdated') {
-        // This office's change or another's (every office of the adapter hears it).
-        const label = parseAgentLabelSetting(msg.agentLabel);
-        if (label) setAgentLabel(label);
-      } else if (msg.type === 'permissionModeUpdated') {
-        // Another office (or this one) changed the host's Permission mode:
-        // every launch uses it, so the Settings row must show it.
-        if (isPermissionMode(msg.mode)) {
-          setPermissionMode(msg.mode);
         }
       } else if (msg.type === 'hooksStatus') {
         if (typeof msg.installed === 'boolean' && typeof msg.providerId === 'string') {
@@ -1055,10 +1013,6 @@ export function useExtensionMessages(
             next[i] = request; // a re-ask carries the freshest copy
             return next;
           });
-        }
-      } else if (msg.type === 'externalAssetsLoaded') {
-        if (Array.isArray(msg.assets)) {
-          setExternalAssets((msg as ExternalAssetsLoaded).assets);
         }
       } else if (msg.type === 'furnitureAssetsLoaded') {
         try {
@@ -1166,13 +1120,10 @@ export function useExtensionMessages(
     agentCloseQuestion,
     clearAgentCloseQuestion,
     agentDirectoryNames,
-    externalAssets,
     lastSeenVersion,
     extensionVersion,
     watchAllSessions,
     setWatchAllSessions,
-    agentLabel,
-    setAgentLabel,
     ghostHeadlessAgents,
     setGhostHeadlessAgents: applyGhostHeadlessAgents,
     hooksEnabled,
@@ -1196,9 +1147,6 @@ export function useExtensionMessages(
     setAreaMappings,
     showAreas,
     setShowAreas,
-    permissionMode,
-    setPermissionMode,
-    offeredPermissionModes,
     showHostDirectories,
     setShowHostDirectories,
     uploadDirectory,
