@@ -187,6 +187,9 @@ interface ExtensionMessageState {
    *  failed install re-reports the `false` already held, so no effect runs. The Intro needs the ARRIVAL to tell a
    *  pending install from a failed one, per provider — A's status is never a verdict on B's install. */
   hooksStatusSeq: Record<string, number>;
+  /** Per provider, the consent copy its hooksStatus carries (the provider's own, the terms the Intro's ask shows):
+   *  what the Settings switch confirms with before turning the hooks on. Absent until a status carrying it arrived. */
+  hooksDisclosure: Record<string, { headline: string; disclosure: string }>;
   /** First-run consent ask (hooksConsentRequest). Non-null while the server waits on an answer; carries the provider
    *  and the server's exact disclosure copy, so the consent step renders the terms being approved with no client
    *  duplicate to drift. Cleared on answer/dismissal, and by a matching provider's hooksStatus installed=true. */
@@ -289,6 +292,9 @@ export function useExtensionMessages(
   const [hooksEnabled, setHooksEnabled] = useState(true);
   const [hooksInstalled, setHooksInstalled] = useState<Record<string, boolean>>({});
   const [hooksStatusSeq, setHooksStatusSeq] = useState<Record<string, number>>({});
+  const [hooksDisclosure, setHooksDisclosure] = useState<
+    Record<string, { headline: string; disclosure: string }>
+  >({});
   // FIFO of pending consent asks, at most one per provider (a re-ask replaces that provider's entry in place). The
   // HEAD is what the Intro renders; answering, dismissing, or mooting it advances to the next provider's ask rather
   // than dropping it — the server sends one request per provider on the same handshake.
@@ -998,6 +1004,10 @@ export function useExtensionMessages(
           const installed = msg.installed as boolean;
           setHooksInstalled((m) => ({ ...m, [providerId]: installed }));
           setHooksStatusSeq((m) => ({ ...m, [providerId]: (m[providerId] ?? 0) + 1 }));
+          const { headline, disclosure } = msg;
+          if (typeof headline === 'string' && typeof disclosure === 'string') {
+            setHooksDisclosure((m) => ({ ...m, [providerId]: { headline, disclosure } }));
+          }
           if (installed) {
             // Moot once THIS provider's hooks are installed — the Settings toggle or another tab granted consent
             // while the dialog was open. Drop it from the queue (head or queued) rather than let a stale approval
@@ -1149,6 +1159,7 @@ export function useExtensionMessages(
     hooksEnabled,
     hooksInstalled,
     hooksStatusSeq,
+    hooksDisclosure,
     setHooksEnabled,
     consentRequest,
     // Called when a tour ends (answer + Let's Go, the X, Escape) with the providerId that tour was ABOUT, removing

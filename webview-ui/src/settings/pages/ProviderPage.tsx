@@ -14,6 +14,10 @@ export interface ProviderEnv {
   /** Bumped on every hooksStatus for this provider: how the page tells that
    *  the server answered its request. */
   hooksStatusSeq: number;
+  /** The provider's own consent copy, from its hooksStatus: turning the hooks
+   *  on shows it first and installs only on Allow. Null until it arrived, and
+   *  while null the switch does not turn them on. */
+  hooksDisclosure: { headline: string; disclosure: string } | null;
   /** Ask the server to install (true) or remove (false) the hooks; false
    *  when nothing could be sent (the provider's status has not arrived). No
    *  optimistic update: the answer is the next hooksStatus. */
@@ -23,11 +27,13 @@ export interface ProviderEnv {
 /**
  * The provider's page (titled with its display name, "Claude Code"): what
  * touches the CLI's own configuration — its hooks (live updates) and its
- * status line (usage bars). Both switches move only when the server reports
- * the new state, and say under them when a change did not take.
+ * status line (usage bars). Turning either on shows the server's disclosure
+ * first and asks only on its accept button; off asks nothing. Both switches
+ * move only when the server reports the new state, and say under them when a
+ * change did not take.
  */
 export function ProviderPage({ env }: SettingsPageProps) {
-  const { hooksInstalled, hooksStatusSeq, setHooksEnabled } = env.provider;
+  const { hooksInstalled, hooksStatusSeq, hooksDisclosure, setHooksEnabled } = env.provider;
   // The hooks' request in flight: the switch waits for the next status, and
   // a status that disagrees with the request is the request's failure.
   const [hooksAsked, setHooksAsked] = useState<{ enabled: boolean; seq: number } | null>(null);
@@ -57,7 +63,18 @@ export function ProviderPage({ env }: SettingsPageProps) {
         checked={hooksInstalled}
         pending={hooksAsked !== null}
         error={hooksError}
+        confirm={
+          hooksDisclosure
+            ? {
+                title: hooksDisclosure.headline,
+                disclosure: hooksDisclosure.disclosure,
+                accept: 'Allow',
+              }
+            : undefined
+        }
         onChange={(next) => {
+          // On is the consent grant: never without the terms it was given on.
+          if (next && !hooksDisclosure) return;
           setHooksError(null);
           if (setHooksEnabled(next)) setHooksAsked({ enabled: next, seq: hooksStatusSeq });
         }}

@@ -281,10 +281,10 @@ test.describe('Standalone / hooks consent', () => {
   /**
    * The Settings-checkbox route, for a user who left Live updates off: that
    * writes nothing to ~/.claude, the checkbox shows the ACTUAL install state (not the
-   * hooksEnabled preference, which still defaults true), and clicking it is
-   * the consent grant.
+   * hooksEnabled preference, which still defaults true), turning it on shows
+   * the provider's own disclosure first, and Allow is the consent grant.
    */
-  test('the hooks checkbox reflects install state and its click is the consent grant @area:standalone', async ({
+  test('the hooks checkbox reflects install state, confirms with its disclosure, and Allow is the consent grant @area:standalone', async ({
     page,
     standalone,
   }) => {
@@ -318,12 +318,36 @@ test.describe('Standalone / hooks consent', () => {
 
     expect(await isChecked()).toBe(false);
 
-    // Clicking it IS the consent grant (the documented route after a decline).
+    // Turning it on shows the provider's own terms first (the Intro's: the
+    // server's copy, so it ends on how to remove them), and Cancel installs
+    // nothing.
+    const allow = page.getByRole('button', { name: 'Allow', exact: true });
     await hooksCheckbox.click();
+    await expect(allow).toBeVisible();
+    await expect(page.getByText('Live updates', { exact: true })).toBeVisible();
+    await expect(
+      page.getByText('Remove them any time in Settings → Instant Detection (Hooks).'),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await expect(allow).toBeHidden();
+    await page.waitForTimeout(1_000);
+    expect(await isChecked()).toBe(false);
+    expect(fs.existsSync(settingsPath)).toBe(false);
+    expect(readConsentFrom(standalone.tmpHome)).toBe(false);
+
+    // Allow IS the consent grant (the documented route after a decline).
+    await hooksCheckbox.click();
+    await allow.click();
 
     await expect.poll(() => readConsentFrom(standalone.tmpHome), { timeout: 15_000 }).toBe(true);
     await expect.poll(() => ourHookEventCount(standalone.tmpHome), { timeout: 15_000 }).toBe(12);
     await expect.poll(() => isChecked(), { timeout: 15_000 }).toBe(true);
+
+    // Turning it off asks nothing.
+    await hooksCheckbox.click();
+    await expect(allow).toBeHidden();
+    await expect.poll(() => ourHookEventCount(standalone.tmpHome), { timeout: 15_000 }).toBe(0);
+    await expect.poll(() => isChecked(), { timeout: 15_000 }).toBe(false);
   });
 });
 

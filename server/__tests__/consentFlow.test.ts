@@ -120,6 +120,37 @@ describe('clientMessageHandler: hooks consent flow', () => {
       expect(types.indexOf('hooksStatus')).toBeLessThan(types.indexOf('hooksConsentRequest'));
     });
 
+    // An office past its Intro has no hooksConsentRequest to read the terms
+    // from, and the Settings switch confirms with them before turning on: the
+    // status carries the provider's own copy, so no client copy can drift.
+    it("the hooks status carries the provider's headline and disclosure, the Intro long answered", async () => {
+      answer('never');
+      await settle();
+      sent = [];
+      await connect();
+      expect(sent.find((m) => m.type === 'hooksConsentRequest')).toBeUndefined();
+      expect(sent.find((m) => m.type === 'hooksStatus')).toEqual({
+        type: 'hooksStatus',
+        providerId: 'claude',
+        installed: false,
+        headline: CONSENT_INSTALL_HEADLINE,
+        disclosure: CONSENT_DISCLOSURE,
+      });
+
+      // And the answer to the Settings switch carries them too.
+      sent = [];
+      handleClientMessage(
+        { type: 'setHooksEnabled', providerId: 'claude', enabled: false },
+        (m) => sent.push(m),
+        ctx,
+      );
+      await settle();
+      expect(sent.find((m) => m.type === 'hooksStatus')).toMatchObject({
+        headline: CONSENT_INSTALL_HEADLINE,
+        disclosure: CONSENT_DISCLOSURE,
+      });
+    });
+
     // A spectator's answer would be ignored (below), so showing it the dialog
     // would be a lie.
     it('never asks an unprivileged connection', async () => {
@@ -219,7 +250,7 @@ describe('clientMessageHandler: hooks consent flow', () => {
 
       expect(sideEffect).toEqual({ providerId: 'claude', enabled: true });
       expect(getHooksEnabled('claude')).toBe(true);
-      expect(sent.find((m) => m.type === 'hooksStatus')).toEqual({
+      expect(sent.find((m) => m.type === 'hooksStatus')).toMatchObject({
         type: 'hooksStatus',
         providerId: 'claude',
         installed: true,
@@ -239,7 +270,7 @@ describe('clientMessageHandler: hooks consent flow', () => {
       await settle();
 
       expect(getHooksEnabled('claude')).toBe(false);
-      expect(sent.filter((m) => m.type === 'hooksStatus').at(-1)).toEqual({
+      expect(sent.filter((m) => m.type === 'hooksStatus').at(-1)).toMatchObject({
         type: 'hooksStatus',
         providerId: 'claude',
         installed: false,
@@ -372,7 +403,7 @@ describe('clientMessageHandler: hooks consent flow', () => {
       // The record flips to the decline — the truthful current answer, and
       // the provenance a later notNow revision reads.
       expect(getHooksConsent('claude')).toBe('declined');
-      expect(sent.find((m) => m.type === 'hooksStatus')).toEqual({
+      expect(sent.find((m) => m.type === 'hooksStatus')).toMatchObject({
         type: 'hooksStatus',
         providerId: 'claude',
         installed: false,
@@ -392,7 +423,7 @@ describe('clientMessageHandler: hooks consent flow', () => {
       expect(getHooksConsent('claude')).toBe('unanswered');
       // "Not now" must not persist hooks-off — that would retire the ask.
       expect(getHooksEnabled('claude')).toBe(true);
-      expect(sent.find((m) => m.type === 'hooksStatus')).toEqual({
+      expect(sent.find((m) => m.type === 'hooksStatus')).toMatchObject({
         type: 'hooksStatus',
         providerId: 'claude',
         installed: false,
@@ -420,7 +451,7 @@ describe('clientMessageHandler: hooks consent flow', () => {
       await settle();
 
       expect(getHooksConsent('claude')).toBe('granted');
-      expect(sent.find((m) => m.type === 'hooksStatus')).toEqual({
+      expect(sent.find((m) => m.type === 'hooksStatus')).toMatchObject({
         type: 'hooksStatus',
         providerId: 'claude',
         installed: true,
@@ -553,7 +584,7 @@ describe('clientMessageHandler: hooks consent flow', () => {
       // preference beside live entries.
       expect(getHooksConsent('claude')).toBe('declined');
       expect(getHooksEnabled('claude')).toBe(false);
-      expect(sent.filter((m) => m.type === 'hooksStatus').at(-1)).toEqual({
+      expect(sent.filter((m) => m.type === 'hooksStatus').at(-1)).toMatchObject({
         type: 'hooksStatus',
         providerId: 'claude',
         installed: false,

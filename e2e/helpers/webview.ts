@@ -725,11 +725,25 @@ export async function closeSettings(surface: WebviewSurface): Promise<void> {
   await expect(window).toBeHidden({ timeout: WEBVIEW_TIMEOUT_MS });
 }
 
-async function setSwitch(window: Locator, name: string, on: boolean): Promise<void> {
+/** `confirm`: a switch that shows a disclosure before turning on (the
+ *  hooks'): its accept button, pressed in `surface` where the confirm opens. */
+async function setSwitch(
+  window: Locator,
+  name: string,
+  on: boolean,
+  confirm?: { surface: WebviewSurface; accept: string },
+): Promise<void> {
   const page = await openSettingsCategory(window, categoryOf(name));
   const toggle = settingsSwitch(page, name);
   await expect(toggle).toBeVisible({ timeout: WEBVIEW_TIMEOUT_MS });
-  if ((await isSwitchOn(toggle)) !== on) await toggle.click();
+  if ((await isSwitchOn(toggle)) === on) return;
+  await toggle.click();
+  if (on && confirm) {
+    const accept = confirm.surface.getByRole('button', { name: confirm.accept, exact: true });
+    await expect(accept).toBeVisible({ timeout: WEBVIEW_TIMEOUT_MS });
+    await accept.click();
+    await expect(accept).toBeHidden({ timeout: WEBVIEW_TIMEOUT_MS });
+  }
 }
 
 async function setChoice(window: Locator, name: string, option: string): Promise<void> {
@@ -767,7 +781,10 @@ export async function setSettings(frame: WebviewSurface, settings: WebviewSettin
     await setSwitch(window, 'Watch All Sessions', settings.watchAllSessions);
   }
   if (settings.hooksEnabled !== undefined) {
-    await setSwitch(window, 'Instant Detection (Hooks)', settings.hooksEnabled);
+    await setSwitch(window, 'Instant Detection (Hooks)', settings.hooksEnabled, {
+      surface: frame,
+      accept: 'Allow',
+    });
   }
   if (settings.alwaysShowLabels !== undefined) {
     await setSwitch(window, 'Always Show Labels', settings.alwaysShowLabels);

@@ -165,7 +165,7 @@ describe('clientMessageHandler: areas + carpet wire ordering', () => {
       await new Promise((r) => setTimeout(r, 0));
 
       const status = sent.find((m) => m.type === 'hooksStatus');
-      expect(status).toEqual({ type: 'hooksStatus', providerId: 'claude', installed: false });
+      expect(status).toMatchObject({ type: 'hooksStatus', providerId: 'claude', installed: false });
     });
 
     it('setHooksEnabled reports the actual outcome after the side effect settles', async () => {
@@ -185,7 +185,7 @@ describe('clientMessageHandler: areas + carpet wire ordering', () => {
       // The side effect installed nothing (stub), so the truthful answer is false
       // even though the user just toggled the setting ON.
       const status = sent.find((m) => m.type === 'hooksStatus');
-      expect(status).toEqual({ type: 'hooksStatus', providerId: 'claude', installed: false });
+      expect(status).toMatchObject({ type: 'hooksStatus', providerId: 'claude', installed: false });
     });
   });
 
@@ -227,7 +227,7 @@ describe('clientMessageHandler: areas + carpet wire ordering', () => {
       // path and the user keeps a way to turn hooks off.
       expect(getHooksEnabled('claude')).toBe(true);
       // ...and the checkbox is told the truth: they are still installed.
-      expect(sent.find((m) => m.type === 'hooksStatus')).toEqual({
+      expect(sent.find((m) => m.type === 'hooksStatus')).toMatchObject({
         type: 'hooksStatus',
         providerId: 'claude',
         installed: true,
@@ -265,7 +265,7 @@ describe('clientMessageHandler: areas + carpet wire ordering', () => {
       await settle();
 
       expect(getHooksEnabled('claude')).toBe(true);
-      expect(sent.find((m) => m.type === 'hooksStatus')).toEqual({
+      expect(sent.find((m) => m.type === 'hooksStatus')).toMatchObject({
         type: 'hooksStatus',
         providerId: 'claude',
         installed: true,
@@ -293,7 +293,7 @@ describe('clientMessageHandler: areas + carpet wire ordering', () => {
       expect(getHooksEnabled('claude')).toBe(true);
       // It still hears the truth, so a LAN viewer's checkbox shows reality
       // rather than appearing to have worked.
-      expect(sent.find((m) => m.type === 'hooksStatus')).toEqual({
+      expect(sent.find((m) => m.type === 'hooksStatus')).toMatchObject({
         type: 'hooksStatus',
         providerId: 'claude',
         installed: false,

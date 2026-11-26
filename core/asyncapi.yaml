@@ -1073,6 +1073,9 @@ components:
         defaults to true while first-run consent is still pending and nothing
         is installed yet. Sent after the connect handshake and whenever the
         install state changes (consent granted, settings toggle, uninstall).
+        Carries the provider's own consent copy (its consentDisclosure(), the
+        terms the Intro's ask shows), which the Settings switch confirms with
+        before turning the hooks on.
       type: object
       additionalProperties: false
       required: [type, providerId, installed]
@@ -1088,6 +1091,14 @@ components:
             verdict in particular reads only the provider it asked about.
         installed:
           type: boolean
+        headline:
+          type: string
+          description: The title the Settings switch's confirm shows.
+        disclosure:
+          type: string
+          description: >-
+            What installing writes, what data moves and how to undo it, shown
+            before the user allows it (paragraphs split on blank lines).
 
     CliSignInStatus:
       description: |

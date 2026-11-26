@@ -541,6 +541,8 @@ export interface HooksStatus {
   type: 'hooksStatus';
   providerId: string;
   installed: boolean;
+  headline?: string;
+  disclosure?: string;
 }
 
 export interface HooksConsentRequest {
