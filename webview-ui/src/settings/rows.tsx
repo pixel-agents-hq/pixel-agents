@@ -90,7 +90,8 @@ export interface SwitchConfirm {
  * change; off never asks. `pending`: the change was asked for and its answer
  * has not come yet — the switch stays where it is until the state it is
  * given moves (no optimistic flip). `error`: why the last change failed,
- * under the row.
+ * under the row. `disabled`: a setting that does nothing now (another switch
+ * above it is off); shown where it is, dimmed, and ignoring clicks.
  */
 export function SwitchRow({
   name,
@@ -101,6 +102,7 @@ export function SwitchRow({
   error,
   warning = false,
   confirm,
+  disabled = false,
 }: {
   name: string;
   description: ReactNode;
@@ -110,6 +112,7 @@ export function SwitchRow({
   error?: string | null;
   warning?: boolean;
   confirm?: SwitchConfirm;
+  disabled?: boolean;
 }) {
   const id = useId();
   const [confirming, setConfirming] = useState(false);
@@ -126,6 +129,7 @@ export function SwitchRow({
             id={`${id}-switch`}
             checked={checked}
             pending={pending}
+            disabled={disabled}
             ariaDescribedBy={`${id}-description`}
             onChange={(next) => {
               if (next && confirm) setConfirming(true);

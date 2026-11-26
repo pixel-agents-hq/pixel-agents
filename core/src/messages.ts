@@ -42,6 +42,7 @@ export type ServerMessage =
   | CarpetTilesLoaded
   | OfficeAccess
   | SettingsLoaded
+  | SoundUpdated
   | BypassPermissionsUpdated
   | HooksStatus
   | HooksConsentRequest
@@ -90,6 +91,7 @@ export type ClientMessage =
   | CharactersEditing
   | UndoAgentCharacterEdit
   | SetSoundEnabled
+  | SetSound
   | SetLastSeenVersion
   | SetAlwaysShowLabels
   | SetGhostHeadlessAgents
@@ -516,6 +518,7 @@ export interface OfficeAccess {
 export interface SettingsLoaded {
   type: 'settingsLoaded';
   soundEnabled: boolean;
+  sound: SoundSetting;
   lastSeenVersion: string;
   extensionVersion: string;
   watchAllSessions: boolean;
@@ -527,6 +530,19 @@ export interface SettingsLoaded {
   bypassPermissions: boolean;
   showHostDirectories: boolean;
   uploadDirectory?: string;
+}
+
+export interface SoundSetting {
+  volume: number;
+  turnDone: boolean;
+  waitingForInput: boolean;
+  permissionRequest: boolean;
+}
+
+export interface SoundUpdated {
+  type: 'soundUpdated';
+  soundEnabled: boolean;
+  sound: SoundSetting;
 }
 
 export interface BypassPermissionsUpdated {
@@ -917,6 +933,11 @@ export interface UndoAgentCharacterEdit {
 export interface SetSoundEnabled {
   type: 'setSoundEnabled';
   enabled: boolean;
+}
+
+export interface SetSound {
+  type: 'setSound';
+  sound: SoundSetting;
 }
 
 export interface SetLastSeenVersion {

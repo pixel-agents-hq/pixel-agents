@@ -6,11 +6,19 @@ import {
   parseCharacterOrder,
   parseDirectoryCharacters,
 } from '../../core/src/directoryCharacters.js';
-import type { DirectoryCharacterOrder, WorktreeBase } from '../../core/src/messages.js';
+import type {
+  DirectoryCharacterOrder,
+  SoundSetting,
+  WorktreeBase,
+} from '../../core/src/messages.js';
+import { DEFAULT_SOUND_SETTING, parseSoundSetting } from '../../core/src/soundSetting.js';
 import { CONFIG_FILE_NAME, PIXEL_AGENTS_DIR } from './constants.js';
 
 export interface AdapterSettings {
+  /** The master switch: off silences every moment of `sound`. */
   soundEnabled: boolean;
+  /** The chime's volume and which moments play it (core/src/soundSetting.ts). */
+  sound: SoundSetting;
   lastSeenVersion: string;
   alwaysShowLabels: boolean;
   ghostHeadlessAgents: boolean;
@@ -33,6 +41,7 @@ export interface AdapterSettings {
  *  lives beside `hooksConsent` at the config top level, not per namespace. */
 export const ADAPTER_SETTING_KEYS = [
   'soundEnabled',
+  'sound',
   'lastSeenVersion',
   'alwaysShowLabels',
   'ghostHeadlessAgents',
@@ -121,6 +130,7 @@ export type OfficeMcpConsentAnswer = 'granted' | 'declined';
 
 const DEFAULT_ADAPTER_SETTINGS: AdapterSettings = {
   soundEnabled: true,
+  sound: DEFAULT_SOUND_SETTING,
   lastSeenVersion: '',
   alwaysShowLabels: false,
   ghostHeadlessAgents: false,
@@ -287,6 +297,7 @@ function parseAdapterSettings(raw: unknown): AdapterSettings {
       typeof obj.soundEnabled === 'boolean'
         ? obj.soundEnabled
         : DEFAULT_ADAPTER_SETTINGS.soundEnabled,
+    sound: parseSoundSetting(obj.sound) ?? { ...DEFAULT_SOUND_SETTING },
     lastSeenVersion:
       typeof obj.lastSeenVersion === 'string'
         ? obj.lastSeenVersion

@@ -82,6 +82,7 @@ import {
 } from '../../server/src/providers/index.js';
 import { recentCharactersMessage, recordCharacterUse } from '../../server/src/recentCharacters.js';
 import { PixelAgentsServer } from '../../server/src/server.js';
+import { handleSoundMessage, soundSettingsOf } from '../../server/src/soundMessages.js';
 import { applyUsageBridgeChoice, usageSnapshotMessages } from '../../server/src/usageLimits.js';
 import {
   invalidateAttributionDirectories,
@@ -107,7 +108,6 @@ import {
   GLOBAL_KEY_LAST_SEEN_VERSION,
   GLOBAL_KEY_SHOW_AREAS,
   GLOBAL_KEY_SHOW_HOST_DIRECTORIES,
-  GLOBAL_KEY_SOUND_ENABLED,
   GLOBAL_KEY_WATCH_ALL_SESSIONS,
   LAYOUT_REVISION_KEY,
 } from './constants.js';
@@ -744,8 +744,16 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
         writeLayoutToFile(message.layout as Record<string, unknown>);
         // An editor save over an agent's edit takes away what its undo would restore.
         this.mcp.layoutSaved();
-      } else if (message.type === 'setSoundEnabled') {
-        this.adapter.setSetting(GLOBAL_KEY_SOUND_ENABLED, message.enabled);
+      } else if (message.type === 'setSoundEnabled' || message.type === 'setSound') {
+        // Shared with the standalone host. Through the store, so offices on the
+        // embedded server's /ws play what this panel's Settings shows; a refused
+        // setting's answer is for the panel alone.
+        handleSoundMessage(
+          message,
+          this.adapter,
+          (m) => this.store.broadcast({ ...m }),
+          (m) => this.sendOrBuffer({ ...m }),
+        );
       } else if (message.type === 'setLastSeenVersion') {
         this.adapter.setSetting(GLOBAL_KEY_LAST_SEEN_VERSION, message.version as string);
       } else if (message.type === 'setAlwaysShowLabels') {
@@ -887,7 +895,7 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
         // OfficeState.findFreeSeat(directoryName), which depends on `areaMappings`.
         // If we restore agents first, Stage-1 (in-Area) is silently skipped for
         // restored / auto-spawned agents and their preferred Area placement is lost.
-        const soundEnabled = this.adapter.getSetting<boolean>(GLOBAL_KEY_SOUND_ENABLED, true);
+        const { soundEnabled, sound } = soundSettingsOf(this.adapter);
         const lastSeenVersion = this.adapter.getSetting<string>(GLOBAL_KEY_LAST_SEEN_VERSION, '');
         const extensionVersion =
           (this.context.extension.packageJSON as { version?: string }).version ?? '';
@@ -921,6 +929,7 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
         this.webview?.postMessage({
           type: 'settingsLoaded',
           soundEnabled,
+          sound,
           lastSeenVersion,
           extensionVersion,
           watchAllSessions,

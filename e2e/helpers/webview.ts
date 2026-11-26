@@ -580,6 +580,10 @@ export type SettingsCategoryId =
 /** The category each setting's row lives in, by the row's name. */
 export const SETTING_CATEGORY: Readonly<Record<string, SettingsCategoryId>> = {
   'Sound Notifications': 'general',
+  'Chime Volume': 'general',
+  'Turn Done': 'general',
+  'Waiting for Input': 'general',
+  'Permission Request': 'general',
   'Music Player': 'general',
   'Show Areas': 'general',
   'Display Headless as Ghosts': 'general',

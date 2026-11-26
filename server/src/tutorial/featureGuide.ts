@@ -41,8 +41,10 @@ export const FEATURE_GUIDE: readonly FeatureGuideTopic[] = [
     title: 'Speech bubbles and sounds',
     body:
       'An amber "…" bubble means a permission request: it stays until the user answers in the terminal. ' +
-      'A green checkmark means the turn finished; it fades by itself after a couple of seconds, with a two-note chime ' +
-      '(Settings → General → Sound Notifications turns it off). When one agent messages another, its character walks over ' +
+      'A green checkmark means the turn finished; it fades by itself after a couple of seconds. A two-note chime plays ' +
+      'when a turn is done, when an agent waits for input, and (a different tap) at a permission request; Settings → ' +
+      'General has a switch for each of those moments and a Chime Volume, under Sound Notifications, which silences ' +
+      'them all. When one agent messages another, its character walks over ' +
       "with the message's gist in its bubble.",
   },
   {
@@ -141,7 +143,8 @@ export const FEATURE_GUIDE: readonly FeatureGuideTopic[] = [
       'line saying what it does, on/off settings as switches. A change applies at once (no Save); Escape or a click ' +
       'outside closes it, and it reopens on the category left open. Where it is too narrow for the list beside the ' +
       'page (a phone, a narrow VS Code panel) it fills the screen: the categories first, then a page with Back. ' +
-      'General: Sound Notifications, Music Player, Show Areas (once the layout has Areas), Display Headless as Ghosts ' +
+      'General: Sound Notifications, and under it Chime Volume (moving it plays the chime once at the new volume) and ' +
+      'a switch per moment (Turn Done, Waiting for Input, Permission Request), Music Player, Show Areas (once the layout has Areas), Display Headless as Ghosts ' +
       "(VS Code). Agents: Skip Permissions (launches skip Claude Code's permission prompts — a warning sign marks it), " +
       "Watch All Sessions, Show Start Directory / Show Workspace Folders (the host's own folders in the launch " +
       'drawer), Save Sent Files To (standalone), Always Show Labels. Claude Code: Instant Detection (Hooks: Claude Code ' +

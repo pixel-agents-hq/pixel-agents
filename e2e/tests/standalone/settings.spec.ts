@@ -1,6 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+import type { Page } from '@playwright/test';
+
 import { expect, test } from '../../fixtures/standalone';
 import {
   closeSettings,
@@ -45,6 +47,36 @@ function readOfficeMcpConsent(tmpHome: string): string | undefined {
   if (!fs.existsSync(configPath)) return undefined;
   return (JSON.parse(fs.readFileSync(configPath, 'utf8')) as { officeMcpConsent?: string })
     .officeMcpConsent;
+}
+
+/** The chime's moments, each a switch on General. */
+const SOUND_MOMENTS = ['Turn Done', 'Waiting for Input', 'Permission Request'] as const;
+
+/** The standalone office's sound setting in config.json (absent = never set). */
+function readStandaloneSound(tmpHome: string): unknown {
+  const configPath = path.join(tmpHome, '.pixel-agents', 'config.json');
+  if (!fs.existsSync(configPath)) return undefined;
+  return (JSON.parse(fs.readFileSync(configPath, 'utf8')) as { standalone?: { sound?: unknown } })
+    .standalone?.sound;
+}
+
+type SoundLog = { __pixelAgentsTestHooks?: { playedSounds?: Array<{ moment?: string }> } };
+
+async function clearPlayedSounds(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const w = window as unknown as SoundLog;
+    if (w.__pixelAgentsTestHooks) w.__pixelAgentsTestHooks.playedSounds = [];
+  });
+}
+
+/** How many times the volume slider's preview chime played. */
+function playedPreviews(page: Page): Promise<number> {
+  return page.evaluate(
+    () =>
+      ((window as unknown as SoundLog).__pixelAgentsTestHooks?.playedSounds ?? []).filter(
+        (s) => s.moment === 'preview',
+      ).length,
+  );
 }
 
 test.describe('Standalone / Settings window', () => {
@@ -111,6 +143,57 @@ test.describe('Standalone / Settings window', () => {
     await expect(musicPlayer).toHaveAttribute('aria-checked', 'true');
     await closeSettings(page);
     await expect(playMusic).toBeVisible();
+  });
+
+  test('the chime has a volume and a switch per moment under Sound Notifications, kept across a reload @area:standalone', async ({
+    page,
+    standalone,
+  }) => {
+    let general = await openSettings(page, 'general');
+    const master = settingsSwitch(general, 'Sound Notifications');
+    const volume = settingsRow(general, 'Chime Volume').getByRole('slider', {
+      name: 'Chime Volume',
+    });
+    // An office that never set them: every moment on, at the original volume.
+    expect(await isSwitchOn(master)).toBe(true);
+    await expect(volume).toHaveValue('50');
+    for (const moment of SOUND_MOMENTS) {
+      expect(await isSwitchOn(settingsSwitch(general, moment))).toBe(true);
+    }
+
+    // Moving the volume plays the chime once, at the new volume, and saves it.
+    await clearPlayedSounds(page);
+    await volume.fill('80');
+    await expect.poll(() => playedPreviews(page)).toBe(1);
+    await settingsSwitch(general, 'Waiting for Input').click();
+    await expect
+      .poll(() => readStandaloneSound(standalone.tmpHome))
+      .toEqual({ volume: 80, turnDone: true, waitingForInput: false, permissionRequest: true });
+
+    // The master switch off: the moments and the volume do nothing, and say so.
+    await master.click();
+    await expect(master).toHaveAttribute('aria-checked', 'false');
+    await expect(volume).toBeDisabled();
+    for (const moment of SOUND_MOMENTS) {
+      await expect(settingsSwitch(general, moment)).toHaveAttribute('aria-disabled', 'true');
+    }
+    await master.click();
+    await expect(volume).toBeEnabled();
+
+    await page.reload();
+    general = await openSettings(page, 'general');
+    await expect(
+      settingsRow(general, 'Chime Volume').getByRole('slider', { name: 'Chime Volume' }),
+    ).toHaveValue('80');
+    await expect(settingsSwitch(general, 'Turn Done')).toHaveAttribute('aria-checked', 'true');
+    await expect(settingsSwitch(general, 'Waiting for Input')).toHaveAttribute(
+      'aria-checked',
+      'false',
+    );
+    await expect(settingsSwitch(general, 'Permission Request')).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
   });
 
   test('a switch that needs confirmation shows its disclosure first and moves only when the server says @area:standalone', async ({
