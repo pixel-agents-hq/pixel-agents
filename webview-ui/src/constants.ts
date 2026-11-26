@@ -789,14 +789,13 @@ export const DEFAULT_PROVIDER_NAME = 'Claude Code';
 // ── Agent label preview (settings/pages/AgentLabelPreview.tsx) ──
 /** Device pixels per sprite pixel, per unit of devicePixelRatio (rounded to a
  *  whole number, as the office's zoom is). */
-export const LABEL_PREVIEW_ZOOM_DPR_FACTOR = 3;
-/** Each sample's patch of floor, in tiles. */
-export const LABEL_PREVIEW_FLOOR_COLS = 3;
-export const LABEL_PREVIEW_FLOOR_ROWS = 2;
-/** The patch's floor: the default office's wooden floor (pattern, 1-based as
- *  in a layout, and its colour). */
-export const LABEL_PREVIEW_FLOOR_PATTERN = 7;
-export const LABEL_PREVIEW_FLOOR_COLOR: ColorValue = { h: 25, s: 48, b: -43, c: -88 };
+export const LABEL_PREVIEW_ZOOM_DPR_FACTOR = 2;
+/** The samples' workstation (labelPreviewScene.ts), from the office's own
+ *  furniture: a front-facing chair over a desk with a PC on it, its back to
+ *  us — the pairing in which the sitter's face and label are clear of both. */
+export const LABEL_PREVIEW_CHAIR_TYPE = 'WOODEN_CHAIR_FRONT';
+export const LABEL_PREVIEW_DESK_TYPE = 'DESK_FRONT';
+export const LABEL_PREVIEW_PC_TYPE = 'PC_BACK';
 
 // ── Pixel icons ─────────────────────────────────────────────
 /** Screen pixels per icon pixel (whole number, so the icon stays crisp). */
