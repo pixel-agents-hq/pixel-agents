@@ -154,6 +154,8 @@ server/                              Lifecycle runtime + Fastify HTTP/WS server
     transcriptParser.ts              JSONL parsing for heuristic / file-fallback mode
     timerManager.ts                  Waiting / permission timers
     assetLoader.ts                   PNG → SpriteData via pngjs
+    furnitureLoader.ts               The furniture's reading (one manifest reader), re-exported by assetLoader.ts
+    assetMessages.ts                 The art messages (characters, pets, furniture), built once
     externalAssets.ts                External assets: the list, the one load with a report per asset, add / import / remove / reload
     externalAssetShape.ts            What a path is (pack, one furniture, one image) and one asset's load, no state
     externalAssetImport.ts           Imported assets' files: the import's staging, path and size checks, the host copy, what was sent and its folder name
