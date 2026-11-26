@@ -581,7 +581,8 @@ export function getDirectoryAreas(modal: Locator): Locator {
 // surface is narrow): `settings-window`; each category's entry
 // `settings-category-<id>` and page `settings-page-<id>`; each row
 // `settings-row` with `data-name` = its name; a switch by role `switch` and
-// the row's name. These helpers are the one way specs reach a setting.
+// the row's name; a switch's Read more by role `button` and "Read more"
+// inside its row, the terms it opens `settings-terms`. These helpers are the one way specs reach a setting.
 
 /** The Settings window's categories (settingsCategories.ts ids). */
 export type SettingsCategoryId =
@@ -634,6 +635,16 @@ export function settingsRow(scope: Locator, name: string): Locator {
 /** The switch of the row named `name`, within `scope`. */
 export function settingsSwitch(scope: Locator, name: string): Locator {
   return scope.getByRole('switch', { name, exact: true });
+}
+
+/** The Read more of the row named `name` (a switch whose terms are the server's), within `scope`. */
+export function settingsReadMore(scope: Locator, name: string): Locator {
+  return settingsRow(scope, name).getByRole('button', { name: 'Read more', exact: true });
+}
+
+/** The terms a Settings row's Read more opened (open or not). */
+export function settingsTerms(surface: WebviewSurface): Locator {
+  return surface.getByTestId('settings-terms');
 }
 
 /** Whether a switch reads on. */
@@ -725,25 +736,12 @@ export async function closeSettings(surface: WebviewSurface): Promise<void> {
   await expect(window).toBeHidden({ timeout: WEBVIEW_TIMEOUT_MS });
 }
 
-/** `confirm`: a switch that shows a disclosure before turning on (the
- *  hooks'): its accept button, pressed in `surface` where the confirm opens. */
-async function setSwitch(
-  window: Locator,
-  name: string,
-  on: boolean,
-  confirm?: { surface: WebviewSurface; accept: string },
-): Promise<void> {
+async function setSwitch(window: Locator, name: string, on: boolean): Promise<void> {
   const page = await openSettingsCategory(window, categoryOf(name));
   const toggle = settingsSwitch(page, name);
   await expect(toggle).toBeVisible({ timeout: WEBVIEW_TIMEOUT_MS });
   if ((await isSwitchOn(toggle)) === on) return;
   await toggle.click();
-  if (on && confirm) {
-    const accept = confirm.surface.getByRole('button', { name: confirm.accept, exact: true });
-    await expect(accept).toBeVisible({ timeout: WEBVIEW_TIMEOUT_MS });
-    await accept.click();
-    await expect(accept).toBeHidden({ timeout: WEBVIEW_TIMEOUT_MS });
-  }
 }
 
 async function setChoice(window: Locator, name: string, option: string): Promise<void> {
@@ -781,10 +779,7 @@ export async function setSettings(frame: WebviewSurface, settings: WebviewSettin
     await setSwitch(window, 'Watch All Sessions', settings.watchAllSessions);
   }
   if (settings.hooksEnabled !== undefined) {
-    await setSwitch(window, 'Instant Detection (Hooks)', settings.hooksEnabled, {
-      surface: frame,
-      accept: 'Allow',
-    });
+    await setSwitch(window, 'Instant Detection (Hooks)', settings.hooksEnabled);
   }
   if (settings.alwaysShowLabels !== undefined) {
     await setSwitch(window, 'Always Show Labels', settings.alwaysShowLabels);

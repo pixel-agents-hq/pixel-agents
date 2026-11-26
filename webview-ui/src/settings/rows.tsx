@@ -2,8 +2,8 @@ import type { ReactNode } from 'react';
 import { useId, useState } from 'react';
 
 import { Button } from '../components/ui/Button.js';
-import { Modal } from '../components/ui/Modal.js';
 import { PixelIcon } from '../components/ui/PixelIcon.js';
+import { ReadMoreButton, TermsModal } from '../components/ui/ReadMore.js';
 import { Switch } from '../components/ui/Switch.js';
 
 /**
@@ -17,7 +17,8 @@ import { Switch } from '../components/ui/Switch.js';
  * `radiogroup`, an action a button, each with that accessible name.
  *
  * A description is visible text under the name, never a hover title, so it
- * reads on a phone.
+ * reads on a phone. `descriptionEnd` follows it on its line (a switch's
+ * Read more), outside the text a control is described by.
  */
 export function SettingRow({
   name,
@@ -25,11 +26,13 @@ export function SettingRow({
   control,
   controlId,
   descriptionId,
+  descriptionEnd,
   warning = false,
   below,
 }: {
   name: string;
   description?: ReactNode;
+  descriptionEnd?: ReactNode;
   /** The row's control, right of its text (a switch, a button). */
   control?: ReactNode;
   /** The control's id: the name becomes its `<label>`, so a click on the name
@@ -63,8 +66,9 @@ export function SettingRow({
             nameText
           )}
           {description !== undefined && (
-            <span id={descriptionId} className="text-sm text-text-muted leading-tight">
-              {description}
+            <span className="text-sm text-text-muted leading-tight">
+              <span id={descriptionId}>{description}</span>
+              {descriptionEnd && <> {descriptionEnd}</>}
             </span>
           )}
         </div>
@@ -75,23 +79,22 @@ export function SettingRow({
   );
 }
 
-/** A server-owned disclosure shown before a switch turns on. */
-export interface SwitchConfirm {
+/** A server-owned disclosure behind a switch's Read more. */
+export interface SwitchTerms {
   title: ReactNode;
   /** Paragraphs separated by a blank line. */
   disclosure: string;
-  /** The button that turns it on ("Allow", "Connect"). */
-  accept: string;
 }
 
 /**
- * An on/off setting. A change applies at once. `confirm`: turning it on
- * shows that disclosure first, and only its accept button asks for the
- * change; off never asks. `pending`: the change was asked for and its answer
- * has not come yet — the switch stays where it is until the state it is
- * given moves (no optimistic flip). `error`: why the last change failed,
- * under the row. `disabled`: a setting that does nothing now (another switch
- * above it is off); shown where it is, dimmed, and ignoring clicks.
+ * An on/off setting. A change applies at once, on and off alike. `terms`:
+ * what turning it on grants, in the server's words, behind a Read more at
+ * the description's end (to read and close; the switch itself is the
+ * consent). `pending`: the change was asked for and its answer has not come
+ * yet — the switch stays where it is until the state it is given moves (no
+ * optimistic flip). `error`: why the last change failed, under the row.
+ * `disabled`: a setting that does nothing now (another switch above it is
+ * off); shown where it is, dimmed, and ignoring clicks.
  */
 export function SwitchRow({
   name,
@@ -101,7 +104,7 @@ export function SwitchRow({
   pending = false,
   error,
   warning = false,
-  confirm,
+  terms,
   disabled = false,
 }: {
   name: string;
@@ -111,16 +114,17 @@ export function SwitchRow({
   pending?: boolean;
   error?: string | null;
   warning?: boolean;
-  confirm?: SwitchConfirm;
+  terms?: SwitchTerms;
   disabled?: boolean;
 }) {
   const id = useId();
-  const [confirming, setConfirming] = useState(false);
+  const [reading, setReading] = useState(false);
   return (
     <>
       <SettingRow
         name={name}
         description={description}
+        descriptionEnd={terms && <ReadMoreButton onClick={() => setReading(true)} />}
         warning={warning}
         controlId={`${id}-switch`}
         descriptionId={`${id}-description`}
@@ -131,45 +135,22 @@ export function SwitchRow({
             pending={pending}
             disabled={disabled}
             ariaDescribedBy={`${id}-description`}
-            onChange={(next) => {
-              if (next && confirm) setConfirming(true);
-              else onChange(next);
-            }}
+            onChange={onChange}
           />
         }
         below={
           error ? <span className="text-sm text-status-error leading-snug">{error}</span> : null
         }
       />
-      {confirm && (
-        <Modal
-          isOpen={confirming}
-          onClose={() => setConfirming(false)}
-          title={confirm.title}
+      {terms && (
+        <TermsModal
+          isOpen={reading}
+          onClose={() => setReading(false)}
+          title={terms.title}
+          disclosure={terms.disclosure}
           zIndex={60}
-        >
-          <div className="flex flex-col gap-8 px-10 pb-8 text-sm leading-snug max-w-md">
-            {confirm.disclosure.split('\n\n').map((paragraph) => (
-              <p key={paragraph} className="m-0">
-                {paragraph}
-              </p>
-            ))}
-            <div className="flex justify-end gap-8 pt-4">
-              <Button variant="ghost" onClick={() => setConfirming(false)}>
-                Cancel
-              </Button>
-              <Button
-                variant="accent"
-                onClick={() => {
-                  setConfirming(false);
-                  onChange(true);
-                }}
-              >
-                {confirm.accept}
-              </Button>
-            </div>
-          </div>
-        </Modal>
+          testId="settings-terms"
+        />
       )}
     </>
   );

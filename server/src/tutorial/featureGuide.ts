@@ -117,7 +117,7 @@ export const FEATURE_GUIDE: readonly FeatureGuideTopic[] = [
       'bar (the weekly bar alone on a plan with no 5-hour limit; none for an API account, which has no plan), ' +
       "the share left in each, a pixel heart beside them; they appear once a session has replied. Hover (tap on a phone) to see each bar's reset time. " +
       "They need Settings → Claude Code → Usage Bars, which wraps the user's Claude Code status line to read the plan limits " +
-      '(disclosed before it is turned on, undone exactly when turned off).',
+      '(disclosed behind its Read more, undone exactly when turned off).',
   },
   {
     id: 'radio',
@@ -154,8 +154,8 @@ export const FEATURE_GUIDE: readonly FeatureGuideTopic[] = [
       "Watch All Sessions, Show Start Directory / Show Workspace Folders (the host's own folders in the launch " +
       'drawer), Save Sent Files To (standalone), Always Show Labels. Claude Code: Instant Detection (Hooks: Claude Code ' +
       'tells the office what happens instead of the office reading transcripts) and Usage Bars; each says under it ' +
-      'when a change failed, and both show what they change before they turn on. Pixel Office MCP (where the ' +
-      'office offers it): the MCP itself (its terms shown before it turns on) and its Read-only switch. External ' +
+      'when a change failed, and both say what they change behind a Read more. Pixel Office MCP (where the ' +
+      'office offers it): the MCP itself (its terms behind a Read more) and its Read-only switch. External ' +
       'assets: add a folder of furniture, characters or pets (a picker in VS Code, a typed path in the browser) and ' +
       'remove one. Help: Play the Tutorial, Replay the Intro, Open Sessions Folder (VS Code), Debug View and the ' +
       'version. A view-only office has no Settings.',

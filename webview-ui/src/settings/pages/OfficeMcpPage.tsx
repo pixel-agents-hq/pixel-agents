@@ -4,8 +4,9 @@ import { SwitchRow } from '../rows.js';
 /**
  * The Pixel Office MCP: whether agents launched here get it, and whether it
  * is read-only. The category exists only where the server offers the MCP
- * (its status arrived). Turning it on confirms with the server's disclosure,
- * as the Intro step does; off and read-only apply at once to running agents.
+ * (its status arrived). Its switch applies at once, on and off alike, to
+ * running agents too; the server's disclosure (the Intro step's terms) is
+ * behind its Read more. Read-only applies at once as well.
  * No optimistic flip: the rows follow the officeMcpStatus every office gets.
  */
 export function OfficeMcpPage() {
@@ -19,7 +20,7 @@ export function OfficeMcpPage() {
         name="Pixel Office MCP"
         description="Let agents launched here see and act on the office: its agents, layout, characters and Directories."
         checked={on}
-        confirm={{ title: status.headline, disclosure: status.disclosure, accept: 'Allow' }}
+        terms={{ title: status.headline, disclosure: status.disclosure }}
         onChange={officeMcp.setEnabled}
       />
       {on && (

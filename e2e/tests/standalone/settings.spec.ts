@@ -9,8 +9,10 @@ import {
   isSwitchOn,
   openSettings,
   openSettingsCategory,
+  settingsReadMore,
   settingsRow,
   settingsSwitch,
+  settingsTerms,
   settingsWindow,
 } from '../../helpers/webview';
 
@@ -196,7 +198,7 @@ test.describe('Standalone / Settings window', () => {
     );
   });
 
-  test('a switch that needs confirmation shows its disclosure first and moves only when the server says @area:standalone', async ({
+  test('a switch that grants something turns on at once, its terms behind Read more, and moves only when the server says @area:standalone', async ({
     page,
     standalone,
   }) => {
@@ -208,32 +210,66 @@ test.describe('Standalone / Settings window', () => {
     // Read-only shows only while the MCP is on.
     await expect(settingsRow(mcpPage, 'Read-only')).toHaveCount(0);
 
-    // Cancelled: nothing is asked, the switch stays off.
-    await mcp.click();
-    const confirm = page.getByRole('button', { name: 'Allow', exact: true });
-    await expect(confirm).toBeVisible();
-    await page.getByRole('button', { name: 'Cancel', exact: true }).click();
-    await expect(confirm).toBeHidden();
+    // Read more shows the server's terms, to read and close: nothing is asked.
+    await settingsReadMore(mcpPage, 'Pixel Office MCP').click();
+    const terms = settingsTerms(page);
+    await expect(terms).toBeVisible();
+    await expect(page.getByText('Agents that use the office', { exact: true })).toBeVisible();
+    await expect(terms).toContainText('Nothing is written to ~/.claude');
+    await expect(page.getByRole('button', { name: 'Allow', exact: true })).toHaveCount(0);
+    // Escape closes the terms alone, never the window under it.
+    await page.keyboard.press('Escape');
+    await expect(terms).toBeHidden();
+    await expect(settingsWindow(page)).toBeVisible();
     await expect(mcp).toHaveAttribute('aria-checked', 'false');
     expect(readOfficeMcpConsent(standalone.tmpHome)).toBe('declined');
 
-    // Escape closes the confirm alone, never the window under it.
+    // On at once, no dialog: the server records it and the switch follows its status.
     await mcp.click();
-    await page.keyboard.press('Escape');
-    await expect(confirm).toBeHidden();
-    await expect(settingsWindow(page)).toBeVisible();
-
-    // Allowed: the server records it and the switch follows its status.
-    await mcp.click();
-    await confirm.click();
+    await expect(terms).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Allow', exact: true })).toHaveCount(0);
     await expect.poll(() => readOfficeMcpConsent(standalone.tmpHome)).toBe('granted');
     await expect(mcp).toHaveAttribute('aria-checked', 'true');
     await expect(settingsRow(mcpPage, 'Read-only')).toBeVisible();
 
-    // Off applies at once, with no confirm.
+    // Off applies at once too.
     await mcp.click();
     await expect.poll(() => readOfficeMcpConsent(standalone.tmpHome)).toBe('declined');
     await expect(mcp).toHaveAttribute('aria-checked', 'false');
+  });
+
+  test('Usage Bars turns on at once, its terms behind Read more @area:standalone', async ({
+    page,
+    standalone,
+  }) => {
+    const settingsPath = path.join(standalone.tmpHome, '.claude', 'settings.json');
+    const statusLine = (): string | undefined => {
+      if (!fs.existsSync(settingsPath)) return undefined;
+      const parsed = JSON.parse(fs.readFileSync(settingsPath, 'utf8')) as {
+        statusLine?: { command?: string };
+      };
+      return parsed.statusLine?.command;
+    };
+    const providerPage = await openSettings(page, 'claude-code');
+    const usage = settingsSwitch(providerPage, 'Usage Bars');
+    expect(await isSwitchOn(usage)).toBe(false);
+
+    await settingsReadMore(providerPage, 'Usage Bars').click();
+    const terms = settingsTerms(page);
+    await expect(terms).toContainText('wraps your status line in ~/.claude/settings.json');
+    await page.keyboard.press('Escape');
+    await expect(terms).toBeHidden();
+    expect(statusLine()).toBeUndefined();
+
+    await usage.click();
+    await expect(terms).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Connect', exact: true })).toHaveCount(0);
+    await expect.poll(statusLine, { timeout: 15_000 }).toContain('claude-statusline.js');
+    await expect(usage).toHaveAttribute('aria-checked', 'true');
+
+    await usage.click();
+    await expect.poll(statusLine, { timeout: 15_000 }).toBeUndefined();
+    await expect(usage).toHaveAttribute('aria-checked', 'false');
   });
 });
 

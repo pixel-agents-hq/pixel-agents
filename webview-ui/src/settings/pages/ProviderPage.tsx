@@ -14,9 +14,9 @@ export interface ProviderEnv {
   /** Bumped on every hooksStatus for this provider: how the page tells that
    *  the server answered its request. */
   hooksStatusSeq: number;
-  /** The provider's own consent copy, from its hooksStatus: turning the hooks
-   *  on shows it first and installs only on Allow. Null until it arrived, and
-   *  while null the switch does not turn them on. */
+  /** The provider's own consent copy, from its hooksStatus: behind the hooks
+   *  switch's Read more. Null until it arrived, and while null the switch
+   *  does not turn them on (nor offers Read more). */
   hooksDisclosure: { headline: string; disclosure: string } | null;
   /** Ask the server to install (true) or remove (false) the hooks; false
    *  when nothing could be sent (the provider's status has not arrived). No
@@ -27,8 +27,9 @@ export interface ProviderEnv {
 /**
  * The provider's page (titled with its display name, "Claude Code"): what
  * touches the CLI's own configuration — its hooks (live updates) and its
- * status line (usage bars). Turning either on shows the server's disclosure
- * first and asks only on its accept button; off asks nothing. Both switches
+ * status line (usage bars). Either switch asks the server at once, on or off;
+ * what turning one on grants is the server's disclosure, behind the row's
+ * Read more. Both switches
  * move only when the server reports the new state, and say under them when a
  * change did not take.
  */
@@ -50,8 +51,8 @@ export function ProviderPage({ env }: SettingsPageProps) {
     );
   }, [hooksAsked, hooksStatusSeq, hooksInstalled]);
 
-  // Usage Bars: installing rewrites the user's status line, so it asks first
-  // with the server's own disclosure. The status undefined hides the row:
+  // Usage Bars: installing rewrites the user's status line; the server's own
+  // disclosure says so behind Read more. The status undefined hides the row:
   // this host was not told, or has no usage bridge.
   const { status: usage, pending: usagePending, setEnabled: setUsageBars } = useUsageBridge();
 
@@ -63,13 +64,9 @@ export function ProviderPage({ env }: SettingsPageProps) {
         checked={hooksInstalled}
         pending={hooksAsked !== null}
         error={hooksError}
-        confirm={
+        terms={
           hooksDisclosure
-            ? {
-                title: hooksDisclosure.headline,
-                disclosure: hooksDisclosure.disclosure,
-                accept: 'Allow',
-              }
+            ? { title: hooksDisclosure.headline, disclosure: hooksDisclosure.disclosure }
             : undefined
         }
         onChange={(next) => {
@@ -86,7 +83,7 @@ export function ProviderPage({ env }: SettingsPageProps) {
           checked={usage.installed}
           pending={usagePending}
           error={usage.error}
-          confirm={{ title: 'Show usage bars?', disclosure: usage.disclosure, accept: 'Connect' }}
+          terms={{ title: 'Usage Bars', disclosure: usage.disclosure }}
           onChange={setUsageBars}
         />
       )}
