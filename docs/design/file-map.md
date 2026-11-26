@@ -256,7 +256,7 @@ webview-ui/                          React 19 + Canvas UI (depends only on core/
       slideTransitions.ts            Its two transitions (pure): the width only while opening/closing, the contents' delayed slide whenever motion is allowed (it outlasts the width)
       useLaunchActions.ts            Launch into a Directory / resume a conversation, both through the drawer's expectLaunch
       useLongPress.ts                Touch long-press (held still) that swallows the click it ends with
-      useDismiss.ts                  Close a popover on a press outside it or on Escape
+      useDismiss.ts                  Close a popover on a press outside it or on Escape (`claimEscape`: that Escape is the popover's alone)
       useRosterLaunch.ts             The launch button's two menus (drawer | roster, never both) + the roster pick, shared by the phone bar and the desktop toolbar (state: pure `launchMenus.ts`); + always opens the plain drawer, dropping a pick; per-shell option: Escape closes the drawer (desktop only)
       useHoverPin.ts                 Desktop hover-opens / press-pins menu (the toolbar's drawer and roster)
       useIsMobile.ts                 Mobile breakpoint — always false in the VS Code webview
@@ -287,7 +287,7 @@ webview-ui/                          React 19 + Canvas UI (depends only on core/
         tileSections.ts              Re-exports core's layout/sections.ts: touching tiles of one material — sectionAt (flood fill), restyleSection (one edit), sectionStyleAt
         editorRenderState.ts         buildEditorRenderState: ghosts + selection for the renderer (pure)
         EditorToolbar.tsx
-        LayoutFileButtons.tsx        The tool row's Export Layout (the layout on screen: a download in the browser, `exportLayout.layout` to VS Code's save dialog) and Import Layout (the browser's file picker, else `importLayout`)
+        LayoutFileMenu.tsx           The tool row's More button and the menu it opens upward: Export Layout (the layout on screen: a download in the browser, `exportLayout.layout` to VS Code's save dialog) and Import Layout (the browser's file picker, its input outliving the menu, else `importLayout`)
       layout/
         furnitureCatalog.ts          The webview's catalogue (core's, entries carrying sprites) in module state; activeCatalog()
         layoutSerializer.ts          layoutToFurnitureInstances (sprites, z order) + core's layoutSerializer bound to the catalogue

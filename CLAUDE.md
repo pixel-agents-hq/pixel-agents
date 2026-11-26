@@ -249,7 +249,7 @@ webview-ui/                          React 19 + Canvas UI (depends only on core/
       floorTiles.ts, wallTiles.ts    Floor sprites; wall auto-tile
       contextGauge.ts, ContextBar.tsx  The context gauge
       sprites/                       spriteData.ts (pixel data), spriteCache.ts
-      editor/                        editorActions, editorState, tileSections, editorRenderState, EditorToolbar, LayoutFileButtons
+      editor/                        editorActions, editorState, tileSections, editorRenderState, EditorToolbar, LayoutFileMenu
       layout/                        furnitureCatalog, layoutSerializer, tileMap, workstations (bound to the webview's catalogue)
       engine/
         officeState.ts               Game world
@@ -631,7 +631,7 @@ Toggle via "Layout" button. Tools: SELECT (default), Floor paint, Wall paint, Er
 
 **Undo/Redo**: 50-level, Ctrl+Z/Y. EditActionBar (top-center when dirty): Undo, Redo, Save, Reset. **Stroke-scoped undo**: every edit goes through `commitLayout(layout, session)`; edits sharing `editorState.undoSession` collapse into one entry — `'stroke'` (one floor / wall / erase / carpet click-drag), `` `color:<uid>` `` (a slider run on one item), `` `section:<n>` `` (restyles of one section pick). `null` = discrete edit (its own entry; a colour eyedrop is one). Mouse up / leave, tool change, Esc, selection changes and undo/redo end the session (`endStroke`). Area paint stays per-tile.
 
-**Export / Import Layout**: icon buttons beside Erase in the tool row (`LayoutFileButtons.tsx`; Erase is an icon button too). Export writes the layout on screen, unsaved changes included — a download in the browser, `exportLayout.layout` written by VS Code's save dialog. Import: the browser's file picker or the host's open dialog. Not in Settings.
+**Export / Import Layout**: a menu opening upward from the tool row's More button (three dots, after the Erase icon button; `LayoutFileMenu.tsx`), each item its icon and name; choosing one closes it, as do a press outside and Escape (that Escape is the menu's alone, never also the editor's multi-stage Esc). Export writes the layout on screen, unsaved changes included — a download in the browser, `exportLayout.layout` written by VS Code's save dialog. Import: the browser's file picker or the host's open dialog. Not in Settings.
 
 **Multi-stage Esc**: exit furniture pick → deselect catalog → close tool tab → deselect furniture → close editor.
 

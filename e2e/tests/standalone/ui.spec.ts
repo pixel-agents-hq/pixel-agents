@@ -2,6 +2,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
+import type { Locator, Page } from '@playwright/test';
+
 import { expect, test } from '../../fixtures/standalone';
 import {
   enterEditMode,
@@ -18,6 +20,14 @@ import {
   expectOverlayVisible,
 } from '../../helpers/office';
 import { openSettings, setSettings } from '../../helpers/webview';
+
+/** Opens the layout editor's More menu (Export / Import Layout) and returns it. */
+async function openLayoutFileMenu(page: Page): Promise<Locator> {
+  await page.getByRole('button', { name: 'More', exact: true }).click();
+  const menu = page.getByRole('menu');
+  await expect(menu).toBeVisible();
+  return menu;
+}
 
 // The DebugView diagnostics block polls every 2s (see DebugView.tsx); allow a
 // few polling rounds plus IPC/render slop.
@@ -128,19 +138,55 @@ test.describe('Standalone / UI', () => {
       .toBe(true);
   });
 
-  test("the layout editor's toolbar has Erase, Export Layout and Import Layout @area:standalone", async ({
+  test("the layout editor's toolbar has Erase and More, More holding Export Layout and Import Layout @area:standalone", async ({
     page,
     standalone,
   }) => {
     await standalone.drainMessages();
     await enterEditMode(page.mainFrame());
 
-    for (const name of ['Erase', 'Export Layout', 'Import Layout']) {
-      await expect(page.getByRole('button', { name, exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Erase', exact: true })).toBeVisible();
+    const more = page.getByRole('button', { name: 'More', exact: true });
+    await expect(more).toBeVisible();
+    // Export and Import are in More's menu, not on the row.
+    for (const name of ['Export Layout', 'Import Layout']) {
+      await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0);
     }
+    await expect(page.getByRole('menu')).toHaveCount(0);
+
+    await more.click();
+    const menu = page.getByRole('menu');
+    await expect(menu).toBeVisible();
+    await expect(menu.getByRole('menuitem')).toHaveText(['Export Layout', 'Import Layout']);
+    // It opens upward: its foot against More's top.
+    const menuBox = await menu.boundingBox();
+    const moreBox = await more.boundingBox();
+    if (!menuBox || !moreBox) throw new Error('no boxes');
+    expect(menuBox.y + menuBox.height).toBeLessThanOrEqual(moreBox.y + 1);
+
+    // More toggles it.
+    await more.click();
+    await expect(menu).toHaveCount(0);
+
+    // Escape closes only the menu: the editor stays open...
+    await more.click();
+    await expect(menu).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0);
+    await expect(more).toBeVisible();
+    // ...where the next Escape is the editor's own (nothing selected: it closes).
+    await page.keyboard.press('Escape');
+    await expect(more).toHaveCount(0);
+    await enterEditMode(page.mainFrame());
+
+    // A press anywhere else closes it.
+    await more.click();
+    await expect(menu).toBeVisible();
+    await page.getByRole('button', { name: 'Erase', exact: true }).click();
+    await expect(menu).toHaveCount(0);
+
     // Erase keeps its active state while the tool is selected.
     const erase = page.getByRole('button', { name: 'Erase', exact: true });
-    await erase.click();
     await expect(erase).toHaveClass(/border-accent/);
 
     // Gone from Settings.
@@ -150,7 +196,7 @@ test.describe('Standalone / UI', () => {
     await expect(modal.getByRole('button', { name: 'Import Layout' })).toHaveCount(0);
   });
 
-  test('browser Export Layout downloads the layout on screen, unsaved change included @area:standalone', async ({
+  test('browser Export Layout, through More, downloads the layout on screen, unsaved change included @area:standalone', async ({
     page,
     standalone,
   }) => {
@@ -172,8 +218,11 @@ test.describe('Standalone / UI', () => {
 
     const [download] = await Promise.all([
       page.waitForEvent('download'),
-      page.getByRole('button', { name: 'Export Layout', exact: true }).click(),
+      openLayoutFileMenu(page).then((menu) =>
+        menu.getByRole('menuitem', { name: 'Export Layout' }).click(),
+      ),
     ]);
+    await expect(page.getByRole('menu')).toHaveCount(0);
     expect(download.suggestedFilename()).toBe('pixel-agents-layout.json');
     const file = await download.path();
     const exported = JSON.parse(fs.readFileSync(file, 'utf-8')) as { tiles: number[] };
@@ -181,7 +230,7 @@ test.describe('Standalone / UI', () => {
     expect(before.tiles[index]).not.toBe(TILE.VOID);
   });
 
-  test('browser Import Layout applies the chosen file @area:standalone', async ({
+  test('browser Import Layout, through More, applies the chosen file @area:standalone', async ({
     page,
     standalone,
   }) => {
@@ -197,12 +246,14 @@ test.describe('Standalone / UI', () => {
 
     try {
       await enterEditMode(page.mainFrame());
-      // The toolbar's Import Layout opens the browser's file picker; answer it
-      // the way a user does.
+      // More's Import Layout opens the browser's file picker; answer it the way
+      // a user does. The menu is gone by then: the picker answers after it.
+      const menu = await openLayoutFileMenu(page);
       const [chooser] = await Promise.all([
         page.waitForEvent('filechooser'),
-        page.getByRole('button', { name: 'Import Layout', exact: true }).click(),
+        menu.getByRole('menuitem', { name: 'Import Layout' }).click(),
       ]);
+      await expect(page.getByRole('menu')).toHaveCount(0);
       await chooser.setFiles(tmpFile);
 
       // saveLayout is client→server and unrecorded by drainMessages (Seam A),

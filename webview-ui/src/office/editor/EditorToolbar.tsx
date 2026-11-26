@@ -41,7 +41,7 @@ import type {
 import { EditTool } from '../types.js';
 import { getWallSetCount, getWallSetPreviewSprites } from '../wallTiles.js';
 import { sectionKindOf } from './editorState.js';
-import { LayoutFileButtons } from './LayoutFileButtons.js';
+import { LayoutFileMenu } from './LayoutFileMenu.js';
 import type { SectionKind } from './tileSections.js';
 
 /** Synthetic category id used to show the carpet sub-panel inside the Furniture tab. */
@@ -327,7 +327,7 @@ export function EditorToolbar({
           onClick={() => onToolChange(EditTool.ERASE)}
           title="Erase tiles to void"
         />
-        <LayoutFileButtons getLayout={getLayout} onImportFile={onImportLayout} />
+        <LayoutFileMenu getLayout={getLayout} onImportFile={onImportLayout} />
       </div>
 
       {/* Sub-panel: Floor tiles — stacked bottom-to-top via column-reverse */}
