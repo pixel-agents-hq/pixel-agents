@@ -188,7 +188,7 @@ interface ExtensionMessageState {
    *  pending install from a failed one, per provider — A's status is never a verdict on B's install. */
   hooksStatusSeq: Record<string, number>;
   /** Per provider, the consent copy its hooksStatus carries (the provider's own, the terms the Intro's ask shows):
-   *  what the Settings switch confirms with before turning the hooks on. Absent until a status carrying it arrived. */
+   *  what the Settings switch offers behind its Read more. Absent until a status carrying it arrived. */
   hooksDisclosure: Record<string, { headline: string; disclosure: string }>;
   /** First-run consent ask (hooksConsentRequest). Non-null while the server waits on an answer; carries the provider
    *  and the server's exact disclosure copy, so the consent step renders the terms being approved with no client

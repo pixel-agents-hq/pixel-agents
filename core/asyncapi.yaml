@@ -1074,8 +1074,8 @@ components:
         is installed yet. Sent after the connect handshake and whenever the
         install state changes (consent granted, settings toggle, uninstall).
         Carries the provider's own consent copy (its consentDisclosure(), the
-        terms the Intro's ask shows), which the Settings switch confirms with
-        before turning the hooks on.
+        terms the Intro's ask shows), which the Settings switch offers behind
+        its Read more.
       type: object
       additionalProperties: false
       required: [type, providerId, installed]
@@ -1093,12 +1093,12 @@ components:
           type: boolean
         headline:
           type: string
-          description: The title the Settings switch's confirm shows.
+          description: The title of the terms behind the Settings switch's Read more.
         disclosure:
           type: string
           description: >-
-            What installing writes, what data moves and how to undo it, shown
-            before the user allows it (paragraphs split on blank lines).
+            What installing writes, what data moves and how to undo it, for
+            the user to read before allowing it (paragraphs split on blank lines).
 
     CliSignInStatus:
       description: |
@@ -1173,8 +1173,8 @@ components:
           type: string
           description: >-
             What installing writes, what data moves and how to undo it — the
-            provider's own copy, shown before the user confirms (paragraphs
-            split on blank lines).
+            provider's own copy, behind the Settings switch's Read more
+            (paragraphs split on blank lines).
         error:
           type: string
           description: Why the last change failed (sent to the asker only).
@@ -1239,7 +1239,7 @@ components:
         the MCP, `declined` = they don't) and whether it is read-only (agents
         may list and read, nothing else). Sent on connect and broadcast after
         every change, privileged connections of a server that offers the MCP
-        only. Carries the disclosure the Settings switch confirms with.
+        only. Carries the disclosure behind the Settings switch's Read more.
       type: object
       additionalProperties: false
       required: [type, consent, readOnly, headline, disclosure]
@@ -2300,9 +2300,9 @@ components:
 
     SetUsageBridgeEnabled:
       description: |
-        Settings → Usage Bars: install the provider's usage bridge (the user
-        confirmed its disclosure — this is the consent) or restore the user's
-        settings. Answered with `usageBridgeStatus`.
+        Settings → Usage Bars: install the provider's usage bridge (the
+        switch, its disclosure behind Read more beside it — this is the
+        consent) or restore the user's settings. Answered with `usageBridgeStatus`.
       type: object
       additionalProperties: false
       required: [type, providerId, enabled]
@@ -2456,8 +2456,8 @@ components:
 
     SetOfficeMcpEnabled:
       description: |
-        Settings → Pixel Office MCP: on (the user confirmed its disclosure —
-        this is the grant) or off (a decline: every running agent's access is
+        Settings → Pixel Office MCP: on (the switch, its disclosure behind
+        Read more beside it — this is the grant) or off (a decline: every running agent's access is
         revoked at once). Answered with an `officeMcpStatus` broadcast.
       type: object
       additionalProperties: false

@@ -121,7 +121,7 @@ describe('clientMessageHandler: hooks consent flow', () => {
     });
 
     // An office past its Intro has no hooksConsentRequest to read the terms
-    // from, and the Settings switch confirms with them before turning on: the
+    // from, and the Settings switch offers them behind its Read more: the
     // status carries the provider's own copy, so no client copy can drift.
     it("the hooks status carries the provider's headline and disclosure, the Intro long answered", async () => {
       answer('never');
