@@ -611,8 +611,6 @@ export const SETTING_CATEGORY: Readonly<Record<string, SettingsCategoryId>> = {
   'Play the Tutorial': 'help',
   'Replay the Intro': 'help',
   'Open Sessions Folder': 'help',
-  'Export Layout': 'help',
-  'Import Layout': 'help',
   'Debug View': 'help',
   Version: 'help',
 };

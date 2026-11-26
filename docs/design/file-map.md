@@ -170,7 +170,7 @@ webview-ui/                          React 19 + Canvas UI (depends only on core/
       pages/ProviderPage.tsx         The provider's page ("Claude Code"): Instant Detection (Hooks) (pending/error from hooksStatus), Usage Bars
       pages/OfficeMcpPage.tsx        Pixel Office MCP: the MCP (confirm with its disclosure) and Read-only
       pages/ExternalAssetsPage.tsx   External assets: add (picker / typed path) and the list with remove
-      pages/HelpPage.tsx             Help: Play the Tutorial, Replay the Intro, Open Sessions Folder (VS Code), Export / Import Layout, Debug View, the version
+      pages/HelpPage.tsx             Help: Play the Tutorial, Replay the Intro, Open Sessions Folder (VS Code), Debug View, the version
     components/                      React UI (toolbars, modals, settings)
       BottomToolbar.tsx, ZoomControls.tsx, InfoModal.tsx,
       DebugView.tsx, ui/Button.tsx, ...
@@ -285,6 +285,7 @@ webview-ui/                          React 19 + Canvas UI (depends only on core/
         tileSections.ts              Re-exports core's layout/sections.ts: touching tiles of one material — sectionAt (flood fill), restyleSection (one edit), sectionStyleAt
         editorRenderState.ts         buildEditorRenderState: ghosts + selection for the renderer (pure)
         EditorToolbar.tsx
+        LayoutFileButtons.tsx        The tool row's Export Layout (the layout on screen: a download in the browser, `exportLayout.layout` to VS Code's save dialog) and Import Layout (the browser's file picker, else `importLayout`)
       layout/
         furnitureCatalog.ts          The webview's catalogue (core's, entries carrying sprites) in module state; activeCatalog()
         layoutSerializer.ts          layoutToFurnitureInstances (sprites, z order) + core's layoutSerializer bound to the catalogue

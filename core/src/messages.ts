@@ -1037,6 +1037,7 @@ export interface SetWatchAllSessions {
 
 export interface ExportLayout {
   type: 'exportLayout';
+  layout: Record<string, any>;
 }
 
 export interface ImportLayout {

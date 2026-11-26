@@ -4,6 +4,7 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 
 import type { StateAdapter } from '../../core/src/adapter.js';
+import { isRecord } from '../../core/src/isRecord.js';
 import type { Directory } from '../../core/src/messages.js';
 import { rosterPick } from '../../core/src/paletteUtils.js';
 import {
@@ -1192,9 +1193,10 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
           vscode.env.openExternal(vscode.Uri.file(projectDir));
         }
       } else if (message.type === 'exportLayout') {
-        const layout = readLayoutFromFile();
-        if (!layout) {
-          vscode.window.showWarningMessage('Pixel Agents: No saved layout to export.');
+        // The layout on screen, unsaved changes included, not the saved file.
+        const layout = message.layout as unknown;
+        if (!isRecord(layout)) {
+          vscode.window.showWarningMessage('Pixel Agents: No layout to export.');
           return;
         }
         const uri = await vscode.window.showSaveDialog({

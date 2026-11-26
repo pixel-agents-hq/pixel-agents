@@ -57,7 +57,6 @@ import { ToolOverlay } from './office/components/ToolOverlay.js';
 import { EditorState } from './office/editor/editorState.js';
 import { EditorToolbar } from './office/editor/EditorToolbar.js';
 import { OfficeState } from './office/engine/officeState.js';
-import { exportLayoutToFile } from './office/layout/exportLayout.js';
 import { isRotatable } from './office/layout/furnitureCatalog.js';
 import { migrateLayoutColors } from './office/layout/layoutSerializer.js';
 import { overlayProjection } from './office/projection.js';
@@ -625,9 +624,8 @@ function App() {
   const areasAvailable =
     (officeState.getLayout().areas?.length ?? 0) > 0 || areaDirectories.length > 0;
 
-  const handleExportLayout = useCallback(() => {
-    exportLayoutToFile(getOfficeState().getLayout());
-  }, []);
+  // Export Layout writes the layout on screen, unsaved changes included.
+  const getLayoutOnScreen = useCallback(() => getOfficeState().getLayout(), []);
 
   const handleImportLayout = useCallback(
     (file: File) => {
@@ -831,6 +829,8 @@ function App() {
                   onRenameArea={editor.handleRenameArea}
                   onAreaColorChange={editor.handleAreaColorChange}
                   onAreaMappingChange={handleAreaMappingChange}
+                  getLayout={getLayoutOnScreen}
+                  onImportLayout={handleImportLayout}
                 />
               );
             })()}
@@ -1211,8 +1211,6 @@ function App() {
                 ? () => transport.send({ type: 'replayIntro' })
                 : undefined,
               debugView: { on: isDebugMode, toggle: handleToggleDebugMode },
-              exportLayout: handleExportLayout,
-              importLayout: handleImportLayout,
               version: extensionVersion,
             },
           }}
