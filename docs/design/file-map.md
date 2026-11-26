@@ -164,7 +164,8 @@ webview-ui/                          React 19 + Canvas UI (depends only on core/
       settingsCategories.ts          SETTINGS_CATEGORIES: the categories as data (id, title(facts), exists?(facts), Page), `categoriesFor`
       settingsEnv.ts                 SettingsEnv: the office's state each page needs, one part per page (typed beside its page), and the pages' props
       rows.tsx                       The row primitives: SettingRow (the frame, `settings-row` + `data-name`), SwitchRow (pending, error, warning, server-owned terms behind a Read more), ChoiceRow, ActionRow
-      pages/GeneralPage.tsx          General: Sound Notifications and under it Chime Volume (a slider that saves and plays the chime once when it rests, SOUND_VOLUME_SETTLE_MS) and the three moments' switches (disabled while the master is off), Music Player, Show Areas, Display Headless as Ghosts (VS Code)
+      pages/GeneralPage.tsx          General: Music Player, Show Areas, Display Headless as Ghosts (VS Code)
+      pages/SoundPage.tsx            Sound: Sound Notifications and under it Chime Volume (a slider that saves and plays the chime once when it rests, SOUND_VOLUME_SETTLE_MS) and the three moments' switches (disabled while the master is off)
       pages/AgentsPage.tsx           Agents: Permission Mode, Watch All Sessions, the host's own Directories, Save Sent Files To, Always Show Labels
       pages/PermissionModeRow.tsx    Agents → Permission Mode: a ChoiceRow of the modes the host's CLI offers (`settingsLoaded.offeredPermissionModes`), a line explaining each, skip's with the warning sign; a choice sends `setPermissionMode`
       pages/ProviderPage.tsx         The provider's page ("Claude Code"): Instant Detection (Hooks) (the disclosure its hooksStatus carries behind Read more; on is the consent; pending/error from hooksStatus), Usage Bars (its disclosure behind Read more)

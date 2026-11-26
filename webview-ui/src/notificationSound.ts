@@ -92,7 +92,7 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-/** The chime's settings, re-rendering on every change (Settings → General). */
+/** The chime's settings, re-rendering on every change (Settings → Sound). */
 export function useSoundSettings(): SoundSettings {
   return useSyncExternalStore(subscribe, () => settings);
 }

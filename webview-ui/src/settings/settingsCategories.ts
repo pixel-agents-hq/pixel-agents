@@ -6,6 +6,7 @@ import { GeneralPage } from './pages/GeneralPage.js';
 import { HelpPage } from './pages/HelpPage.js';
 import { OfficeMcpPage } from './pages/OfficeMcpPage.js';
 import { ProviderPage } from './pages/ProviderPage.js';
+import { SoundPage } from './pages/SoundPage.js';
 import type { SettingsPageProps } from './settingsEnv.js';
 
 /**
@@ -39,6 +40,7 @@ export interface SettingsCategory {
 /** The Settings window's categories, in the order the side panel lists them. */
 export const SETTINGS_CATEGORIES: readonly SettingsCategory[] = [
   { id: 'general', title: () => 'General', Page: GeneralPage },
+  { id: 'sound', title: () => 'Sound', Page: SoundPage },
   { id: 'agents', title: () => 'Agents', Page: AgentsPage },
   // One per hook provider with something to configure; Claude Code is the only one.
   { id: 'claude-code', title: (facts) => facts.providerName, Page: ProviderPage },

@@ -204,7 +204,7 @@ webview-ui/                          React 19 + Canvas UI (depends only on core/
       settingsCategories.ts          SETTINGS_CATEGORIES: the categories as data (id, title, exists, Page)
       settingsEnv.ts                 What each page needs from App, one part per page
       rows.tsx                       SettingRow + the primitives: SwitchRow, ChoiceRow, ActionRow
-      pages/                         One file per category: General, Agents, Provider, OfficeMcp, ExternalAssets, Help
+      pages/                         One file per category: General, Sound, Agents, Provider, OfficeMcp, ExternalAssets, Help
       pages/PermissionModeRow.tsx    Agents → Permission Mode: ask / auto / skip, a line each
     officeMcp/                       The MCP in the office: agent edit status + undo bars, consent store
     pcShells/                        PC shells in the office: store, panels, Directory selector, close dialog
