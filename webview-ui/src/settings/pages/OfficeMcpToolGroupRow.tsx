@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 
 import type {
   OfficeMcpToolGroup,
+  OfficeMcpToolGroupLevel,
   OfficeMcpToolLevel,
   OfficeMcpToolState,
 } from '../../../../core/src/messages.js';
@@ -9,7 +10,7 @@ import { Button } from '../../components/ui/Button.js';
 import { PixelIcon } from '../../components/ui/PixelIcon.js';
 import { Switch } from '../../components/ui/Switch.js';
 import { SETTINGS_TOOLS_ARROW_SCALE } from '../../constants.js';
-import { type ChoiceOption, SettingRow } from '../rows.js';
+import { ChoiceButtons, type ChoiceOption, SettingRow } from '../rows.js';
 
 /** A tool group's three levels (docs/adr/0010). */
 const TOOL_LEVELS: ReadonlyArray<ChoiceOption<OfficeMcpToolLevel>> = [
@@ -18,8 +19,12 @@ const TOOL_LEVELS: ReadonlyArray<ChoiceOption<OfficeMcpToolLevel>> = [
   { value: 'full', label: 'Full' },
 ];
 
-/** What a group whose tools were switched by hand reads. */
-const CUSTOM_LABEL = 'Custom';
+/** What a group whose tools were switched by hand reads: lit, but no choice. */
+const CUSTOM_OPTION: ChoiceOption<OfficeMcpToolGroupLevel> = {
+  value: 'custom',
+  label: 'Custom',
+  inert: true,
+};
 
 /**
  * One tool group on the Pixel Office MCP page: its name and line, its level
@@ -52,30 +57,15 @@ export function OfficeMcpToolGroupRow({
         <>
           {/* The levels, and at the line's right end the way into the group's tools. */}
           <div className="flex items-center justify-between gap-8">
-            <div
-              role="radiogroup"
-              aria-label={group.title}
-              aria-describedby={`${id}-description`}
-              className="flex flex-wrap gap-4"
-            >
-              {TOOL_LEVELS.map((option) => (
-                <Button
-                  key={option.value}
-                  role="radio"
-                  aria-checked={option.value === group.level}
-                  variant={option.value === group.level ? 'active' : 'default'}
-                  size="sm"
-                  onClick={() => onLevel(option.value)}
-                >
-                  {option.label}
-                </Button>
-              ))}
-              {custom && (
-                <Button role="radio" aria-checked aria-disabled variant="active" size="sm">
-                  {CUSTOM_LABEL}
-                </Button>
-              )}
-            </div>
+            <ChoiceButtons<OfficeMcpToolGroupLevel>
+              name={group.title}
+              describedBy={`${id}-description`}
+              value={group.level}
+              options={custom ? [...TOOL_LEVELS, CUSTOM_OPTION] : TOOL_LEVELS}
+              onChange={(level) => {
+                if (level !== 'custom') onLevel(level);
+              }}
+            />
             <ToolsButton open={open} controls={`${id}-tools`} onToggle={() => setOpen(!open)} />
           </div>
           {open && (
