@@ -6,19 +6,23 @@ Pixel Agents can load art that did not ship with it: furniture, characters and p
 - **one furniture** — a single furniture's folder, its `manifest.json` and images, with no pack around it;
 - **one image** — a single character sheet (`char_N.png`) or pet sheet (`pet.png`).
 
-An external asset is **linked**: the office reads it where it lives on your machine, and never writes to it.
+An external asset is either:
+
+- **linked** — the office reads it where it lives on the machine it runs on, and never writes to it; or
+- **imported** — the office keeps its **own copy**, in `~/.pixel-agents/imported-assets/` on that machine (one folder per import), so it can come from any device: a phone, a laptop browsing a cloud office. Removing an imported asset deletes the copy.
 
 ## The External assets tab
 
 Open **Settings → External assets**.
 
+- **Import Asset** copies any of the three into the office. In the browser, drop files or a folder anywhere on the tab, or press **Files** (pick a manifest and its images, or one image) or **Folder** (pick a whole folder, where the browser offers it; phones often don't — pick its files instead). The files are sent from the device you hold, with a progress line, and the office checks them exactly as it checks a linked path: only an asset that loads is kept, anything else is refused with the reason in place, and nothing is kept. In VS Code, **Import** opens the picker (a file or a folder) and copies what you pick. An import named as an earlier one (its folder name, below) asks **Replace it?** first; **Replace** swaps the old copy for the new one.
 - **Link Asset** adds any of the three. In VS Code, **Add** opens a picker that takes a file or a folder (on Windows and Linux, where a dialog picks one or the other, it first asks which); in the browser (`npx pixel-agents`), type the full path on the host (`~/…` works) and press **Add**. What the path is is decided as it is added (see [What a path is](#what-a-path-is)); a path that is none of the three is refused, with the reason under the control, and nothing is saved. Its furniture appears in the layout editor's palette at once, its characters in the roster and its pets in the editor's Pets tab, in every office open on the host.
 - **Reload All Assets** reads every asset again, so an edit to your files reaches the office without a restart. Each entry has its own **Reload** too.
-- **Remove** forgets the entry. A linked asset's files stay exactly where they are. Furniture already placed from it shows as any furniture whose art is missing does.
+- **Remove** forgets the entry. A linked asset's files stay exactly where they are. An imported asset's copy is deleted — the tab says so and asks **Delete** first. Furniture already placed from it shows as any furniture whose art is missing does.
 
 Each entry shows:
 
-- its name (a folder's name; an image's folder and file, as `whiskers/pet.png`) and **full path**, and what it is: **linked pack**, **linked furniture** or **linked image**;
+- its name (a folder's name; an image's folder and file, as `whiskers/pet.png`) and **full path**, and what it is: **linked pack**, **linked furniture**, **linked image**, or **imported** pack, furniture or image;
 - **what it gave the office**: how many furniture (pieces, not their orientations or on/off states), characters and pets, and a row of thumbnails of them (`+N` when there are more);
 - **every problem the loader found** in it, one line each: a `manifest.json` that does not parse, an `interactive` block that was dropped (see below), an image of the wrong size for its manifest (or for a character or pet sheet), a missing image. The rest of the pack still loads. The same lines are written to the server's log;
 - **Loaded nothing** when it gave nothing, with why: **Not found** (its files were moved or deleted, an unmounted drive), **Not readable** (permissions), or **Nothing recognised** (a pack whose subfolders were emptied). An entry keeps its kind, decided when it was added: one whose files go away stays listed, saying so, until you remove it — put them back and press **Reload**.
@@ -26,6 +30,14 @@ Each entry shows:
 The list is saved in `~/.pixel-agents/config.json` (`externalAssets`) and loaded on every start, by VS Code and the standalone server alike. Asset directories saved by earlier versions are listed as linked packs. A view-only office (the standalone URL without its token) has no Settings: it sees the art, never the list, and cannot add or remove anything.
 
 Later furniture with the same `id` replaces earlier furniture (the built-ins come first, then the external assets in the order they were added). Characters (`char_N.png`) are worn after the character profiles, asset by asset.
+
+## Importing from another device
+
+The browser office imports by sending the files to the machine the office runs on, over the same server it talks to (`POST /api/external-assets/import`). Only an office opened with its token can do it — the same as sending a file to a terminal; a view-only office has no Import. One import is at most 50 MB and 2000 files.
+
+What is sent is decided like a linked path: loose files (a `manifest.json` with its images, or one `char_N.png` / `pet.png`), or one folder sent whole (a furniture's folder, a pet's folder, or a pack's folder holding `assets/…`). The folder the office keeps it in is named after the asset, in lower case with only letters, digits, `_` and `-`: a furniture by its manifest's `id`, a pack or a pet by the folder you sent, a loose character sheet by its file name (`char_4`). Sending an asset by a name already kept asks before replacing it.
+
+A path inside an import that would leave it (`..`, an absolute path, a drive letter, a backslash) refuses the whole import, as does a body that holds more or fewer bytes than its list says. In VS Code, a picked folder holding a symbolic link is refused: only plain files are copied.
 
 ## What a path is
 

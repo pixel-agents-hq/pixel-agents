@@ -59,6 +59,20 @@ export const TERMINAL_FILES_LOCATE_SUFFIX = '/locate';
  *  sending: a server refusing mid-upload reads as a network error in a browser. */
 export const TERMINAL_UPLOAD_MAX_BYTES = 100 * 1024 * 1024;
 
+// ── Imported assets ─────────────────────────────────────────
+// An imported asset (CONTEXT.md) is sent from the office's device to the
+// standalone server in one request: `POST <path>?token=<server token>`
+// (`&replace=1` on a confirmed replace), the body a one-line JSON list of the
+// files (`{"files":[{"path":"Chair/manifest.json","size":312},…]}`), a
+// newline, then each file's bytes in the list's order.
+export const EXTERNAL_ASSET_IMPORT_API_PATH = '/api/external-assets/import';
+/** The most bytes one import's files may hold together. The office checks it
+ *  before sending (a server refusing mid-upload reads as a network error in a
+ *  browser); the server refuses past it while receiving. */
+export const EXTERNAL_ASSET_IMPORT_MAX_BYTES = 50 * 1024 * 1024;
+/** The most files one import may hold. */
+export const EXTERNAL_ASSET_IMPORT_MAX_FILES = 2000;
+
 // ── PC shells ────────────────────────────────────────────────
 // A PC shell (CONTEXT.md → Interactive Furniture) is a terminal the office owns
 // that is not an agent. Its ids are its own, from here up: apart from every

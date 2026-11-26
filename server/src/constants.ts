@@ -249,6 +249,21 @@ export const CONFIG_FILE_NAME = 'config.json';
 // ── External assets ─────────────────────────────────────────
 /** Hex characters of an external asset's id (a hash of its origin and path). */
 export const EXTERNAL_ASSET_ID_HASH_CHARS = 12;
+/** The office's own copies of imported assets, one folder each, under the
+ *  persistence dir. Only the office writes here. */
+export const IMPORTED_ASSETS_DIRECTORY_NAME = 'imported-assets';
+/** An import is received and checked in a folder of this prefix inside the
+ *  imported-assets folder (so moving it into place is one rename), and an
+ *  import being replaced is set aside under the other while the new one moves in. */
+export const IMPORT_STAGING_PREFIX = '.incoming-';
+export const IMPORT_REPLACED_PREFIX = '.replaced-';
+/** The longest name an imported asset's folder gets. */
+export const IMPORTED_ASSET_NAME_MAX_LENGTH = 64;
+/** The most bytes an import's list of files may take, before its files. */
+export const EXTERNAL_ASSET_IMPORT_MAX_LIST_BYTES = 1024 * 1024;
+/** The longest relative path, and path segment, a file of an import may have. */
+export const EXTERNAL_ASSET_IMPORT_MAX_PATH_LENGTH = 1024;
+export const EXTERNAL_ASSET_IMPORT_MAX_SEGMENT_LENGTH = 255;
 
 // ── Usage bars (plan rate limits) ───────────────────────────
 /** The last usage report per provider, in the persistence dir (shared by both surfaces). */

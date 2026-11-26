@@ -542,6 +542,7 @@ export function handleClientMessage(
     }
 
     case 'addLinkedAsset':
+    case 'importExternalAsset':
     case 'removeExternalAsset':
     case 'reloadExternalAssets':
       // Shared with the VS Code adapter, which brings only its picker.

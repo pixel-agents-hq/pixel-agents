@@ -208,3 +208,28 @@ export function standaloneHandshakeVerdict(
   if (name === null || !allowedHostnames.has(name)) return 'untrusted-host';
   return 'privileged';
 }
+
+/** Why a privileged standalone HTTP request is refused: its status and error. */
+export interface StandaloneRequestRefusal {
+  status: 401 | 403;
+  error: string;
+}
+
+/**
+ * The gate of every standalone HTTP route that writes onto this machine (a
+ * file sent to a terminal, an imported asset): the privilege verdict above
+ * (the token under an allowed Host) and, on top, a same-origin request.
+ * Null when the request may go on.
+ */
+export function standaloneRequestRefusal(
+  request: { url: string | undefined; host: string | undefined; origin: string | undefined },
+  token: string,
+  allowedHostnames: ReadonlySet<string>,
+): StandaloneRequestRefusal | null {
+  const verdict = standaloneHandshakeVerdict(request.url, request.host, token, allowedHostnames);
+  if (verdict === 'bad-token') return { status: 401, error: 'unauthorized' };
+  if (verdict === 'untrusted-host' || !isAllowedWebSocketOrigin(request.origin, request.host)) {
+    return { status: 403, error: 'forbidden origin' };
+  }
+  return null;
+}

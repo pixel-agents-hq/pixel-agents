@@ -376,7 +376,7 @@ function parseAdapterSettings(raw: unknown): AdapterSettings {
 
 /** The kinds and origins an entry may have (the protocol's ExternalAssetKind / ExternalAssetOrigin). */
 const EXTERNAL_ASSET_KINDS: readonly ExternalAssetKind[] = ['pack', 'furniture', 'image'];
-const EXTERNAL_ASSET_ORIGINS: readonly ExternalAssetOrigin[] = ['linked'];
+const EXTERNAL_ASSET_ORIGINS: readonly ExternalAssetOrigin[] = ['linked', 'imported'];
 
 /** An external asset's id: the same for the same origin and path, so a list
  *  migrated on every read (until the next write) keeps its ids. */

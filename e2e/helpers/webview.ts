@@ -677,6 +677,7 @@ export const SETTING_CATEGORY: Readonly<Record<string, SettingsCategoryId>> = {
   'PC shells': 'pixel-office-mcp',
   Help: 'pixel-office-mcp',
   'Link Asset': 'external-assets',
+  'Import Asset': 'external-assets',
   'Replay the Intro': 'help',
   'Replay the Tutorial': 'help',
   'Open Sessions Folder': 'help',

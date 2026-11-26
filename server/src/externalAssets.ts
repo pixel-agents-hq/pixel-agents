@@ -14,11 +14,14 @@
  * furniture (a folder holding its manifest), one image (a character or pet
  * sheet) — detected once, when it is added (`detectExternalAsset`), and kept;
  * its origin says whose files they are (linked: the user's own, read in
- * place, never written). An entry whose files later go away or change shape
- * stays listed, with why it loaded nothing, until it is removed: its files
+ * place, never written; imported: the office's own copy, one folder per
+ * import in its imported-assets folder, deleted with the entry — see
+ * `importAsset` and externalAssetImport.ts). An entry whose files later go
+ * away or change shape stays listed, with why it loaded nothing, until it is removed: its files
  * may come back (an unmounted drive), and Reload reads them again.
  */
 
+import * as crypto from 'crypto';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -51,6 +54,14 @@ import {
   readConfig,
   writeConfig,
 } from './configPersistence.js';
+import { IMPORT_REPLACED_PREFIX, IMPORT_STAGING_PREFIX } from './constants.js';
+import {
+  copyIntoStaging,
+  importedAssetName,
+  importedAssetsDirectory,
+  importedFolderOf,
+  ImportRefused,
+} from './externalAssetImport.js';
 import { setExternalCharacterCount } from './paletteAssigner.js';
 
 /** The art external assets add to, as the office is sent it. */
@@ -251,6 +262,99 @@ function positions(from: number, count: number): number[] {
   return Array.from({ length: count }, (_, i) => from + i);
 }
 
+/** What an import came to: kept (its entry's id and the name its folder goes
+ *  by), refused (why, and the HTTP status a route answers it with), or a
+ *  collision with an earlier import of the same name (nothing kept: the
+ *  office asks, then sends it again as a confirmed replace). */
+export type ImportOutcome =
+  | { imported: { id: string; name: string } }
+  | { refused: string; status: ImportRefused['status'] }
+  | { collision: string };
+
+/** An import's asset, found in its staging folder. */
+interface FoundImport {
+  /** The folder that is moved into place (the staging folder, or the one
+   *  folder it holds). */
+  root: string;
+  kind: ExternalAssetKind;
+  /** An image's file, relative to `root`; null for a folder asset. */
+  file: string | null;
+  /** The folder it is kept under. */
+  name: string;
+}
+
+function folderNames(folder: string): string[] {
+  try {
+    return fs.readdirSync(folder);
+  } catch {
+    return [];
+  }
+}
+
+/** A furniture manifest's `id`, the name it goes by, when it has one. */
+function manifestId(folder: string): string | null {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(path.join(folder, MANIFEST), 'utf-8')) as {
+      id?: unknown;
+    };
+    return typeof parsed.id === 'string' ? parsed.id : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The asset an import's staging folder holds, by the same detection as a
+ * linked path: the staging folder itself (files sent loose) or the one
+ * folder it holds (a folder sent whole), and in either a lone character or
+ * pet sheet. Refused (422) when it is none of the three; the last reason
+ * found is the one told.
+ */
+async function findImport(staging: string): Promise<FoundImport> {
+  const roots = [staging];
+  const top = folderNames(staging);
+  if (top.length === 1 && isFolder(path.join(staging, top[0]))) {
+    roots.push(path.join(staging, top[0]));
+  }
+  let reason = `Nothing recognised: import ${THE_THREE_SHAPES}`;
+  for (const root of roots) {
+    let kind: ExternalAssetKind | null = null;
+    let file: string | null = null;
+    const shape = await detectExternalAsset(root);
+    if ('kind' in shape) {
+      kind = shape.kind;
+    } else {
+      // Detection speaks of linking; this is an import.
+      reason = shape.refused.replace(/^Nothing recognised: link /, 'Nothing recognised: import ');
+      const images = folderNames(root).filter(
+        (name) => imageKindOf(name) !== null && isFile(path.join(root, name)),
+      );
+      if (images.length === 1) {
+        const image = await detectExternalAsset(path.join(root, images[0]));
+        if ('kind' in image) [kind, file] = [image.kind, images[0]];
+        else reason = image.refused;
+      }
+    }
+    if (!kind) continue;
+    const character = file !== null && imageKindOf(file) === 'character';
+    let raw = root === staging ? '' : path.basename(root);
+    if (kind === 'furniture') raw = manifestId(root) ?? raw;
+    if (character && raw === '') raw = file!.replace(/\.png$/i, '');
+    const fallback = kind !== 'image' ? kind : character ? 'character' : 'pet';
+    return { root, kind, file, name: importedAssetName(raw, fallback) };
+  }
+  throw new ImportRefused(422, reason);
+}
+
+function exists(p: string): boolean {
+  try {
+    fs.lstatSync(p);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** A typed path as stored: `~` is the host's home, surrounding blanks dropped. */
 function normalizePath(typed: string): string {
   const trimmed = typed.trim();
@@ -360,12 +464,40 @@ export class ExternalAssets {
           await this.changed();
         });
         return true;
+      case 'importExternalAsset':
+        void (async () => {
+          const typed = typeof msg.path === 'string' ? msg.path : await this.surface.pick?.();
+          if (!typed || !typed.trim()) return;
+          const source = normalizePath(typed);
+          const outcome = await this.importAsset((staging) => copyIntoStaging(source, staging), {
+            replace: msg.replace === true,
+          });
+          if ('refused' in outcome) {
+            send({
+              type: 'externalAssetRejected',
+              path: typed,
+              reason: outcome.refused,
+              import: true,
+            });
+          } else if ('collision' in outcome) {
+            send({ type: 'externalAssetImportCollision', path: source, name: outcome.collision });
+          }
+        })().catch((err: unknown) => console.error('[Pixel Agents] External asset import:', err));
+        return true;
       case 'removeExternalAsset':
         this.enqueue(async () => {
           const cfg = readConfig();
           const entry = cfg.externalAssets.find((e) => e.id === msg.id);
           if (!entry) return;
-          // A linked asset is only forgotten: its files are the user's.
+          // A linked asset is only forgotten: its files are the user's. An
+          // imported one's copy goes with it: exactly its own folder, and
+          // only when that folder is inside the office's own.
+          if (entry.origin === 'imported') {
+            const folder = importedFolderOf(entry.path, importedAssetsDirectory());
+            if (folder) await fs.promises.rm(folder, { recursive: true, force: true });
+            else
+              console.warn(`[Pixel Agents] Not deleting ${entry.path}: outside the imports folder`);
+          }
           cfg.externalAssets = cfg.externalAssets.filter((e) => e !== entry);
           writeConfig(cfg);
           this.loads.delete(entry.id);
@@ -385,10 +517,111 @@ export class ExternalAssets {
     }
   }
 
+  /**
+   * Import one asset: `stage` puts its files into a staging folder made for
+   * it inside the office's imported-assets folder (received from a browser,
+   * or copied from the host); then, in turn with every other change, it is
+   * detected and loaded with the same code as a linked asset and moved into
+   * place with one rename only if it loads. A name an earlier import goes by
+   * is a collision unless `replace` says the office confirmed it: the old copy
+   * is set aside, the new one renamed in, the old one deleted. The staging
+   * folder is gone in every outcome, a thrown error included.
+   */
+  async importAsset(
+    stage: (staging: string) => Promise<void>,
+    opts: { replace: boolean },
+  ): Promise<ImportOutcome> {
+    const importsDir = importedAssetsDirectory();
+    await fs.promises.mkdir(importsDir, { recursive: true });
+    const staging = await fs.promises.mkdtemp(path.join(importsDir, IMPORT_STAGING_PREFIX));
+    try {
+      await stage(staging);
+      return await this.run(() => this.keepImport(staging, importsDir, opts.replace));
+    } catch (err) {
+      if (err instanceof ImportRefused) {
+        console.log(`[Pixel Agents] External asset import refused: ${err.reason}`);
+        return { refused: err.reason, status: err.status };
+      }
+      throw err;
+    } finally {
+      await fs.promises.rm(staging, { recursive: true, force: true });
+    }
+  }
+
+  private async keepImport(
+    staging: string,
+    importsDir: string,
+    replace: boolean,
+  ): Promise<ImportOutcome> {
+    const found = await findImport(staging);
+    const assetPath = found.file ? path.join(found.root, found.file) : found.root;
+    const load = await loadExternalAsset({ kind: found.kind, path: assetPath });
+    if (isEmpty(load)) {
+      throw new ImportRefused(422, load.problems.join('; ') || NOTHING_RECOGNISED[found.kind]);
+    }
+
+    const dest = path.join(importsDir, found.name);
+    const cfg = readConfig();
+    const ownsDest = (e: ExternalAssetEntry): boolean =>
+      e.origin === 'imported' && importedFolderOf(e.path, importsDir) === dest;
+    const onDisk = exists(dest);
+    if ((onDisk || cfg.externalAssets.some(ownsDest)) && !replace) {
+      return { collision: found.name };
+    }
+    if (onDisk) {
+      // Never a moment with neither copy: the old one is set aside, the new
+      // one renamed in (the old one back if that fails), then the old deleted.
+      const aside = path.join(
+        importsDir,
+        `${IMPORT_REPLACED_PREFIX}${crypto.randomBytes(6).toString('hex')}`,
+      );
+      await fs.promises.rename(dest, aside);
+      try {
+        await fs.promises.rename(found.root, dest);
+      } catch (err) {
+        await fs.promises.rename(aside, dest);
+        throw err;
+      }
+      await fs.promises.rm(aside, { recursive: true, force: true });
+    } else {
+      await fs.promises.rename(found.root, dest);
+    }
+
+    const entryPath = found.file ? path.join(dest, found.file) : dest;
+    const entry: ExternalAssetEntry = {
+      id: externalAssetId('imported', entryPath),
+      kind: found.kind,
+      origin: 'imported',
+      path: entryPath,
+    };
+    // A replace keeps the earlier import's place in the list.
+    const at = cfg.externalAssets.findIndex(ownsDest);
+    for (const old of cfg.externalAssets.filter(ownsDest)) this.loads.delete(old.id);
+    const others = cfg.externalAssets.filter((e) => !ownsDest(e));
+    others.splice(at === -1 ? others.length : at, 0, entry);
+    cfg.externalAssets = others;
+    writeConfig(cfg);
+    this.loads.delete(entry.id);
+    console.log(`[Pixel Agents] External asset imported: ${entryPath}`);
+    await this.changed();
+    return { imported: { id: entry.id, name: found.name } };
+  }
+
+  /** Run a change in turn with the others; its result, or its error, to the caller. */
+  private run<T>(change: () => Promise<T>): Promise<T> {
+    const result = this.queue.then(change);
+    this.queue = result.then(
+      () => undefined,
+      (err: unknown) => {
+        // A refused import is an answer, told to its caller; anything else is a fault.
+        if (!(err instanceof ImportRefused)) console.error('[Pixel Agents] External assets:', err);
+      },
+    );
+    return result;
+  }
+
   private enqueue(change: () => Promise<void>): void {
-    this.queue = this.queue
-      .then(change)
-      .catch((err: unknown) => console.error('[Pixel Agents] External assets:', err));
+    this.run(change).catch(() => undefined);
   }
 
   /** After a change: compose, then tell every office the art and the list. */

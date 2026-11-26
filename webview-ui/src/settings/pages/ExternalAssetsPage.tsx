@@ -11,7 +11,9 @@ import { isBrowserRuntime } from '../../runtime.js';
 import { transport } from '../../transport/index.js';
 import { ActionRow, SettingRow } from '../rows.js';
 import type { SettingsPageProps } from '../settingsEnv.js';
+import { BrowserImportRow, HostImportRow, ImportDropZone } from './ExternalAssetImport.js';
 import { ExternalAssetThumbnails } from './ExternalAssetThumbnails.js';
+import { useBrowserImport } from './useBrowserImport.js';
 
 /** External assets' part of the office. */
 export interface ExternalAssetsEnv {
@@ -25,9 +27,13 @@ const KIND_LABEL: Record<ExternalAssetKind, string> = {
   furniture: 'furniture',
   image: 'image',
 };
-const ORIGIN_LABEL: Record<ExternalAssetOrigin, string> = { linked: 'linked' };
+const ORIGIN_LABEL: Record<ExternalAssetOrigin, string> = {
+  linked: 'linked',
+  imported: 'imported',
+};
 const ORIGIN_MEANS: Record<ExternalAssetOrigin, string> = {
   linked: 'Read where it lives on the host; removing it only forgets it, the files stay.',
+  imported: "The office's own copy on the host; removing it deletes the copy.",
 };
 
 /** What Link Asset takes: the three shapes, said once for both adds. */
@@ -46,7 +52,8 @@ function useAddRefusal(): [Refusal | null, () => void] {
   useEffect(
     () =>
       transport.onMessage((msg) => {
-        if (msg.type === 'externalAssetRejected') {
+        // An import's refusal is the Import row's.
+        if (msg.type === 'externalAssetRejected' && !msg.import) {
           setRefusal({ path: msg.path, reason: msg.reason });
         }
       }),
@@ -56,7 +63,10 @@ function useAddRefusal(): [Refusal | null, () => void] {
 }
 
 /**
- * External assets: art the user added beyond the built-ins. An Add control
+ * External assets: art the user added beyond the built-ins. An Import control
+ * (the browser: files or a folder from this device, picked or dropped
+ * anywhere on the tab; VS Code: the host's picker), copied for the office to
+ * keep. An Add control
  * (VS Code: the host's picker, a file or a folder; the browser has no picker
  * for the host's disk, so it takes a typed path), a Reload for all, and one
  * entry per asset: its full path, what it is (pack, furniture, image), what it
@@ -67,8 +77,10 @@ function useAddRefusal(): [Refusal | null, () => void] {
 export function ExternalAssetsPage({ env }: SettingsPageProps) {
   const { assets } = env.externalAssets;
   const [refusal, clearRefusal] = useAddRefusal();
+  const importer = useBrowserImport();
   return (
-    <>
+    <ImportDropZone importer={isBrowserRuntime ? importer : null}>
+      {isBrowserRuntime ? importer && <BrowserImportRow importer={importer} /> : <HostImportRow />}
       {isBrowserRuntime ? (
         <AddByPathRow refusal={refusal} clearRefusal={clearRefusal} />
       ) : (
@@ -98,7 +110,7 @@ export function ExternalAssetsPage({ env }: SettingsPageProps) {
       ) : (
         assets.map((asset) => <AssetEntry key={asset.id} asset={asset} />)
       )}
-    </>
+    </ImportDropZone>
   );
 }
 
@@ -131,6 +143,9 @@ function AssetEntry({ asset }: { asset: ExternalAsset }) {
   const parts = asset.path.split(/[/\\]/).filter(Boolean);
   const name = parts.slice(asset.kind === 'image' ? -2 : -1).join('/') || asset.path;
   const counts = countsText(asset);
+  // Removing an import deletes the office's copy: said first, then done.
+  const [confirming, setConfirming] = useState(false);
+  const remove = () => transport.send({ type: 'removeExternalAsset', id: asset.id });
   return (
     <SettingRow
       name={name}
@@ -151,7 +166,7 @@ function AssetEntry({ asset }: { asset: ExternalAsset }) {
           <Button
             size="sm"
             aria-label={`Remove ${name}`}
-            onClick={() => transport.send({ type: 'removeExternalAsset', id: asset.id })}
+            onClick={() => (asset.origin === 'imported' ? setConfirming(true) : remove())}
           >
             Remove
           </Button>
@@ -172,6 +187,25 @@ function AssetEntry({ asset }: { asset: ExternalAsset }) {
               <span className="text-status-error">Loaded nothing</span>
             )}
           </div>
+          {confirming && (
+            <div
+              role="alert"
+              data-testid="external-asset-remove-confirm"
+              className="flex flex-wrap items-center gap-6 text-sm"
+            >
+              <span className="leading-snug">
+                Removing it deletes the office&apos;s copy of {name}.
+              </span>
+              <span className="flex items-center gap-4">
+                <Button size="sm" variant="accent" onClick={remove}>
+                  Delete
+                </Button>
+                <Button size="sm" onClick={() => setConfirming(false)}>
+                  Cancel
+                </Button>
+              </span>
+            </div>
+          )}
           <ExternalAssetThumbnails asset={asset} />
           {asset.problems.length > 0 && (
             <ul className="m-0 pl-12 flex flex-col gap-2 text-sm text-warning leading-snug">
