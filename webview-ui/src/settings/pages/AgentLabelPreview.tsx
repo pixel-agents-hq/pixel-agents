@@ -20,7 +20,12 @@ import type {
   AgentLabelSetting,
   AgentLabelStatus,
 } from '../../../../core/src/agentLabelSetting.js';
-import { AGENT_LABEL_STATUSES } from '../../../../core/src/agentLabelSetting.js';
+import {
+  AGENT_LABEL_PARTS,
+  AGENT_LABEL_SIZES,
+  AGENT_LABEL_STATUSES,
+  DEFAULT_AGENT_LABEL,
+} from '../../../../core/src/agentLabelSetting.js';
 import { Button } from '../../components/ui/Button.js';
 import {
   BUBBLE_SITTING_OFFSET_PX,
@@ -149,6 +154,27 @@ function previewZoom(dpr: number): number {
   return Math.max(1, Math.round(LABEL_PREVIEW_ZOOM_DPR_FACTOR * dpr));
 }
 
+/** The resting sample's line where the rule gives it no label in `status`. */
+function noLabelNote(status: AgentLabelStatus): string {
+  return `No label at rest while ${SAMPLE_STATUS[status].label}.`;
+}
+/** Its line where the label it would show has no part to show. */
+const NOTHING_TO_SHOW_NOTE = 'The resting label has nothing to show.';
+/** Every line the resting sample can show, whatever the setting. */
+const EVERY_NOTE = [...AGENT_LABEL_STATUSES.map(noLabelNote), NOTHING_TO_SHOW_NOTE];
+
+/** The setting whose labels are the largest any setting gives: every part in
+ *  both forms, the largest size, a label at rest in every status and the
+ *  permission bubble on (a label standing on it stands highest). The preview's
+ *  room is measured off the labels it gives, so no setting resizes it. */
+const LARGEST_AGENT_LABEL: AgentLabelSetting = {
+  ...DEFAULT_AGENT_LABEL,
+  resting: { statuses: [...AGENT_LABEL_STATUSES], parts: [...AGENT_LABEL_PARTS] },
+  hovered: { parts: [...AGENT_LABEL_PARTS] },
+  size: AGENT_LABEL_SIZES[AGENT_LABEL_SIZES.length - 1],
+  permissionBubble: true,
+};
+
 /** What a sample shows in one status: its facts, each form's label and bubble,
  *  and the line under the samples, if any. */
 function samplesIn(setting: AgentLabelSetting, status: AgentLabelStatus) {
@@ -171,8 +197,8 @@ function samplesIn(setting: AgentLabelSetting, status: AgentLabelStatus) {
       : null;
   const hoveredBubble = permission ? BUBBLE_PERMISSION_SPRITE : null;
   let note: string | null = null;
-  if (!resting) note = `No label at rest while ${SAMPLE_STATUS[status].label}.`;
-  else if (resting.parts.length === 0) note = 'The resting label has nothing to show.';
+  if (!resting) note = noLabelNote(status);
+  else if (resting.parts.length === 0) note = NOTHING_TO_SHOW_NOTE;
   return {
     facts,
     note,
@@ -209,9 +235,11 @@ function labelFoot(
  * The preview, pinned at the top of the page while the rows under it scroll
  * (its own background and a rule under it): the samples, and the status
  * picker on one line. Where the resting sample shows no label, a line says so
- * where its label would stand. The samples' head room is reserved for the
- * tallest label (or line) the current setting gives in any status, so the
- * rows never move as the status changes.
+ * where its label would stand. Its size is fixed: each sample's head room and
+ * column are reserved for the largest label (or line) ANY setting gives in any
+ * status — measured off hidden copies of the office's own label under
+ * LARGEST_AGENT_LABEL — so neither the setting nor the status moves the
+ * samples or the rows under them.
  */
 export function AgentLabelPreview({ setting }: { setting: AgentLabelSetting }) {
   const [status, setStatus] = useState<AgentLabelStatus>('active');
@@ -230,40 +258,53 @@ export function AgentLabelPreview({ setting }: { setting: AgentLabelSetting }) {
   const { box, anchor } = stageBox(scene);
 
   const shown = samplesIn(setting, status);
-  const every = AGENT_LABEL_STATUSES.map((s) => samplesIn(setting, s));
-
-  // Each form's label height (the same in every status: the status changes
-  // its words and its dot, never its lines), measured off a hidden copy drawn
-  // for a status in which that form shows; and the resting sample's line, in
-  // its longest wording, which stands where its label would.
-  const sizers = FORMS.map((form) => every.find((sample) => sample[form].view));
-  const notes = every.map((sample) => sample.note).filter((note): note is string => !!note);
-  const longestNote = notes.reduce<string | null>(
-    (longest, note) => (longest && longest.length >= note.length ? longest : note),
-    null,
-  );
-  const sizerRefs = useRef<Array<HTMLElement | null>>([]);
-  const [heights, setHeights] = useState<number[]>([0, 0, 0]);
+  // The largest labels, one per status (the status changes the activity's
+  // words and the dot, so the widest is any of them), and every line.
+  const largest = AGENT_LABEL_STATUSES.map((s) => samplesIn(LARGEST_AGENT_LABEL, s));
+  const labelRefs = useRef<Array<HTMLElement | null>>([]);
+  const noteRefs = useRef<Array<HTMLElement | null>>([]);
+  const [room, setRoom] = useState({ labelWidth: 0, labelHeight: 0, noteHeight: 0 });
   useLayoutEffect(() => {
+    // Before the first paint, so the reserved room is there from the start.
     const measure = () => {
-      const next = [0, 1, 2].map((i) => sizerRefs.current[i]?.offsetHeight ?? 0);
-      setHeights((prev) => (prev.every((h, i) => h === next[i]) ? prev : next));
+      const most = (els: Array<HTMLElement | null>, of: (el: HTMLElement) => number) =>
+        Math.max(0, ...els.map((el) => (el ? of(el) : 0)));
+      const next = {
+        // Whole pixels, rounded up: a column a fraction narrower than its
+        // label would truncate it.
+        labelWidth: most(labelRefs.current, (el) => Math.ceil(el.getBoundingClientRect().width)),
+        labelHeight: most(labelRefs.current, (el) => Math.ceil(el.getBoundingClientRect().height)),
+        noteHeight: most(noteRefs.current, (el) => Math.ceil(el.getBoundingClientRect().height)),
+      };
+      setRoom((prev) =>
+        prev.labelWidth === next.labelWidth &&
+        prev.labelHeight === next.labelHeight &&
+        prev.noteHeight === next.noteHeight
+          ? prev
+          : next,
+      );
     };
     measure();
-    // The copies' boxes stay; a setting that changes what they hold resizes them.
+    // The copies never change; a font arriving late resizes them.
     const observer = new ResizeObserver(measure);
-    for (const el of sizerRefs.current) if (el) observer.observe(el);
+    for (const el of [...labelRefs.current, ...noteRefs.current]) if (el) observer.observe(el);
     return () => observer.disconnect();
   }, []);
-  // The head room each form needs over its stage in the status that needs most.
-  const headRoom = FORMS.map((form, i) =>
-    Math.max(
-      0,
-      form === 'resting' && longestNote ? heights[2] + LABEL_PREVIEW_NOTE_GAP_PX : 0,
-      ...every
-        .filter((sample) => sample[form].view)
-        .map((sample) => heights[i] - labelFoot(box, anchor, sample[form].bubble, scale)),
+  // The head room over the stage: the largest label standing where the office
+  // puts it in the status that lifts it most (on the permission bubble), or
+  // the longest line; the same for both samples.
+  const headRoom = Math.max(
+    0,
+    room.noteHeight + LABEL_PREVIEW_NOTE_GAP_PX,
+    ...largest.map(
+      (sample) => room.labelHeight - labelFoot(box, anchor, sample.hovered.bubble, scale),
     ),
+  );
+  // Each sample's column: its stage, the widest label, or the line's widest.
+  const columnWidth = Math.max(
+    (box.width * zoom) / dpr,
+    room.labelWidth,
+    LABEL_PREVIEW_NOTE_MAX_WIDTH_PX,
   );
 
   const drawing = { scene, typing, frame, zoom, dpr, redraw: `${sprites}/${catalog}` };
@@ -272,8 +313,10 @@ export function AgentLabelPreview({ setting }: { setting: AgentLabelSetting }) {
       data-testid="agent-label-preview"
       className="sticky top-0 z-2 bg-bg border-b-2 border-border"
     >
-      <div className="flex flex-wrap items-end justify-center gap-x-24 gap-y-8 px-12">
-        {FORMS.map((form, i) => (
+      {/* Side by side in both forms: where two columns do not fit (a phone)
+          both narrow alike and a long label truncates as the office's does. */}
+      <div className="flex items-end justify-center gap-x-24 px-12">
+        {FORMS.map((form) => (
           <Sample
             key={form}
             form={form}
@@ -281,7 +324,8 @@ export function AgentLabelPreview({ setting }: { setting: AgentLabelSetting }) {
             facts={shown.facts}
             bubble={shown[form].bubble}
             note={form === 'resting' ? shown.note : null}
-            headRoom={headRoom[i]}
+            headRoom={headRoom}
+            width={columnWidth}
             foot={labelFoot(box, anchor, shown[form].bubble, scale)}
             box={box}
             {...drawing}
@@ -306,32 +350,32 @@ export function AgentLabelPreview({ setting }: { setting: AgentLabelSetting }) {
           </Button>
         ))}
       </div>
-      {/* The hidden copies the head room is measured off: out of flow, out of
-          the accessibility tree, never seen. */}
+      {/* The hidden copies the room is measured off: out of flow, out of the
+          accessibility tree, never seen. */}
       <div aria-hidden="true" className="absolute left-0 top-0 w-0 h-0 overflow-hidden invisible">
-        {FORMS.map((form, i) => {
-          const sample = sizers[i];
-          return (
-            <div
-              key={form}
-              ref={(el) => {
-                sizerRefs.current[i] = el;
-              }}
-              className="w-max"
-            >
-              {sample?.[form].view && <AgentLabel view={sample[form].view} facts={sample.facts} />}
-            </div>
-          );
-        })}
-        <p
-          ref={(el) => {
-            sizerRefs.current[2] = el;
-          }}
-          className={NOTE_CLASS}
-          style={{ width: LABEL_PREVIEW_NOTE_MAX_WIDTH_PX }}
-        >
-          {longestNote}
-        </p>
+        {largest.map((sample, i) => (
+          <div
+            key={sample.facts.status}
+            ref={(el) => {
+              labelRefs.current[i] = el;
+            }}
+            className="w-max"
+          >
+            {sample.hovered.view && <AgentLabel view={sample.hovered.view} facts={sample.facts} />}
+          </div>
+        ))}
+        {EVERY_NOTE.map((note, i) => (
+          <p
+            key={note}
+            ref={(el) => {
+              noteRefs.current[i] = el;
+            }}
+            className={NOTE_CLASS}
+            style={{ width: LABEL_PREVIEW_NOTE_MAX_WIDTH_PX }}
+          >
+            {note}
+          </p>
+        ))}
       </div>
     </div>
   );
@@ -365,6 +409,7 @@ function Sample({
   bubble,
   note,
   headRoom,
+  width,
   foot,
   box,
   ...drawing
@@ -375,8 +420,11 @@ function Sample({
   bubble: SpriteData | null;
   /** The line saying why the sample shows no label, where its label would stand. */
   note: string | null;
-  /** The room kept over the stage for the label (CSS px), whatever the status. */
+  /** The room kept over the stage for the label (CSS px), whatever the setting and status. */
   headRoom: number;
+  /** Its column's width (CSS px), whatever the setting and status; narrower
+   *  where the page is, the label then truncating as the office's does. */
+  width: number;
   /** Where the label's foot stands, in CSS px below the stage's top. */
   foot: number;
   box: StageBox;
@@ -386,6 +434,7 @@ function Sample({
       data-testid="agent-label-preview-sample"
       data-form={form}
       className="flex flex-col items-center min-w-0 max-w-full"
+      style={{ width }}
     >
       {/* In flow over the stage, its foot where the office puts it. */}
       <div
@@ -395,7 +444,10 @@ function Sample({
         {view && (
           <div
             data-testid="agent-label-preview-label"
-            className="relative z-1 max-w-full"
+            // Its box no wider than the column: where the column is narrower
+            // than the label (a phone), the label's lines truncate as the
+            // office's do past its widest, never overflowing sideways.
+            className="relative z-1 max-w-full [&_[data-testid=agent-label-box]]:max-w-full"
             style={{ marginBottom: -foot }}
           >
             <AgentLabel view={view} facts={facts} />

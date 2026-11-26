@@ -3,6 +3,7 @@ import type { Locator } from '@playwright/test';
 import { expect, test } from '../../fixtures/standalone';
 import {
   isSwitchOn,
+  LABEL_PART_NAMES,
   LABEL_STATUS_ROWS,
   openSettings,
   openSettingsCategory,
@@ -265,5 +266,130 @@ test.describe('Standalone / agent label preview on a phone', () => {
       return false;
     });
     expect(overflows).toBe(false);
+  });
+});
+
+/**
+ * The preview's box, each sample's column and the first row's place, relative
+ * to the page's top, read in one go at the page's top (the window slides as
+ * it pops in, and a click further down scrolls the page).
+ */
+async function previewGeometry(labels: Locator) {
+  return labels.evaluate((el) => {
+    el.scrollTo(0, 0);
+    const page = el.getBoundingClientRect();
+    const box = (node: Element | null) => {
+      if (!node) throw new Error('no such element on the page');
+      const r = node.getBoundingClientRect();
+      const round = (v: number) => Math.round(v * 10) / 10;
+      return {
+        x: round(r.x - page.x),
+        y: round(r.y - page.y),
+        width: round(r.width),
+        height: round(r.height),
+      };
+    };
+    return {
+      preview: box(el.querySelector('[data-testid="agent-label-preview"]')),
+      samples: [...el.querySelectorAll('[data-testid="agent-label-preview-sample"]')].map(box),
+      firstRow: box(el.querySelector('[data-testid="settings-row"]')),
+    };
+  });
+}
+
+/** Tick exactly `parts` in a form's parts row, on the open Agent Labels page. */
+async function chooseParts(labels: Locator, row: string, parts: readonly string[]): Promise<void> {
+  const group = labels.getByRole('group', { name: row, exact: true });
+  for (const part of LABEL_PART_NAMES) {
+    const box = group.getByRole('button', { name: part, exact: true });
+    const on = parts.includes(part);
+    if ((await box.getAttribute('aria-pressed')) !== String(on)) await box.click();
+    await expect(box).toHaveAttribute('aria-pressed', String(on));
+  }
+}
+
+async function chooseSize(labels: Locator, size: string): Promise<void> {
+  const option = settingsRow(labels, 'Label Size').getByRole('radio', { name: size, exact: true });
+  await option.click();
+  await expect(option).toHaveAttribute('aria-checked', 'true');
+}
+
+/**
+ * The preview keeps one size and the rows one place whatever is changed:
+ * each status, each size, every part or one, the permission bubble on or off,
+ * the resting label off (its line showing).
+ */
+async function expectFixedSize(labels: Locator): Promise<void> {
+  for (const status of LABEL_STATUS_ROWS) await restIn(labels, status, true);
+  await chooseSize(labels, 'Large');
+  await previewStatus(labels, 'Permission Request').click();
+  const fixed = await previewGeometry(labels);
+  expect(fixed.samples).toHaveLength(2);
+  const same = async (what: string) =>
+    expect(await previewGeometry(labels), `the preview moved: ${what}`).toEqual(fixed);
+
+  for (const status of LABEL_STATUS_ROWS) {
+    await previewStatus(labels, status).click();
+    await same(`status ${status}`);
+  }
+  await previewStatus(labels, 'Permission Request').click();
+  for (const size of ['Small', 'Normal', 'Large']) {
+    await chooseSize(labels, size);
+    await same(`size ${size}`);
+  }
+  const bubble = settingsSwitch(labels, 'Permission Bubble');
+  await bubble.click();
+  await expect(bubble).toHaveAttribute('aria-checked', 'false');
+  await same('the permission bubble off');
+  await bubble.click();
+  await expect(bubble).toHaveAttribute('aria-checked', 'true');
+  for (const only of [['Status Dot'], ['Activity'], ['Context Gauge']]) {
+    await chooseParts(labels, 'Resting Parts', only);
+    await chooseParts(labels, 'Hovered Parts', only);
+    await same(`only ${only[0]}`);
+  }
+  await chooseSize(labels, 'Small');
+  await same('only the gauge, small');
+  await restIn(labels, 'Permission Request', false);
+  await expect(labels.getByTestId('agent-label-preview-note')).toBeVisible();
+  await same('the resting label off');
+}
+
+test.describe('Standalone / agent label preview, fixed size', () => {
+  test('no label setting and no status resizes the preview or moves its samples and the rows @area:standalone', async ({
+    page,
+    standalone,
+  }) => {
+    void standalone;
+    const labels = await openSettings(page, 'agent-labels');
+    await expectFixedSize(labels);
+
+    // Its columns hold the largest label whole: nothing truncated at the largest size.
+    for (const status of LABEL_STATUS_ROWS) await restIn(labels, status, true);
+    await chooseParts(labels, 'Resting Parts', LABEL_PART_NAMES);
+    await chooseParts(labels, 'Hovered Parts', LABEL_PART_NAMES);
+    await chooseSize(labels, 'Large');
+    for (const status of LABEL_STATUS_ROWS) {
+      await previewStatus(labels, status).click();
+      const cut = await labels.evaluate((el) =>
+        [...el.querySelectorAll('[data-testid="agent-label-preview-label"] span')].some(
+          (span) => span.scrollWidth > span.clientWidth + 1,
+        ),
+      );
+      expect(cut, `a label truncated in ${status}`).toBe(false);
+    }
+  });
+});
+
+test.describe('Standalone / agent label preview, fixed size on a phone', () => {
+  test.use({ hasTouch: true, isMobile: true, standaloneOptions: { viewport: PHONE } });
+
+  test('in the phone form too, the preview keeps one size whatever the setting @area:mobile', async ({
+    page,
+    standalone,
+  }) => {
+    void standalone;
+    const labels = await openSettings(page, 'agent-labels');
+    await expectFixedSize(labels);
   });
 });
