@@ -53,15 +53,25 @@ import type { Pane } from './terminalPanes.js';
 import { prefersReducedMotion } from './usePresence.js';
 
 /**
+ * Whether this office runs terminals for the agents it launches: VS Code
+ * always (its integrated terminals; the server never sends
+ * `terminalAvailability` there), standalone when its server says so (not
+ * under `--no-terminal`, nor for a read-only office).
+ */
+export function officeRunsTerminals(terminalAvailable: boolean): boolean {
+  return !isBrowserRuntime || terminalAvailable;
+}
+
+/**
  * A Headless agent is one the office adopted from outside (`claude -p`, a session
  * picked up by Watch All Sessions) and therefore has no terminal to focus. Its
- * character renders translucent so it reads as untouchable at a glance.
+ * character can render translucent so it reads as untouchable at a glance.
  *
- * Standalone is exempt: that adapter has no terminals at all, so every agent
- * would qualify and the cue would distinguish nothing.
+ * Only where the office runs terminals: in one that runs none, every agent is
+ * adopted, so the cue would distinguish nothing and no agent is headless.
  */
-const isHeadlessAgent = (isExternal: boolean | undefined): boolean =>
-  isExternal === true && !isBrowserRuntime;
+const isHeadlessAgent = (isExternal: boolean | undefined, runsTerminals: boolean): boolean =>
+  isExternal === true && runsTerminals;
 
 export interface SubagentCharacter {
   id: number;
@@ -406,6 +416,9 @@ export function useExtensionMessages(
     // statuses, sub-agents — is dropped for the replay that follows the
     // snapshot to rebuild. Live sub-agents return on the spot they left.
     let resyncPending = false;
+    // Whether this office runs terminals (officeRunsTerminals): known before
+    // any agent arrives, since terminalAvailability precedes them on connect.
+    let runsTerminals = officeRunsTerminals(false);
     const resyncFromSnapshot = (os: OfficeState, incoming: number[]) => {
       for (const id of staleAgentIds(os.characters.keys(), incoming)) closeAgent(os, id);
       os.detachSubagentsForResync();
@@ -476,6 +489,7 @@ export function useExtensionMessages(
 
       if (msg.type === 'terminalAvailability') {
         setTerminalAvailable(msg.available as boolean);
+        runsTerminals = officeRunsTerminals(msg.available as boolean);
         setTerminalUnavailableReason((msg.reason as string | undefined) ?? null);
         return;
       }
@@ -589,7 +603,7 @@ export function useExtensionMessages(
           const ch = os.characters.get(id);
           if (ch && worktree) ch.worktree = worktree;
           os.setAgentNickname(id, msg.nickname as string | undefined);
-          if (isHeadlessAgent(msg.isExternal as boolean | undefined)) {
+          if (isHeadlessAgent(msg.isExternal as boolean | undefined, runsTerminals)) {
             os.setHeadless(id, true);
           }
         }
@@ -608,7 +622,7 @@ export function useExtensionMessages(
         const headlessAgents: Record<number, boolean> = {};
         for (const id of incoming) {
           noteDirectoryName(directoryNames[id]);
-          if (isHeadlessAgent(externalAgents[id])) headlessAgents[id] = true;
+          if (isHeadlessAgent(externalAgents[id], runsTerminals)) headlessAgents[id] = true;
         }
         // Order-independent restore: add agents now if the layout (and its seats)
         // is already built, otherwise buffer them for the next layoutLoaded.

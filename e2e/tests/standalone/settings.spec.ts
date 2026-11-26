@@ -38,7 +38,7 @@ const CATEGORIES = [
 const A_ROW_OF: Record<(typeof CATEGORIES)[number][0], string> = {
   general: 'Show Areas',
   sound: 'Sound Notifications',
-  agents: 'Watch All Sessions',
+  agents: 'Show Start Directory',
   'claude-code': 'Instant Detection (Hooks)',
   'pixel-office-mcp': 'Pixel Office MCP',
   'external-assets': 'Add Asset Directory',
@@ -119,15 +119,25 @@ test.describe('Standalone / Settings window', () => {
       'Chime Volume',
       ...SOUND_MOMENTS,
     ]);
+    // (The default layout has Areas, and this office runs terminals, so some
+    // of its agents can be headless.)
     const general = await openSettingsCategory(window, 'general');
-    // (The default layout has Areas; Display Headless as Ghosts is VS Code's.)
-    expect(await rowNames(general)).toEqual(['Show Areas']);
-
+    expect(await rowNames(general)).toEqual([
+      'Show Areas',
+      'Watch All Sessions',
+      'Display Headless as Ghosts',
+    ]);
     // A description is visible text under its name, not a hover title.
-    const agents = await openSettingsCategory(window, 'agents');
-    await expect(settingsRow(agents, 'Watch All Sessions')).toContainText(
+    await expect(settingsRow(general, 'Watch All Sessions')).toContainText(
       "Bring in sessions started anywhere on this machine, not only in the office's folders.",
     );
+    const agents = await openSettingsCategory(window, 'agents');
+    expect(await rowNames(agents)).toEqual([
+      'Permission Mode',
+      'Show Start Directory',
+      'Save Sent Files To',
+      'Always Show Labels',
+    ]);
 
     // Closed and opened again: back on Agents, the category left open.
     await closeSettings(page);
@@ -333,8 +343,8 @@ test.describe('Standalone / Settings window on a phone', () => {
     const agents = window.getByTestId('settings-page-agents');
     await expect(agents).toBeVisible();
     await expect(entries).toHaveCount(0);
-    await expect(settingsRow(agents, 'Watch All Sessions')).toContainText(
-      'Bring in sessions started anywhere on this machine',
+    await expect(settingsRow(agents, 'Show Start Directory')).toContainText(
+      'List the folder Pixel Agents was started in',
     );
 
     await window.getByRole('button', { name: 'Back', exact: true }).tap();

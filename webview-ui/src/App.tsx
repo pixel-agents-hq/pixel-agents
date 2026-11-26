@@ -39,7 +39,11 @@ import type { WorktreesListing } from './conversations/WorktreeList.js';
 import { useDirectoryEditor } from './hooks/useDirectoryEditor.js';
 import { useEditorActions } from './hooks/useEditorActions.js';
 import { useEditorKeyboard } from './hooks/useEditorKeyboard.js';
-import { type Directory, useExtensionMessages } from './hooks/useExtensionMessages.js';
+import {
+  type Directory,
+  officeRunsTerminals,
+  useExtensionMessages,
+} from './hooks/useExtensionMessages.js';
 import { useIntroTour } from './hooks/useIntroTour.js';
 import { useIsMobile } from './hooks/useIsMobile.js';
 import { useKeyboardViewport } from './hooks/useKeyboardViewport.js';
@@ -1152,10 +1156,17 @@ function App() {
           env={{
             general: {
               showAreas: areasAvailable ? { on: showAreas, toggle: onToggleShowAreas } : null,
-              ghostHeadlessAgents: {
-                on: ghostHeadlessAgents,
-                toggle: handleToggleGhostHeadlessAgents,
+              watchAllSessions: {
+                on: watchAllSessions,
+                toggle: () => {
+                  const newVal = !watchAllSessions;
+                  setWatchAllSessions(newVal);
+                  transport.send({ type: 'setWatchAllSessions', enabled: newVal });
+                },
               },
+              ghostHeadlessAgents: officeRunsTerminals(terminalAvailable)
+                ? { on: ghostHeadlessAgents, toggle: handleToggleGhostHeadlessAgents }
+                : null,
             },
             agents: {
               permissionMode: {
@@ -1164,14 +1175,6 @@ function App() {
                 choose: (mode) => {
                   setPermissionMode(mode);
                   transport.send({ type: 'setPermissionMode', mode });
-                },
-              },
-              watchAllSessions: {
-                on: watchAllSessions,
-                toggle: () => {
-                  const newVal = !watchAllSessions;
-                  setWatchAllSessions(newVal);
-                  transport.send({ type: 'setWatchAllSessions', enabled: newVal });
                 },
               },
               showHostDirectories: {

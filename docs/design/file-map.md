@@ -164,9 +164,9 @@ webview-ui/                          React 19 + Canvas UI (depends only on core/
       settingsCategories.ts          SETTINGS_CATEGORIES: the categories as data (id, title(facts), exists?(facts), Page), `categoriesFor`
       settingsEnv.ts                 SettingsEnv: the office's state each page needs, one part per page (typed beside its page), and the pages' props
       rows.tsx                       The row primitives: SettingRow (the frame, `settings-row` + `data-name`), SwitchRow (pending, error, warning, server-owned terms behind a Read more), ChoiceRow, ActionRow
-      pages/GeneralPage.tsx          General: Show Areas, Display Headless as Ghosts (VS Code)
+      pages/GeneralPage.tsx          General: Show Areas, Watch All Sessions, Display Headless as Ghosts (where the office runs terminals)
       pages/SoundPage.tsx            Sound: Music Player, Sound Notifications and under it, only while it is on, Chime Volume (a slider that saves and plays the chime once when it rests, SOUND_VOLUME_SETTLE_MS; a move still settling is saved when the row leaves) and the three moments' switches
-      pages/AgentsPage.tsx           Agents: Permission Mode, Watch All Sessions, the host's own Directories, Save Sent Files To, Always Show Labels
+      pages/AgentsPage.tsx           Agents: Permission Mode, the host's own Directories, Save Sent Files To, Always Show Labels
       pages/PermissionModeRow.tsx    Agents → Permission Mode: a ChoiceRow of the modes the host's CLI offers (`settingsLoaded.offeredPermissionModes`), a line explaining each, skip's with the warning sign; a choice sends `setPermissionMode`
       pages/ProviderPage.tsx         The provider's page ("Claude Code"): Instant Detection (Hooks) (the disclosure its hooksStatus carries behind Read more; on is the consent; pending/error from hooksStatus), Usage Bars (its disclosure behind Read more)
       pages/OfficeMcpPage.tsx        Pixel Office MCP: the MCP (its disclosure behind Read more) and Read-only
