@@ -278,6 +278,70 @@ describe('configPersistence: areas', () => {
       expect(cfg.standalone).not.toHaveProperty('bypassPermissions');
     });
 
+    describe('the stored sound setting', () => {
+      const writeSound = (sound: unknown) => {
+        const configDir = path.join(tempHome, '.pixel-agents');
+        fs.mkdirSync(configDir, { recursive: true });
+        fs.writeFileSync(
+          path.join(configDir, 'config.json'),
+          JSON.stringify({ vscode: {}, standalone: { sound } }),
+          'utf-8',
+        );
+      };
+      const DEFAULTS = {
+        volume: 50,
+        turnDone: true,
+        waitingForInput: true,
+        permissionRequest: true,
+      };
+
+      it('keeps the fields it has when one is missing, the missing one at its default', () => {
+        writeSound({ volume: 20, turnDone: false, waitingForInput: false });
+        expect(readConfig().standalone.sound).toEqual({
+          volume: 20,
+          turnDone: false,
+          waitingForInput: false,
+          permissionRequest: true,
+        });
+      });
+
+      it('ignores a field it does not know, keeping the rest', () => {
+        writeSound({
+          volume: 20,
+          turnDone: false,
+          waitingForInput: true,
+          permissionRequest: false,
+          loud: true,
+        });
+        expect(readConfig().standalone.sound).toEqual({
+          volume: 20,
+          turnDone: false,
+          waitingForInput: true,
+          permissionRequest: false,
+        });
+      });
+
+      it.each([
+        ['a volume past the scale', { volume: 101 }, { volume: 50 }],
+        ['a fractional volume', { volume: 12.5 }, { volume: 50 }],
+        ['a moment that is not a boolean', { turnDone: 'yes' }, { turnDone: true }],
+      ])('reads %s as that field at its default, the others kept', (_what, bad, fallback) => {
+        const stored = {
+          volume: 20,
+          turnDone: false,
+          waitingForInput: false,
+          permissionRequest: false,
+        };
+        writeSound({ ...stored, ...bad });
+        expect(readConfig().standalone.sound).toEqual({ ...stored, ...fallback });
+      });
+
+      it('reads a setting that is not an object as the defaults', () => {
+        writeSound(70);
+        expect(readConfig().standalone.sound).toEqual(DEFAULTS);
+      });
+    });
+
     it('defaults the Directory tier to an empty list', () => {
       const cfg = readConfig();
       expect(cfg.directories).toEqual([]);

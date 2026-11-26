@@ -26,7 +26,7 @@ core/                                Protocol + interface definitions (zero runt
     agentLabel.ts                    agentLabelOf: Nickname, else character name, else Directory
     permissionMode.ts                The Permission mode: offeredPermissionModes, launchPermissions (provider's flags)
     pcShells.ts                      PC shells, pure: isPcShellId, pcShellName, the saved list
-    soundSetting.ts                  The sound setting (volume, moments): defaults + the ONE parser
+    soundSetting.ts                  The sound setting (volume, moments): defaults, wire check, stored read
     isRecord.ts, localId.ts          The JSON-object guard; newLocalId
     layout/                          The layout, pure, shared by editor and server (index.ts = barrel)
       types.ts, constants.ts         OfficeLayout, TileType, Direction, Seat; grid limits

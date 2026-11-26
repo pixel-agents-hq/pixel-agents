@@ -16,7 +16,7 @@ import {
   isPermissionMode,
   type PermissionMode,
 } from '../../core/src/permissionMode.js';
-import { DEFAULT_SOUND_SETTING, parseSoundSetting } from '../../core/src/soundSetting.js';
+import { DEFAULT_SOUND_SETTING, readSoundSetting } from '../../core/src/soundSetting.js';
 import { CONFIG_FILE_NAME, PIXEL_AGENTS_DIR } from './constants.js';
 
 export interface AdapterSettings {
@@ -311,7 +311,7 @@ function parseAdapterSettings(raw: unknown): AdapterSettings {
       typeof obj.soundEnabled === 'boolean'
         ? obj.soundEnabled
         : DEFAULT_ADAPTER_SETTINGS.soundEnabled,
-    sound: parseSoundSetting(obj.sound) ?? { ...DEFAULT_SOUND_SETTING },
+    sound: readSoundSetting(obj.sound),
     lastSeenVersion:
       typeof obj.lastSeenVersion === 'string'
         ? obj.lastSeenVersion
