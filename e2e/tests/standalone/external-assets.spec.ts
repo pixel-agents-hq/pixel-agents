@@ -159,4 +159,100 @@ test.describe('Standalone / External assets', () => {
       await expect(tab.getByText('No external assets yet.')).toBeVisible();
     });
   });
+  test.describe('imported from this device', () => {
+    test('a furniture picked from the device is imported, asked before it is replaced, in the palette, and deleted on remove @area:standalone', async ({
+      page,
+      standalone,
+    }) => {
+      // Somewhere on "the device": the browser sends the files, the server keeps a copy.
+      const picked = path.join(standalone.workspaceDir, 'device', 'chair');
+      writeFurniture(picked, 'E2E_CHAIR', 'E2E Chair');
+      const files = ['manifest.json', 'E2E_CHAIR.png'].map((f) => path.join(picked, f));
+      const kept = path.join(standalone.tmpHome, '.pixel-agents', 'imported-assets', 'e2e_chair');
+
+      const tab = await openSettings(page, 'external-assets');
+      await tab.getByTestId('external-asset-import-files').setInputFiles(files);
+
+      const entry = settingsRow(tab, 'e2e_chair');
+      await expect(entry).toBeVisible({ timeout: ASSET_LOAD_TIMEOUT_MS });
+      await expect(entry.getByText('imported furniture')).toBeVisible();
+      await expect(entry.getByTitle(kept, { exact: true })).toBeVisible();
+      await expect(entry.getByTestId('external-asset-thumbnail')).toHaveAttribute(
+        'title',
+        'E2E Chair',
+      );
+      expect(fs.existsSync(path.join(kept, 'manifest.json'))).toBe(true);
+
+      // The same name again: asked first, replaced on the yes.
+      await tab.getByTestId('external-asset-import-files').setInputFiles(files);
+      const collision = tab.getByTestId('external-asset-import-collision');
+      await expect(collision).toContainText('e2e_chair', { timeout: ASSET_LOAD_TIMEOUT_MS });
+      await collision.getByRole('button', { name: 'Replace', exact: true }).click();
+      await expect(tab.getByText('Imported e2e_chair.')).toBeVisible({
+        timeout: ASSET_LOAD_TIMEOUT_MS,
+      });
+      await expect(settingsRow(tab, 'e2e_chair')).toHaveCount(1);
+
+      // In the editor's palette.
+      await closeSettings(page);
+      await page.locator('button[title="Edit office layout"]').click();
+      await page.locator('button[title="Place furniture"]').click();
+      await page.getByRole('button', { name: 'Decor', exact: true }).click();
+      await expect(page.locator('button[title="E2E Chair"]')).toBeVisible();
+      await page.locator('button[title="Edit office layout"]').click();
+
+      // Removing it says the copy goes, then deletes it.
+      const again = await openSettings(page, 'external-assets');
+      await again.getByRole('button', { name: 'Remove e2e_chair', exact: true }).click();
+      const confirm = again.getByTestId('external-asset-remove-confirm');
+      await expect(confirm).toContainText("deletes the office's copy");
+      await confirm.getByRole('button', { name: 'Delete', exact: true }).click();
+      await expect(settingsRow(again, 'e2e_chair')).toHaveCount(0, {
+        timeout: ASSET_LOAD_TIMEOUT_MS,
+      });
+      await expect.poll(() => fs.existsSync(kept)).toBe(false);
+      // The device's files were only read.
+      expect(fs.existsSync(path.join(picked, 'manifest.json'))).toBe(true);
+    });
+
+    test('files that are no asset are refused with the reason, and nothing is kept @area:standalone', async ({
+      page,
+      standalone,
+    }) => {
+      const notes = path.join(standalone.workspaceDir, 'notes.txt');
+      fs.writeFileSync(notes, 'not art');
+
+      const tab = await openSettings(page, 'external-assets');
+      await tab.getByTestId('external-asset-import-files').setInputFiles(notes);
+      await expect(tab.getByTestId('external-asset-import-refusal')).toContainText(
+        'Nothing recognised',
+        { timeout: ASSET_LOAD_TIMEOUT_MS },
+      );
+      await expect(tab.getByText('No external assets yet.')).toBeVisible();
+      const imports = path.join(standalone.tmpHome, '.pixel-agents', 'imported-assets');
+      expect(fs.existsSync(imports) ? fs.readdirSync(imports) : []).toEqual([]);
+    });
+  });
+});
+
+const PHONE = { width: 390, height: 844 };
+
+test.describe('Standalone / External assets on a phone', () => {
+  test.use({ hasTouch: true, isMobile: true, standaloneOptions: { viewport: PHONE } });
+
+  test('a folder picked on the phone is imported and marked so @area:mobile', async ({
+    page,
+    standalone,
+  }) => {
+    const folder = path.join(standalone.workspaceDir, 'phone', 'Phone Lamp');
+    writeFurniture(folder, 'PHONE_LAMP', 'Phone Lamp');
+
+    const tab = await openSettings(page, 'external-assets');
+    await tab.getByTestId('external-asset-import-folder').setInputFiles(folder);
+
+    const entry = settingsRow(tab, 'phone_lamp');
+    await expect(entry).toBeVisible({ timeout: ASSET_LOAD_TIMEOUT_MS });
+    await expect(entry.getByText('imported furniture')).toBeVisible();
+    await expect(entry.getByText('1 furniture', { exact: true })).toBeAttached();
+  });
 });

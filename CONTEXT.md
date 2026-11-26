@@ -252,6 +252,10 @@ _Avoid_: custom asset, third-party asset, asset directory (a pack is only one of
 An external asset read from where it lives on the host. Removing it only forgets where it is; the user's files stay.
 _Avoid_: folder, source (that's what holds a piece's content)
 
+**Imported asset**:
+An external asset the office keeps its own copy of, added by dropping files onto the office from any device. Removing it deletes the copy.
+_Avoid_: upload (that's a file sent to a terminal)
+
 **Workshop**:
 The host's personal collection of furniture under construction, live in every office on that host as it changes. Furniture leaves the workshop by being promoted into the bundled set that ships with Pixel Agents.
 _Avoid_: sandbox, drafts, custom assets

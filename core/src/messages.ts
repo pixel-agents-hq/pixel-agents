@@ -55,6 +55,7 @@ export type ServerMessage =
   | UsageLimits
   | ExternalAssetsLoaded
   | ExternalAssetRejected
+  | ExternalAssetImportCollision
   | AreaMappingsLoaded
   | CardOrderLoaded
   | DirectoriesLoaded
@@ -115,6 +116,7 @@ export type ClientMessage =
   | ExportFile
   | OpenSessionsFolder
   | AddLinkedAsset
+  | ImportExternalAsset
   | RemoveExternalAsset
   | ReloadExternalAssets
   | SaveAreaMappings
@@ -704,7 +706,7 @@ export interface ExternalAsset {
 
 export type ExternalAssetKind = 'pack' | 'furniture' | 'image';
 
-export type ExternalAssetOrigin = 'linked';
+export type ExternalAssetOrigin = 'linked' | 'imported';
 
 export interface ExternalAssetCounts {
   furniture: number;
@@ -722,6 +724,13 @@ export interface ExternalAssetRejected {
   type: 'externalAssetRejected';
   path: string;
   reason: string;
+  import?: boolean;
+}
+
+export interface ExternalAssetImportCollision {
+  type: 'externalAssetImportCollision';
+  path: string;
+  name: string;
 }
 
 export interface AreaMappingsLoaded {
@@ -1136,6 +1145,12 @@ export interface OpenSessionsFolder {
 export interface AddLinkedAsset {
   type: 'addLinkedAsset';
   path?: string;
+}
+
+export interface ImportExternalAsset {
+  type: 'importExternalAsset';
+  path?: string;
+  replace?: boolean;
 }
 
 export interface RemoveExternalAsset {

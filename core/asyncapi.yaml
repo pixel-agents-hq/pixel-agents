@@ -140,6 +140,7 @@ components:
         - $ref: '#/components/schemas/UsageLimits'
         - $ref: '#/components/schemas/ExternalAssetsLoaded'
         - $ref: '#/components/schemas/ExternalAssetRejected'
+        - $ref: '#/components/schemas/ExternalAssetImportCollision'
         - $ref: '#/components/schemas/AreaMappingsLoaded'
         - $ref: '#/components/schemas/CardOrderLoaded'
         - $ref: '#/components/schemas/DirectoriesLoaded'
@@ -206,6 +207,7 @@ components:
         - $ref: '#/components/schemas/ExportFile'
         - $ref: '#/components/schemas/OpenSessionsFolder'
         - $ref: '#/components/schemas/AddLinkedAsset'
+        - $ref: '#/components/schemas/ImportExternalAsset'
         - $ref: '#/components/schemas/RemoveExternalAsset'
         - $ref: '#/components/schemas/ReloadExternalAssets'
         - $ref: '#/components/schemas/SaveAreaMappings'
@@ -1580,7 +1582,9 @@ components:
         An `addLinkedAsset` whose path is none of the three kinds (not found,
         not readable, a folder with nothing recognised, a file that is not a
         PNG, an image that is neither a character nor a pet sheet by its name
-        and size). To its sender alone; nothing was saved.
+        and size), or an `importExternalAsset` refused (any of those, an asset
+        that loads nothing, one too large or holding a link). To its sender
+        alone; nothing was saved or kept.
       type: object
       additionalProperties: false
       required: [type, path, reason]
@@ -1593,13 +1597,36 @@ components:
         reason:
           type: string
           description: Why it was refused, shown in place on the External assets tab.
+        import:
+          type: boolean
+          description: True when it refuses an `importExternalAsset` (shown on the Import row, not the Link row).
+
+    ExternalAssetImportCollision:
+      description: >-
+        An `importExternalAsset` of an asset named as an earlier import: nothing
+        was kept, and the office asks before replacing it (the same message
+        again with `path` and `replace: true`). To its sender alone.
+      type: object
+      additionalProperties: false
+      required: [type, path, name]
+      properties:
+        type:
+          const: externalAssetImportCollision
+        path:
+          type: string
+          description: The path on the host that was picked, to import again on a confirmed replace.
+        name:
+          type: string
+          description: The name both imports go by (the folder the office keeps the copy in).
 
     ExternalAssetOrigin:
       description: >-
         Where its files are: `linked`, read where they live on the host
-        (removing it forgets the entry, the files stay).
+        (removing it forgets the entry, the files stay); `imported`, the
+        office's own copy in its imported-assets folder under the Pixel Agents
+        home (removing it deletes the copy).
       type: string
-      enum: [linked]
+      enum: [linked, imported]
 
     ExternalAssetCounts:
       description: How many furniture (pieces, not their orientations and states), characters and pets it gave the office.
@@ -2923,11 +2950,37 @@ components:
           type: string
           description: Absolute path on the host (omitted in VS Code, where the picker asks).
 
+    ImportExternalAsset:
+      description: >-
+        Import an external asset: the office copies it into its own
+        imported-assets folder, validates the copy with the same detection and
+        loader as a linked asset, and keeps it only if it loads. The office's
+        picker path, VS Code's (a webview cannot reach an HTTP route): without
+        `path` the host's picker (a file or a folder) asks for it. A browser
+        imports from its own device through `POST /api/external-assets/import`
+        instead. Answered by `externalAssetsLoaded` and the office's art, to
+        every office; by `externalAssetRejected` to the sender alone when it is
+        refused; or by `externalAssetImportCollision` when an earlier import
+        goes by the same name and `replace` is not set.
+      type: object
+      additionalProperties: false
+      required: [type]
+      properties:
+        type:
+          const: importExternalAsset
+        path:
+          type: string
+          description: Absolute path on the host to copy (omitted to ask the picker).
+        replace:
+          type: boolean
+          description: A confirmed replace of the earlier import of the same name.
+
     RemoveExternalAsset:
       description: >-
         Remove an external asset by id. A linked asset is only forgotten: its
-        files stay where they are. Furniture already placed from it shows as
-        any furniture whose art is missing.
+        files stay where they are. An imported asset's copy is deleted.
+        Furniture already placed from it shows as any furniture whose art is
+        missing.
       type: object
       additionalProperties: false
       required: [type, id]

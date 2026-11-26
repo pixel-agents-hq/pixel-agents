@@ -20,6 +20,7 @@ import {
   WS_CLOSE_UNAUTHORIZED,
 } from './constants.js';
 import { applyReportedContext } from './contextUsage.js';
+import { registerExternalAssetRoutes } from './externalAssetRoutes.js';
 import type { ExternalAssets } from './externalAssets.js';
 import type { OfficeMcpFeature } from './mcp/composeOfficeMcp.js';
 import type { PcShellRegistry, PcShellView } from './pcShells.js';
@@ -164,6 +165,15 @@ export async function createHttpServer(options: HttpServerOptions): Promise<Http
     uploadDirectory: () => uploadDirectoryOf(options.store.getAdapter()),
     sourceDirectories: () => readConfig().directories.map((directory) => directory.path),
   });
+  // An imported asset's files, sent from the office's device (standalone: a
+  // VS Code webview cannot reach a route, it imports through the picker).
+  if (!options.embedded && options.externalAssets) {
+    registerExternalAssetRoutes(app, {
+      token: options.token,
+      allowedHostnames,
+      externalAssets: options.externalAssets,
+    });
+  }
 
   // ── Listen ──────────────────────────────────────────────────
 
