@@ -33,7 +33,7 @@ function fakeOffice(existing: number[] = []): ExistingAgentsOffice & {
 
 test('a restored agent gets its nickname; one already shown takes the snapshotâ€™s', () => {
   const os = fakeOffice([2]);
-  reconcileExistingAgents(os, [1, 2], {}, {}, true, [], {}, {}, { 1: 'reviewer' });
+  reconcileExistingAgents(os, [1, 2], {}, { nicknames: { 1: 'reviewer' } }, true, []);
   assert.equal(os.nicknames.get(1), 'reviewer');
   assert.ok(os.nicknames.has(2));
   assert.equal(os.nicknames.get(2), undefined);
@@ -42,6 +42,6 @@ test('a restored agent gets its nickname; one already shown takes the snapshotâ€
 test('buffered until the layout is ready, the nickname rides with the agent', () => {
   const os = fakeOffice();
   const pending: PendingAgent[] = [];
-  reconcileExistingAgents(os, [3], {}, {}, false, pending, {}, {}, { 3: 'scout' });
+  reconcileExistingAgents(os, [3], {}, { nicknames: { 3: 'scout' } }, false, pending);
   assert.equal(pending[0].nickname, 'scout');
 });

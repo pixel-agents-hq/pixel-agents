@@ -544,7 +544,7 @@ export function useExtensionMessages(
           const worktree = msg.worktree as AgentWorktree | undefined;
           const ch = os.characters.get(id);
           if (ch && worktree) ch.worktree = worktree;
-          if (ch) ch.nickname = msg.nickname as string | undefined;
+          os.setAgentNickname(id, msg.nickname as string | undefined);
           if (isHeadlessAgent(msg.isExternal as boolean | undefined)) {
             os.setHeadless(id, true);
           }
@@ -575,12 +575,14 @@ export function useExtensionMessages(
             os,
             incoming,
             meta,
-            directoryNames,
+            {
+              directoryNames,
+              headless: headlessAgents,
+              worktrees: (msg.worktrees || {}) as Record<number, AgentWorktree>,
+              nicknames: (msg.nicknames || {}) as Record<number, string>,
+            },
             layoutReadyRef.current,
             pendingAgents,
-            headlessAgents,
-            (msg.worktrees || {}) as Record<number, AgentWorktree>,
-            (msg.nicknames || {}) as Record<number, string>,
           )
         ) {
           saveAgentSeats(os);
