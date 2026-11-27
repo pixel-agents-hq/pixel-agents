@@ -148,13 +148,6 @@ export interface VisitOps {
     target: VisitTarget,
     opts: { stay: boolean; caller: number },
   ): VisitOutcome;
-  /**
-   * Where a visitor to agent `agentId` stands: the free walkable tile beside its
-   * seat, facing it, reachable from `visitorId`'s seat when that one has a
-   * seat. Null when the agent has no seat or nothing beside it qualifies.
-   * Resolves only — `visit` with the spot's tile sends a character there.
-   */
-  spotBesideAgent(agentId: number, visitorId?: number): VisitSpot | null;
 }
 
 /** Launching agents (launch_agent): a surface that can tell when its CLI joined. */

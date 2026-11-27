@@ -118,16 +118,6 @@ export function createVisitOps(facts: OfficeFacts): VisitOpsHandle {
       return { ok: true, spot: resolved.spot, stay };
     },
 
-    spotBesideAgent(agentId, visitorId) {
-      if (!store.has(agentId)) return null;
-      const office = officeSnapshot(facts);
-      const grid = office.grid();
-      const seat = office.seatTileOf(agentId);
-      if (!grid || !seat) return null;
-      const from = visitorId === undefined ? null : office.seatTileOf(visitorId);
-      return spotBeside(grid, [seat], { from, taken: new Set(visitTiles(visitorId).keys()) });
-    },
-
     dispose() {
       turns.dispose();
     },
