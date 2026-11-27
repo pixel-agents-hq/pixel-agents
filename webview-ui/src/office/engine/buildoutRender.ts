@@ -65,12 +65,7 @@ function spritesOf(buildout: BuildoutRender): BeforeSprites {
   }
   if (!cached.walls && hasWallSprites() && buildout.dissolving.some((d) => d.kind === 'wall')) {
     cached.walls = new Map();
-    for (const w of getWallInstances(
-      beforeTileMap,
-      before.tileColors,
-      before.cols,
-      before.wallSets,
-    )) {
+    for (const w of getWallInstances(beforeTileMap, before)) {
       // A wall instance stands on its tile: x = col * TILE_SIZE, zY = (row + 1) * TILE_SIZE.
       cached.walls.set(`${w.x / TILE_SIZE},${w.zY / TILE_SIZE - 1}`, w);
     }
