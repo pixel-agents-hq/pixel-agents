@@ -11,7 +11,7 @@ interface TutorialAskProps {
   rejected: { reason: string; seq: number } | null;
   /** What the greeter says: the server's headline. */
   say: Say;
-  /** The no: No, thanks (in the Intro's closing step and alone, Settings → Play the Tutorial). */
+  /** The no: No, thanks. */
   onDecline: () => void;
   /** Close, and a started run. */
   onClose: () => void;
@@ -48,15 +48,15 @@ export function TutorialAsk({
     if (state.step === 'started') onClose();
   }, [state.step, onClose]);
 
-  // Opened from Settings while the server can't start one (the MCP off, no
-  // terminal): say why instead of an ask that could only fail.
+  // Up while the server can't start one (the MCP switched off since the ask
+  // was offered): say why instead of an ask that could only fail.
   const blocked = state.step === 'ask' && !status.available;
   const starting = state.step === 'starting';
   const failed = state.step === 'failed';
   useSay(
     say,
     failed
-      ? ["Sorry, I can't show you around just now! Try Settings → Play the Tutorial later."]
+      ? ["Sorry, I can't show you around just now! Try Settings → Replay the Tutorial later."]
       : [status.headline],
   );
 

@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 
 import type { SoundSetting } from '../../../../core/src/messages.js';
 import { SOUND_VOLUME_MAX, type SoundMoment } from '../../../../core/src/soundSetting.js';
@@ -32,9 +32,11 @@ const SOUND_MOMENTS: ReadonlyArray<{ moment: SoundMoment; name: string; descript
 ];
 
 /**
- * The chime's volume: a slider whose value follows the hand at once, and
- * which, once it rests (`SOUND_VOLUME_SETTLE_MS`), saves and plays the chime
- * once at the new volume. A move still settling when the row leaves (the
+ * The chime's volume: a slider whose value follows the hand at once. A drag
+ * saves and plays the chime once, at the volume it ends on, when the pointer
+ * lets go: never while it is held, however long it rests. A move with no
+ * pointer held (the keyboard) does the same once it rests
+ * (`SOUND_VOLUME_SETTLE_MS`). A move not yet saved when the row leaves (the
  * window closing, or Sound Notifications switched off) is saved then, with
  * no chime.
  */
@@ -50,19 +52,43 @@ function VolumeRow({
   onPreview: (volume: number) => void;
 }) {
   const id = useId();
-  const pending = useRef<{ timer: ReturnType<typeof setTimeout>; volume: number } | null>(null);
+  // The move not saved yet; its timer only while no pointer holds the slider.
+  const pending = useRef<{ timer: ReturnType<typeof setTimeout> | null; volume: number } | null>(
+    null,
+  );
+  const held = useRef(false);
   const save = useRef(onSave);
   save.current = onSave;
   const preview = useRef(onPreview);
   preview.current = onPreview;
-  useEffect(
-    () => () => {
-      if (!pending.current) return;
-      clearTimeout(pending.current.timer);
-      save.current(pending.current.volume);
-    },
-    [],
-  );
+  /** Save the pending move, playing the chime at it unless the row is leaving. */
+  const [settle] = useState(() => (chime: boolean) => {
+    const move = pending.current;
+    if (!move) return;
+    if (move.timer) clearTimeout(move.timer);
+    pending.current = null;
+    save.current(move.volume);
+    if (chime) preview.current(move.volume);
+  });
+  useEffect(() => {
+    // The pointer lets go wherever it is by then, so the window hears it.
+    const release = () => {
+      if (!held.current) return;
+      held.current = false;
+      settle(true);
+    };
+    // ...and a release the window never hears of (outside a VS Code panel's
+    // frame) ends with the window losing the pointer's attention.
+    window.addEventListener('pointerup', release);
+    window.addEventListener('pointercancel', release);
+    window.addEventListener('blur', release);
+    return () => {
+      window.removeEventListener('pointerup', release);
+      window.removeEventListener('pointercancel', release);
+      window.removeEventListener('blur', release);
+      settle(false);
+    };
+  }, [settle]);
   const fill = (volume / SOUND_VOLUME_MAX) * 100;
   return (
     <SettingRow
@@ -79,17 +105,20 @@ function VolumeRow({
             max={SOUND_VOLUME_MAX}
             value={volume}
             aria-describedby={`${id}-description`}
+            onPointerDown={() => {
+              held.current = true;
+            }}
+            onKeyDown={() => {
+              // A key moves it: no pointer holds it (whatever a lost release left).
+              held.current = false;
+            }}
             onChange={(e) => {
               const next = Number(e.target.value);
               onChange(next);
-              if (pending.current) clearTimeout(pending.current.timer);
+              if (pending.current?.timer) clearTimeout(pending.current.timer);
               pending.current = {
                 volume: next,
-                timer: setTimeout(() => {
-                  pending.current = null;
-                  save.current(next);
-                  preview.current(next);
-                }, SOUND_VOLUME_SETTLE_MS),
+                timer: held.current ? null : setTimeout(() => settle(true), SOUND_VOLUME_SETTLE_MS),
               };
             }}
             className="pixel-range w-120"

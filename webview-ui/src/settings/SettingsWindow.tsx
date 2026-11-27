@@ -199,7 +199,9 @@ function CategoryPage({
       aria-label={title}
       className="flex-1 min-w-0 min-h-0 overflow-y-auto overflow-x-hidden"
     >
-      <h2 className="m-0 pt-8 pb-4 px-12 text-xl font-normal text-accent-bright">{title}</h2>
+      {!category.ownHeading && (
+        <h2 className="m-0 pt-8 pb-4 px-12 text-xl font-normal text-accent-bright">{title}</h2>
+      )}
       <Page env={env} close={close} />
     </section>
   );

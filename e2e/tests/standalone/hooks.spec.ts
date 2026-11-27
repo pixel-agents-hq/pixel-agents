@@ -208,7 +208,14 @@ test.describe('Standalone / hooks consent', () => {
   }) => {
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible({ timeout: 30_000 });
+    // The first run's greeter is always Byte, and its tour has no close of its own.
+    await expect(dialog.getByTestId('intro-dialog-name')).toHaveText('Byte');
+    await expect(dialog.getByRole('button', { name: 'Close the Intro' })).toHaveCount(0);
     await advanceIntroToChoices(dialog);
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(500);
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByText('Pick what to turn on')).toBeVisible();
     // The terms travel with the request, behind Read more — the browser renders the
     // server's exact terms.
     await dialog

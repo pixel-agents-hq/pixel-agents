@@ -93,4 +93,4 @@ export function parseConfigFile(
 export const characterLabel = (profile: CharacterProfile | undefined, index: number): string =>
   profile?.name || `char_${index}`;
 
-export { greeterPalette } from '../../../core/src/greeterCharacter.js';
+export { greeterPalette, replayPalette } from '../../../core/src/greeterCharacter.js';

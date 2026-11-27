@@ -586,7 +586,14 @@ export function getDirectoryAreas(modal: Locator): Locator {
 
 /** The Settings window's categories (settingsCategories.ts ids). */
 export type SettingsCategoryId =
-  'general' | 'sound' | 'agents' | 'claude-code' | 'pixel-office-mcp' | 'external-assets' | 'help';
+  | 'general'
+  | 'sound'
+  | 'agents'
+  | 'claude-code'
+  | 'pixel-office-mcp'
+  | 'external-assets'
+  | 'help'
+  | 'about';
 
 /** The category each setting's row lives in, by the row's name. */
 export const SETTING_CATEGORY: Readonly<Record<string, SettingsCategoryId>> = {
@@ -609,11 +616,10 @@ export const SETTING_CATEGORY: Readonly<Record<string, SettingsCategoryId>> = {
   'Pixel Office MCP': 'pixel-office-mcp',
   'Read-only': 'pixel-office-mcp',
   'Add Asset Directory': 'external-assets',
-  'Play the Tutorial': 'help',
   'Replay the Intro': 'help',
+  'Replay the Tutorial': 'help',
   'Open Sessions Folder': 'help',
   'Debug View': 'help',
-  Version: 'help',
 };
 
 function categoryOf(name: string): SettingsCategoryId {

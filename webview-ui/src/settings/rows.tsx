@@ -221,18 +221,24 @@ export function ChoiceRow<T extends string>({
 /**
  * Something to do rather than a state to set (open a folder, start the
  * tutorial). The button shows a short verb (`action`) and is named by the
- * row's name, so "Play" reads as "Play the Tutorial".
+ * row's name, so "Replay" reads as "Replay the Tutorial". `disabled`: it
+ * cannot be done now (the description says why, or it is under way).
+ * `error`: why the last press did nothing, under the row.
  */
 export function ActionRow({
   name,
   description,
   action,
   onAction,
+  disabled = false,
+  error,
 }: {
   name: string;
   description: ReactNode;
   action: string;
   onAction: () => void;
+  disabled?: boolean;
+  error?: string | null;
 }) {
   const id = useId();
   return (
@@ -243,6 +249,8 @@ export function ActionRow({
       control={
         <Button
           size="sm"
+          variant={disabled ? 'disabled' : 'default'}
+          disabled={disabled}
           aria-label={name}
           aria-describedby={`${id}-description`}
           onClick={onAction}
@@ -251,6 +259,7 @@ export function ActionRow({
           {action}
         </Button>
       }
+      below={error ? <span className="text-sm text-status-error leading-snug">{error}</span> : null}
     />
   );
 }

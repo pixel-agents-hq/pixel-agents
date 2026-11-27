@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react';
 
+import { AboutPage } from './pages/AboutPage.js';
 import { AgentsPage } from './pages/AgentsPage.js';
 import { ExternalAssetsPage } from './pages/ExternalAssetsPage.js';
 import { GeneralPage } from './pages/GeneralPage.js';
@@ -31,6 +32,9 @@ export interface SettingsFacts {
 export interface SettingsCategory {
   id: string;
   title: (facts: SettingsFacts) => string;
+  /** The page draws its own heading (About's wordmark): the window adds no
+   *  title above it. The page is still named by the category's title. */
+  ownHeading?: boolean;
   /** Absent: it exists everywhere. A category with nothing to show on this
    *  adapter must say so here, so it is never an empty page. */
   exists?: (facts: SettingsFacts) => boolean;
@@ -52,6 +56,7 @@ export const SETTINGS_CATEGORIES: readonly SettingsCategory[] = [
   },
   { id: 'external-assets', title: () => 'External assets', Page: ExternalAssetsPage },
   { id: 'help', title: () => 'Help', Page: HelpPage },
+  { id: 'about', title: () => 'About', ownHeading: true, Page: AboutPage },
 ];
 
 /** The categories that exist for these facts. */

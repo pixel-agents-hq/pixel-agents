@@ -8,7 +8,7 @@ import type {
 } from '../../../core/src/messages.js';
 import { DISCORD_INVITE_URL } from '../changelogData.js';
 import { useCast } from '../characters/castStore.js';
-import { greeterPalette } from '../characters/profiles.js';
+import { greeterPalette, replayPalette } from '../characters/profiles.js';
 import {
   CLAUDE_CODE_INSTALL_COMMAND,
   CLAUDE_CODE_URL,
@@ -36,6 +36,7 @@ import { IntroDiscordOption, IntroOption, IntroOptions, IntroPanel } from './Int
 import { IntroBelowSlot, IntroOptionsSlot } from './introOptionsSlot.js';
 import { IntroSignIn } from './IntroSignIn.js';
 import { Button } from './ui/Button.js';
+import { PixelIcon } from './ui/PixelIcon.js';
 
 interface IntroDialogProps {
   officeState: OfficeState;
@@ -73,9 +74,9 @@ interface IntroDialogProps {
    *  moves on. Does NOT close the tour — the caller must keep this component
    *  mounted after a choice so the closing step can show. */
   onChoice: (choice: ConsentChoice) => void;
-  /** Every way the tour ends: Let's Go, the tutorial's start, or, for the
-   *  tutorial's ask alone, Not Now and Escape (the first-run tour has no
-   *  close of its own). Sends NOTHING by
+  /** Every way the tour ends: Let's Go, the tutorial's start, or, for a
+   *  replayed tour, its close x and Escape (the first-run tour has no close
+   *  of its own). Sends NOTHING by
    *  itself — an unanswered consent step changes nothing and the whole Intro
    *  returns the next time the office is opened. */
   onClose: () => void;
@@ -86,8 +87,7 @@ interface IntroDialogProps {
   escapeSuppressed: boolean;
   /** The tutorial the Intro may offer at its end (tutorialStatus), the last
    *  refusal of a start, and the start itself (the caller sends startTutorial
-   *  wearing the greeter's look). Without hooks and MCP asks the Intro is the
-   *  tutorial step alone (Settings → Play the tutorial). */
+   *  wearing the greeter's look). */
   tutorial: {
     status: TutorialStatus | undefined;
     rejected: { reason: string; seq: number } | null;
@@ -97,9 +97,16 @@ interface IntroDialogProps {
    *  start (a first run starts them all off). The usage bars box is offered
    *  whether or not the bars are on, and unticking it turns them off. */
   replay?: Record<IntroChoiceId, boolean>;
+  /** This tour was asked for (Settings → Replay the Intro), not the first
+   *  run: it can be closed at any time (the x beside the greeter's name, Escape),
+   *  and its greeter is one of the cast drawn at random. */
+  replayed: boolean;
 }
 
-type StepId = 'welcome' | 'claudeCode' | 'signIn' | 'choices' | 'closing' | 'tutorial';
+/** What has the keyboard for itself: a key typed there is not the tour's. */
+const KEYBOARD_OWNERS = 'input, textarea, select, [contenteditable], .xterm';
+
+type StepId = 'welcome' | 'claudeCode' | 'signIn' | 'choices' | 'closing';
 
 /** Each box's name in the choices step (the server writes the line and the terms). */
 const CHOICE_LABELS: Record<IntroChoiceId, string> = {
@@ -125,15 +132,14 @@ const CHOICE_LABELS: Record<IntroChoiceId, string> = {
  * install | never, `officeMcpConsentResponse` allow | decline, the usage
  * bridge on (or back off, on a revision) — and holds until they settle.
  * Without a hooks ask (the user finished the Intro before the MCP ask
- * existed) the tour is the choices step with the MCP box alone, then all set;
- * without either, the tutorial's ask alone (Settings → Play the Tutorial).
+ * existed) the tour is the choices step with the MCP box alone, then all set.
  * Copy for every ask arrives from the server. Back from the closing step re-opens the consent
  * step for a genuine change of mind — the server treats a revised answer as an
  * absolute statement and undoes a landed install when the revision asks for
  * that (consentGate's disable/revert actions).
  *
- * Diegetic, in the manner of a game's dialog: a greeter character (char_0)
- * stands in the middle of the office, the camera sits on that spot from the
+ * Diegetic, in the manner of a game's dialog: a greeter character (Byte on
+ * the first run, one of the cast at random on a replay) stands in the middle of the office, the camera sits on that spot from the
  * first frame and stays there whatever the dialog shows (a manual pan takes
  * it back; see OfficeState.cancelGreeterCamera), and its words appear in a box along the
  * office's foot, typed out letter by letter, one short message at a time
@@ -150,8 +156,8 @@ const CHOICE_LABELS: Record<IntroChoiceId, string> = {
  * this component, and the unmount despawns the greeter, so the two can never
  * disagree.
  *
- * Fail-closed by construction: only the choices step's Continue sends anything. The tour has no close of its own (no x, no Escape), and a reload sends nothing, so an unanswered ask
- * changes nothing and reappears on the next open. Clicks on the office around
+ * Fail-closed by construction: only the choices step's Continue sends anything. The first-run tour has no close of its own (no x, no Escape), and a reload sends nothing, so an unanswered ask
+ * changes nothing and reappears on the next open. A replayed tour (`replayed`) has both, at every step: closing it sends nothing either, and what its choices step already applied stands. Clicks on the office around
  * the dialog are deliberately inert — the consent step is a decision surface,
  * and a stray click must not read as an answer.
  */
@@ -170,6 +176,7 @@ export function IntroDialog({
   escapeSuppressed,
   tutorial,
   replay,
+  replayed,
 }: IntroDialogProps) {
   const stackRef = useRef<HTMLDivElement>(null);
   // The foot of the dialog box, where a step's inline options are drawn.
@@ -180,9 +187,7 @@ export function IntroDialog({
   // greeter has finished appearing, both read off the frame tick below.
   const [officeWidth, setOfficeWidth] = useState(0);
   const [greeterReady, setGreeterReady] = useState(false);
-  const [chosenStep, setStep] = useState<StepId>(
-    hooksAsk ? 'welcome' : mcpAsk ? 'choices' : 'tutorial',
-  );
+  const [chosenStep, setStep] = useState<StepId>(hooksAsk ? 'welcome' : 'choices');
 
   // The usage bridge's install state (usageBridgeStatus), undefined until the
   // server says — and forever on a host that has none. Decides whether the
@@ -235,9 +240,7 @@ export function IntroDialog({
         'choices',
         'closing',
       ]
-    : mcpAsk
-      ? ['choices', 'closing']
-      : ['tutorial'];
+    : ['choices', 'closing'];
 
   // The choices step's boxes (all off to start; kept across Back, so a revision starts from them).
   const options: IntroChoiceOption[] = [
@@ -305,7 +308,9 @@ export function IntroDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [leavingInstall, signInPending]);
 
-  // The greeter lives exactly as long as this component, wearing Byte (by id: see greeterPalette).
+  // The greeter lives exactly as long as this component. On the first run it
+  // wears Byte (by id: see greeterPalette); on a replay, one of the cast,
+  // drawn once as the tour opens.
   useEffect(() => {
     officeState.spawnGreeter();
     return () => officeState.despawnGreeter();
@@ -313,24 +318,31 @@ export function IntroDialog({
   // Dressed after the spawn above (effects run in order), and again whenever
   // the cast arrives or changes while the Intro is up.
   const cast = useCast();
-  const palette = greeterPalette(cast.profiles);
+  const [pick] = useState(Math.random);
+  const palette = replayed ? replayPalette(cast.profiles, pick) : greeterPalette(cast.profiles);
   const greeterName = cast.profiles[palette]?.name ?? 'Byte';
   useEffect(() => {
     officeState.setGreeterPalette(palette);
   }, [officeState, palette]);
 
   // The first-run tour cannot be closed: it ends on Let's Go (or the
-  // tutorial's start). Only the tutorial's ask opened from Settings, which
-  // has Not Now, also closes on Escape.
-  const closable = !hooksAsk && !mcpAsk;
+  // tutorial's start). A replayed one closes at any step, on its x and on
+  // Escape — an Escape of the tour's own: not one typed into a field or a
+  // terminal (Claude Code's interrupt), and not while the greeter walks to
+  // its seat for a tutorial the user just said yes to (the dialog is hidden
+  // then, and closing would drop that start).
+  const closable = replayed;
   useEffect(() => {
-    if (escapeSuppressed || !closable) return;
+    if (escapeSuppressed || !closable || startUnderWay) return;
     const onKeyDown = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') onClose();
+      if (e.key !== 'Escape') return;
+      const target = e.target;
+      if (target instanceof Element && target.closest(KEYBOARD_OWNERS)) return;
+      onClose();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onClose, escapeSuppressed, closable]);
+  }, [onClose, escapeSuppressed, closable, startUnderWay]);
 
   // Per-frame tick: feed the camera target. It is one fixed point (the spot
   // the greeter appears on, over the dialog box at its plain height), so the
@@ -395,7 +407,6 @@ export function IntroDialog({
     signIn: 'Sign in to Claude Code',
     choices: 'Pick what to turn on',
     closing: installFailed ? "Hooks couldn't be installed" : "You're all set!",
-    tutorial: tutorial.status?.headline ?? '',
   };
   // The greeter's lines for the step, each cut to the box below.
   const lines: readonly string[] = farewell
@@ -529,10 +540,7 @@ export function IntroDialog({
     const onKeyDown = (e: KeyboardEvent): void => {
       if (e.key !== 'Enter' && e.key !== ' ') return;
       const target = e.target;
-      if (
-        target instanceof Element &&
-        target.closest('input, textarea, select, button, a, [contenteditable], .xterm')
-      ) {
+      if (target instanceof Element && target.closest(`${KEYBOARD_OWNERS}, button, a`)) {
         return;
       }
       if (!advanceRef.current) return;
@@ -668,17 +676,6 @@ export function IntroDialog({
                       </IntroOptions>
                     </>
                   ))}
-
-                {step === 'tutorial' && tutorial.status && (
-                  <TutorialAsk
-                    status={tutorial.status}
-                    rejected={tutorial.rejected}
-                    say={say}
-                    onDecline={onClose}
-                    onClose={onClose}
-                    onStart={startTutorial}
-                  />
-                )}
               </div>
             </IntroOptionsSlot>
           </IntroBelowSlot>
@@ -701,6 +698,21 @@ export function IntroDialog({
         >
           <CharacterMugShot palette={palette} repeat={0} zoom={INTRO_SPEAKER_MUG_ZOOM} />
           <span className="intro-dialog-name">{greeterName}</span>
+          {/* A replayed tour's way out, at every step: beside the speaker's
+              name, where no menu ever reaches (a stack of options sits at the
+              box's right, a panel keeps clear of the speaker). */}
+          {closable && (
+            <button
+              type="button"
+              data-testid="intro-close"
+              aria-label="Close the Intro"
+              title="Close"
+              className="intro-dialog-close"
+              onClick={onClose}
+            >
+              <PixelIcon name="close" />
+            </button>
+          )}
         </div>
         <p className="intro-dialog-text m-0" aria-live="polite" aria-label={text}>
           <span aria-hidden>
