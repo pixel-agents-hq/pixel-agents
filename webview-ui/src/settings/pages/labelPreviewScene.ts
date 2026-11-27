@@ -13,18 +13,19 @@
  * reading the catalogue the office loaded.
  */
 
+import { pairWorkstations } from '../../../../core/src/layout/workstations.js';
 import {
   LABEL_PREVIEW_CHAIR_TYPE,
   LABEL_PREVIEW_DESK_TYPE,
   LABEL_PREVIEW_PC_TYPE,
 } from '../../constants.js';
 import {
+  activeCatalog,
   getAnimationFrames,
   getCatalogEntry,
   getStateVariant,
 } from '../../office/layout/furnitureCatalog.js';
 import { layoutToFurnitureInstances, layoutToSeats } from '../../office/layout/layoutSerializer.js';
-import { pairWorkstations } from '../../office/layout/workstations.js';
 import type { Direction, FurnitureInstance, PlacedFurniture } from '../../office/types.js';
 import { TILE_SIZE } from '../../office/types.js';
 
@@ -68,7 +69,7 @@ export interface LabelPreviewScene {
 export function labelPreviewScene(working: boolean, frame: number): LabelPreviewScene | null {
   if (PIECES.some((piece) => !getCatalogEntry(piece.type))) return null;
   const seats = layoutToSeats(PIECES);
-  const pairs = pairWorkstations(seats, PIECES, getCatalogEntry);
+  const pairs = pairWorkstations(activeCatalog(), seats, PIECES);
   const seatUid = [...pairs].find(([, pieceUid]) => pieceUid === PC.uid)?.[0];
   const seat = seatUid === undefined ? undefined : seats.get(seatUid);
   if (!seat) return null;

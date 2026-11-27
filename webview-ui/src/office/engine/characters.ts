@@ -1,3 +1,4 @@
+import { findPath } from '../../../../core/src/layout/tileMap.js';
 import {
   DEFAULT_MAX_CONTEXT_TOKENS,
   HELPER_FOLLOW_RADIUS_TILES,
@@ -13,7 +14,6 @@ import {
   WANDER_PAUSE_MAX_SEC,
   WANDER_PAUSE_MIN_SEC,
 } from '../../constants.js';
-import { findPath } from '../layout/tileMap.js';
 import type { CharacterSprites } from '../sprites/spriteData.js';
 import { isReadingToolName } from '../toolUtils.js';
 import type {

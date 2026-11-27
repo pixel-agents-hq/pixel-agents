@@ -1,4 +1,6 @@
+import { findPath, getWalkableTiles, isWalkable } from '../../../../core/src/layout/tileMap.js';
 import { spotBeside } from '../../../../core/src/layout/visitSpot.js';
+import { pairWorkstations } from '../../../../core/src/layout/workstations.js';
 import type { AgentWorktree, LayoutBuildout } from '../../../../core/src/messages.js';
 import { chooseLook } from '../../../../core/src/paletteUtils.js';
 import {
@@ -16,11 +18,7 @@ import {
   WAITING_BUBBLE_DURATION_SEC,
 } from '../../constants.js';
 import { contextUsedShare } from '../contextGauge.js';
-import {
-  getAnimationFrames,
-  getCatalogEntry,
-  getStateVariant,
-} from '../layout/furnitureCatalog.js';
+import { activeCatalog, getAnimationFrames, getStateVariant } from '../layout/furnitureCatalog.js';
 import {
   createDefaultLayout,
   getBlockedTiles,
@@ -28,8 +26,6 @@ import {
   layoutToSeats,
   layoutToTileMap,
 } from '../layout/layoutSerializer.js';
-import { findPath, getWalkableTiles, isWalkable } from '../layout/tileMap.js';
-import { pairWorkstations } from '../layout/workstations.js';
 import { getPetCount, getPetName } from '../sprites/petSpriteData.js';
 import { getLoadedCharacterCount } from '../sprites/spriteData.js';
 import type {
@@ -242,7 +238,7 @@ export class OfficeState {
     this.layout = layout || createDefaultLayout();
     this.tileMap = layoutToTileMap(this.layout);
     this.seats = layoutToSeats(this.layout.furniture);
-    this.seatWorkstations = pairWorkstations(this.seats, this.layout.furniture, getCatalogEntry);
+    this.seatWorkstations = pairWorkstations(activeCatalog(), this.seats, this.layout.furniture);
     this.blockedTiles = getBlockedTiles(this.layout.furniture);
     this.furniture = layoutToFurnitureInstances(this.layout.furniture);
     this.walkableTiles = getWalkableTiles(this.tileMap, this.blockedTiles);
@@ -258,7 +254,7 @@ export class OfficeState {
     this.layout = layout;
     this.tileMap = layoutToTileMap(layout);
     this.seats = layoutToSeats(layout.furniture);
-    this.seatWorkstations = pairWorkstations(this.seats, layout.furniture, getCatalogEntry);
+    this.seatWorkstations = pairWorkstations(activeCatalog(), this.seats, layout.furniture);
     this.blockedTiles = getBlockedTiles(layout.furniture);
     this.rebuildFurnitureInstances();
     this.walkableTiles = getWalkableTiles(this.tileMap, this.blockedTiles);

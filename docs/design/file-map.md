@@ -312,8 +312,6 @@ webview-ui/                          React 19 + Canvas UI (depends only on core/
       layout/
         furnitureCatalog.ts          The webview's catalogue (core's, entries carrying sprites) in module state; activeCatalog(); `getCatalogVersion` / `subscribeCatalog` (bumped on every build, for what draws from it once: the label preview)
         layoutSerializer.ts          layoutToFurnitureInstances (sprites, z order) + core's layoutSerializer bound to the catalogue
-        tileMap.ts                   Re-exports core's walkability + BFS pathfinding
-        workstations.ts              Re-exports core's seat ↔ workstation pairing (one per seat, screen faces the seat)
       engine/
         characters.ts                Character FSM (idle/walk/type) + wander AI; updateVisit (one visit: stops in order, face, linger, stay), currentVisit (the top errand's)
         agentVisit.ts                applyAgentVisit: `agentVisit` → OfficeState.visits.start / end

@@ -264,7 +264,7 @@ webview-ui/                          React 19 + Canvas UI (depends only on core/
       contextGauge.ts, ContextBar.tsx  The context gauge
       sprites/                       spriteData.ts (pixel data), spriteCache.ts
       editor/                        editorActions, editorState, editorRenderState, EditorToolbar, LayoutFileMenu
-      layout/                        furnitureCatalog, layoutSerializer, tileMap, workstations (bound to the webview's catalogue)
+      layout/                        furnitureCatalog, layoutSerializer (bound to the webview's catalogue)
       engine/
         officeState.ts               Game world
         characters.ts                Character FSM + wander AI, updateVisit

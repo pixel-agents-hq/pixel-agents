@@ -15,18 +15,10 @@
  * state rules). DOM-free.
  */
 
-import type { FurnitureInteractive } from '../furniture/interactive.js';
+import { catalogEntry, type CatalogItem, type FurnitureCatalog } from './catalog.js';
 import { AUTO_ON_FACING_DEPTH, AUTO_ON_SIDE_DEPTH } from './constants.js';
 import type { PlacedFurniture, Seat } from './types.js';
 import { Direction } from './types.js';
-
-export interface WorkstationCatalogEntry {
-  isDesk?: boolean;
-  interactive?: FurnitureInteractive;
-  footprintW: number;
-  footprintH: number;
-  orientation?: string;
-}
 
 export type WorkstationSeat = Pick<Seat, 'seatCol' | 'seatRow' | 'facingDir'>;
 
@@ -74,14 +66,14 @@ function reachableTiles(seat: WorkstationSeat): Map<string, number> {
 
 /** Map of seat uid → the uid of the workstation that seat works at. */
 export function pairWorkstations(
+  catalog: FurnitureCatalog,
   seats: Map<string, WorkstationSeat>,
   furniture: PlacedFurniture[],
-  lookup: (type: string) => WorkstationCatalogEntry | undefined,
 ): Map<string, string> {
   const deskTiles = new Set<string>();
-  const workstations: Array<{ item: PlacedFurniture; entry: WorkstationCatalogEntry }> = [];
+  const workstations: Array<{ item: PlacedFurniture; entry: CatalogItem }> = [];
   for (const item of furniture) {
-    const entry = lookup(item.type);
+    const entry = catalogEntry(catalog, item.type);
     if (!entry) continue;
     if (entry.isDesk) {
       for (let dr = 0; dr < entry.footprintH; dr++) {
