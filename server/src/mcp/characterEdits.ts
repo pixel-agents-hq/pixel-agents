@@ -43,6 +43,7 @@ import { characterIdOf, type CharacterProfile } from '../../../core/src/characte
 import type { CharacterRenderer } from '../../../core/src/characters/renderer.js';
 import type { AgentCharacterEditStatus } from '../../../core/src/messages.js';
 import { CHARACTER_SUMMARY_NAMES, CHARACTER_UNDO_DEPTH } from '../constants.js';
+import { createAgentEditLog } from './agentEditLog.js';
 import { canonicalJson } from './canonicalJson.js';
 import {
   applyCharacterOps,
@@ -162,9 +163,11 @@ interface CharacterState {
 type PutBack = 'done' | 'roster-failed' | 'directories-failed';
 
 export function createCharacterEdits(deps: CharacterEditsDeps): CharacterEdits {
-  const dirtyClients = new Set<object>();
-  const history: CharacterEditEntry[] = [];
-  let lastStatus = '';
+  const log = createAgentEditLog<CharacterEditEntry>({
+    depth: CHARACTER_UNDO_DEPTH,
+    status: () => statusMessage(),
+    broadcast: (message) => deps.broadcast(message),
+  });
 
   /** Every user Directory's defaults, by path. */
   const defaultsByPath = (): Map<string, { name: string; characters: number[] }> =>
@@ -211,7 +214,7 @@ export function createCharacterEdits(deps: CharacterEditsDeps): CharacterEdits {
 
   /** The newest edit, while the office still holds exactly what it wrote; else null. */
   function undoable(): CharacterEditEntry | null {
-    const top = history[history.length - 1];
+    const top = log.top();
     if (!top || !sameRoster(deps.profiles(), top.roster.after)) return null;
     const now = defaultsByPath();
     for (const d of top.directories) {
@@ -233,19 +236,9 @@ export function createCharacterEdits(deps: CharacterEditsDeps): CharacterEdits {
       : { type: 'agentCharacterEditStatus' };
   }
 
-  /** Tell every office what an undo would revert, when that changed (always, with
-   *  `landed`, as an edit lands: the Characters view names the agent then). */
-  function announceStatus(landed = false): void {
-    const message = statusMessage();
-    const key = JSON.stringify(message);
-    if (key === lastStatus && !landed) return;
-    lastStatus = key;
-    deps.broadcast(landed ? { ...message, landed: true } : { ...message });
-  }
-
   return {
     edit(agentId, ops) {
-      if (dirtyClients.size > 0) return { ok: false, reason: CHARACTERS_EDITING_REASON };
+      if (log.locked()) return { ok: false, reason: CHARACTERS_EDITING_REASON };
       const before = deps.profiles();
       const defaultsBefore = defaultsByPath();
       const result = applyCharacterOps(
@@ -284,7 +277,7 @@ export function createCharacterEdits(deps: CharacterEditsDeps): CharacterEdits {
           roster: before,
           directories: renumbered.map((d) => ({ path: d.path, characters: d.before })),
         });
-        announceStatus();
+        log.announce();
         return back === 'done'
           ? {
               ok: false,
@@ -305,21 +298,21 @@ export function createCharacterEdits(deps: CharacterEditsDeps): CharacterEdits {
       if (directoryWrites.length > 0) deps.characterRefsChanged();
 
       const after = result.rosterChanged ? deps.profiles() : before;
-      history.push({
+      log.push({
         agentId,
         agentName: deps.agentName(agentId),
         summary: editSummary(result, before, after),
         roster: { before, after },
         directories: defaultsChanges(defaultsBefore, defaultsByPath()),
       });
-      if (history.length > CHARACTER_UNDO_DEPTH) history.shift();
-      announceStatus(true);
+      // Always told as an edit lands, with `landed`: the Characters view names the agent then.
+      log.announce({ landed: true });
       return { ok: true, changed: true, created, updated, deleted, directories, notes };
     },
 
     undo() {
-      if (dirtyClients.size > 0) return { ok: false, reason: CHARACTERS_EDITING_REASON };
-      const top = history[history.length - 1];
+      if (log.locked()) return { ok: false, reason: CHARACTERS_EDITING_REASON };
+      const top = log.top();
       if (!top) return { ok: false, reason: 'There is no agent Character edit to undo.' };
       if (!undoable()) {
         return {
@@ -341,7 +334,7 @@ export function createCharacterEdits(deps: CharacterEditsDeps): CharacterEdits {
             roster: top.roster.after,
             directories: top.directories.map((d) => ({ path: d.path, characters: d.after })),
           }) === 'done';
-        announceStatus();
+        log.announce();
         return {
           ok: false,
           reason: redone
@@ -350,8 +343,8 @@ export function createCharacterEdits(deps: CharacterEditsDeps): CharacterEdits {
               'be, and the edit could not be restored either. Check list_characters.',
         };
       }
-      history.pop();
-      announceStatus();
+      log.pop();
+      log.announce();
       const ids = (list: CharacterProfile[]) =>
         new Map(list.map((p, i) => [characterIdOf(p, i), p]));
       const was = ids(top.roster.before);
@@ -371,22 +364,16 @@ export function createCharacterEdits(deps: CharacterEditsDeps): CharacterEdits {
       };
     },
 
-    setEditing(client, dirty) {
-      if (dirty) dirtyClients.add(client);
-      else dirtyClients.delete(client);
-    },
-
-    clientGone(client) {
-      dirtyClients.delete(client);
-    },
+    setEditing: log.setEditing,
+    clientGone: log.clientGone,
 
     statusMessage,
 
     charactersChanged() {
-      announceStatus();
+      log.announce();
     },
 
-    history: () => history,
+    history: log.entries,
   };
 }
 
