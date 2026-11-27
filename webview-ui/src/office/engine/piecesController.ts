@@ -60,6 +60,14 @@ export interface PiecesDeps {
   shellsChanged(): void;
 }
 
+/** A piece as the office shows it now: its view and where its Furniture label
+ *  hangs (the top edge of its sprite, centred, in world pixels). */
+export interface ShownPiece {
+  uid: string;
+  view: PieceView;
+  anchor: { x: number; y: number };
+}
+
 export class PiecesController {
   private hoveredPiece: string | null = null;
   /** When the mouse left a piece whose label holds a button (its shell's ×): the
@@ -150,7 +158,7 @@ export class PiecesController {
    * it stands in (core's piecePlaces, as the server resolves an open).
    */
   facts(uid: string, readOnly: boolean): PieceFacts {
-    return { ...this.use(uid, this.agentsAtWork()), places: this.places(uid), readOnly };
+    return { ...this.usesNow()(uid), places: this.places(uid), readOnly };
   }
 
   /**
@@ -253,9 +261,7 @@ export class PiecesController {
    * the top edge of its sprite, centred, in world pixels. Null when nothing is
    * hovered or the piece is gone from the layout.
    */
-  hovered(
-    ctx: PieceContext,
-  ): { uid: string; view: PieceView; anchor: { x: number; y: number } } | null {
+  hovered(ctx: PieceContext): ShownPiece | null {
     const uid = this.hoveredUid;
     return uid === null ? null : this.shown(uid, ctx);
   }
@@ -266,7 +272,7 @@ export class PiecesController {
    * an office that isn't sent the shells), as the office shows each now. A shell
    * whose piece left the layout has no label.
    */
-  inUse(ctx: PieceContext): { uid: string; view: PieceView; anchor: { x: number; y: number } }[] {
+  inUse(ctx: PieceContext): ShownPiece[] {
     const uids = new Set([...this.shellsByPiece.keys(), ...this.busyPieces]);
     return [...uids].flatMap((uid) => {
       const piece = this.shown(uid, ctx);
@@ -276,10 +282,7 @@ export class PiecesController {
 
   /** A piece as the office shows it now and where its label hangs, or null when
    *  it is gone from the layout or has nothing to show or offer. */
-  private shown(
-    uid: string,
-    ctx: PieceContext,
-  ): { uid: string; view: PieceView; anchor: { x: number; y: number } } | null {
+  private shown(uid: string, ctx: PieceContext): ShownPiece | null {
     const view = this.view(uid, ctx);
     const anchor = this.anchor(uid);
     if (!view || !anchor || (!view.label && !view.click)) return null;
@@ -297,30 +300,35 @@ export class PiecesController {
    *  top edge of its sprite as drawn now, centred, in world pixels. Null once it is
    *  no longer drawn. */
   anchor(uid: string): { x: number; y: number } | null {
-    const instance = this.deps.furniture().find((f) => f.uid === uid);
-    if (!instance) return null;
-    const width = instance.sprite[0]?.length ?? TILE_SIZE;
-    return { x: instance.x + width / 2, y: instance.y };
+    const box = this.drawn(uid);
+    return box ? { x: box.x + box.w / 2, y: box.y } : null;
   }
 
   /** The middle of a piece's sprite as drawn now, in world pixels: where the camera
    *  centres on a clicked piece. Null once it is no longer drawn. */
   center(uid: string): { x: number; y: number } | null {
+    const box = this.drawn(uid);
+    return box ? { x: box.x + box.w / 2, y: box.y + box.h / 2 } : null;
+  }
+
+  /** The box a piece's sprite is drawn in now, in world pixels, or null once it is
+   *  no longer drawn. */
+  private drawn(uid: string): { x: number; y: number; w: number; h: number } | null {
     const instance = this.deps.furniture().find((f) => f.uid === uid);
     if (!instance) return null;
-    const width = instance.sprite[0]?.length ?? TILE_SIZE;
-    return { x: instance.x + width / 2, y: instance.y + instance.sprite.length / 2 };
+    const w = instance.sprite[0]?.length ?? TILE_SIZE;
+    return { x: instance.x, y: instance.y, w, h: instance.sprite.length };
   }
 
   /** Each piece whose state rules hold a declared state now: piece uid → that state.
    *  Every frame: only the state is worked out (core's pieceState). */
   showingStates(): Map<string, string> {
     const shown = new Map<string, string>();
-    const atWork = this.agentsAtWork();
+    const usageOf = this.usesNow();
     for (const item of this.deps.shownLayout().furniture) {
       const interactive = getCatalogEntry(item.type)?.interactive;
       if (!interactive?.states) continue;
-      const state = pieceState(interactive, this.use(item.uid, atWork));
+      const state = pieceState(interactive, usageOf(item.uid));
       if (state) shown.set(item.uid, state);
     }
     return shown;
@@ -330,17 +338,24 @@ export class PiecesController {
     return pieceView(getCatalogEntry(item.type)?.interactive, this.facts(item.uid, readOnly));
   }
 
-  /** Who and what is using a piece: the agent working at it, its live PC shell. */
-  private use(uid: string, atWork: ReadonlyMap<string, Character>): PieceUse {
-    const ch = atWork.get(uid);
-    const shell = this.shellsByPiece.get(uid);
-    return {
-      agentAtWork: ch ? { id: ch.id, name: this.agentName(ch) } : null,
-      panelInUse: shell
-        ? { name: pcShellName(shell) }
-        : this.busyPieces.has(uid)
-          ? { name: null }
-          : null,
+  /**
+   * Who and what is using each piece, from one snapshot of the office taken now:
+   * piece uid → the agent working at it and its live PC shell. Take one per
+   * evaluation and ask it for as many pieces as that evaluation reads.
+   */
+  private usesNow(): (uid: string) => PieceUse {
+    const atWork = this.agentsAtWork();
+    return (uid) => {
+      const ch = atWork.get(uid);
+      const shell = this.shellsByPiece.get(uid);
+      return {
+        agentAtWork: ch ? { id: ch.id, name: this.agentName(ch) } : null,
+        panelInUse: shell
+          ? { name: pcShellName(shell) }
+          : this.busyPieces.has(uid)
+            ? { name: null }
+            : null,
+      };
     };
   }
 
