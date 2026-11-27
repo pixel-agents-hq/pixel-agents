@@ -11,7 +11,7 @@ import * as path from 'path';
 
 import { WORKTREE_SQUASH_SCAN_COMMITS } from './constants.js';
 import { sameFolder } from './pathKey.js';
-import { folderState, git, gitDirOf, gitIn } from './worktreeGit.js';
+import { branchTip, folderState, git, gitDirOf, gitIn, porcelainPaths } from './worktreeGit.js';
 import {
   ownedEntry,
   readRegistry,
@@ -32,9 +32,6 @@ export interface WorktreeInspection {
    *  patch-equivalence, so work that was merged, rebased or squash-merged
    *  there counts as no commits of its own. */
   uniqueCommits: number;
-  /** Whether everything on the branch is in the base (true for a branch with
-   *  no commits, or no branch at all). */
-  merged: boolean;
   /** Bytes the folder takes on disk (symlinks not followed). 0 when gone. */
   sizeBytes: number;
 }
@@ -46,8 +43,7 @@ export interface WorktreeListing {
 }
 
 /**
- * What a Worktree holds: uncommitted files, commits of its own and whether
- * they are merged, its size. Read-only. Null when it isn't a Worktree we
+ * What a Worktree holds: uncommitted files, commits of its own, its size. Read-only. Null when it isn't a Worktree we
  * made (not in the registry, or not where ours live).
  */
 export async function inspect(worktree: WorktreeRef): Promise<WorktreeInspection | null> {
@@ -75,30 +71,16 @@ export async function inspectEntry(entry: WorktreeEntry): Promise<WorktreeInspec
   const root = path.resolve(entry.directoryPath);
   const folder = path.resolve(entry.path);
   const commits = await commitsOfItsOwn(root, entry);
-  switch (folderState(folder)) {
-    case 'absent':
-      return { folderExists: false, ...commits, uncommittedFiles: 0, sizeBytes: 0 };
-    case 'unreadable':
-      // There, but not a linked worktree git can read (its `.git` file is
-      // gone): it may hold the agent's work, so it counts as changed — never
-      // removed, never its branch settled, on a guess.
-      return {
-        folderExists: true,
-        ...commits,
-        uncommittedFiles: Number.MAX_SAFE_INTEGER,
-        sizeBytes: await folderSize(folder),
-      };
-    case 'readable': {
-      const changes = await uncommittedPaths(root, folder);
-      return {
-        folderExists: true,
-        ...commits,
-        // A folder git can't read counts as changed: never removed on a guess.
-        uncommittedFiles: changes === null ? Number.MAX_SAFE_INTEGER : changes.length,
-        sizeBytes: await folderSize(folder),
-      };
-    }
+  const state = folderState(folder);
+  if (state === 'absent') {
+    return { folderExists: false, ...commits, uncommittedFiles: 0, sizeBytes: 0 };
   }
+  return {
+    folderExists: true,
+    ...commits,
+    uncommittedFiles: await uncommittedCount(root, folder, state),
+    sizeBytes: await folderSize(folder),
+  };
 }
 
 /**
@@ -107,15 +89,27 @@ export async function inspectEntry(entry: WorktreeEntry): Promise<WorktreeInspec
  * stops an agent. 0 when the folder is gone; a folder git can't read counts
  * as changed, as everywhere.
  */
-export async function uncommittedFileCount(entry: WorktreeEntry): Promise<number> {
-  const folder = path.resolve(entry.path);
-  switch (folderState(folder)) {
+export function uncommittedFileCount(entry: WorktreeEntry): Promise<number> {
+  return uncommittedCount(path.resolve(entry.directoryPath), path.resolve(entry.path));
+}
+
+/** The uncommitted file count by the one rule: 0 when the folder is gone;
+ *  a folder git can't read counts as changed — never removed, never its
+ *  branch settled, on a guess. */
+async function uncommittedCount(
+  root: string,
+  folder: string,
+  state = folderState(folder),
+): Promise<number> {
+  switch (state) {
     case 'absent':
       return 0;
     case 'unreadable':
+      // There, but not a linked worktree git can read (its `.git` file is
+      // gone): it may hold the agent's work.
       return Number.MAX_SAFE_INTEGER;
     case 'readable': {
-      const changes = await uncommittedPaths(path.resolve(entry.directoryPath), folder);
+      const changes = await uncommittedPaths(root, folder);
       return changes === null ? Number.MAX_SAFE_INTEGER : changes.length;
     }
   }
@@ -136,16 +130,7 @@ async function uncommittedPaths(root: string, folder: string): Promise<string[] 
     '--ignore-submodules=none',
   ]);
   if (!status.ok) return null;
-  const fields = status.stdout.split('\0');
-  const paths: string[] = [];
-  for (let i = 0; i < fields.length; i++) {
-    const record = fields[i];
-    if (record.length < 4) continue;
-    const xy = record.slice(0, 2);
-    paths.push(record.slice(3));
-    // A rename or copy carries its origin as the next field.
-    if (xy.includes('R') || xy.includes('C')) i++;
-  }
+  const paths = porcelainPaths(status.stdout);
   const links = new Set(ourLinks(root, folder, paths));
   return paths.filter((p) => !links.has(p));
 }
@@ -216,15 +201,10 @@ export async function folderSize(folder: string): Promise<number> {
 export async function commitsOfItsOwn(
   root: string,
   entry: WorktreeEntry,
-): Promise<{ branchExists: boolean; uniqueCommits: number; merged: boolean }> {
-  const tip = await git(root, [
-    'rev-parse',
-    '--verify',
-    '--quiet',
-    `refs/heads/${entry.branch}^{commit}`,
-  ]);
-  if (!tip.ok) return { branchExists: false, uniqueCommits: 0, merged: true };
-  const tipCommit = tip.stdout.trim();
+  knownTip?: string,
+): Promise<{ branchExists: boolean; uniqueCommits: number }> {
+  const tipCommit = knownTip ?? (await branchTip(root, entry.branch));
+  if (tipCommit === null) return { branchExists: false, uniqueCommits: 0 };
   const base = entry.base.commit;
 
   let target = base;
@@ -235,23 +215,23 @@ export async function commitsOfItsOwn(
 
   const count = await git(root, ['rev-list', '--count', `${base}..${tipCommit}`]);
   // Unreadable history: assume the branch holds work (never deleted on a guess).
-  if (!count.ok) return { branchExists: true, uniqueCommits: 1, merged: false };
+  if (!count.ok) return { branchExists: true, uniqueCommits: 1 };
   if (Number(count.stdout.trim()) === 0) {
-    return { branchExists: true, uniqueCommits: 0, merged: true };
+    return { branchExists: true, uniqueCommits: 0 };
   }
   if ((await git(root, ['merge-base', '--is-ancestor', tipCommit, target])).ok) {
-    return { branchExists: true, uniqueCommits: 0, merged: true };
+    return { branchExists: true, uniqueCommits: 0 };
   }
 
   const cherry = await git(root, ['cherry', target, tipCommit, base]);
-  if (!cherry.ok) return { branchExists: true, uniqueCommits: 1, merged: false };
+  if (!cherry.ok) return { branchExists: true, uniqueCommits: 1 };
   const unique = cherry.stdout.split('\n').filter((line) => line.startsWith('+')).length;
-  if (unique === 0) return { branchExists: true, uniqueCommits: 0, merged: true };
+  if (unique === 0) return { branchExists: true, uniqueCommits: 0 };
 
   if (target !== base && (await squashMergedInto(root, base, tipCommit, target))) {
-    return { branchExists: true, uniqueCommits: 0, merged: true };
+    return { branchExists: true, uniqueCommits: 0 };
   }
-  return { branchExists: true, uniqueCommits: unique, merged: false };
+  return { branchExists: true, uniqueCommits: unique };
 }
 
 /** Whether the whole of `base..tip` landed in `base..target` as one commit
@@ -284,14 +264,14 @@ async function squashMergedInto(
 
 /** The branch's commits that deleting it would lose: its own commits (by
  *  patch-equivalence against its base), none when another branch, remote or
- *  tag holds its tip. */
+ *  tag holds its tip (`tip`, already read by the caller). */
 export async function unmergedCommits(
   root: string,
   entry: WorktreeEntry,
   tip: string,
 ): Promise<number> {
-  const commits = await commitsOfItsOwn(root, entry);
-  if (commits.merged || commits.uniqueCommits === 0) return 0;
+  const commits = await commitsOfItsOwn(root, entry, tip);
+  if (commits.uniqueCommits === 0) return 0;
   const holders = await git(root, [
     'for-each-ref',
     '--format=%(refname)',

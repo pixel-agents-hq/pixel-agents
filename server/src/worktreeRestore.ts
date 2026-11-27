@@ -15,6 +15,7 @@ import { WORKTREE_SAVED_TRAILER } from './constants.js';
 import { exists } from './pathKey.js';
 import { excludeWorktreesFolder, fitOut } from './worktreeCreate.js';
 import {
+  branchTip,
   git,
   gitIn,
   gitReason,
@@ -97,13 +98,8 @@ async function restoreEntry(entry: WorktreeEntry, options: RestoreOptions): Prom
   if (exists(folder)) {
     return refused(folder, `something that is not this Worktree sits at ${folder}.`);
   }
-  const tip = await git(root, [
-    'rev-parse',
-    '--verify',
-    '--quiet',
-    `refs/heads/${entry.branch}^{commit}`,
-  ]);
-  if (!tip.ok) {
+  const tip = await branchTip(root, entry.branch);
+  if (tip === null) {
     return {
       ok: false,
       reason: `The branch ${entry.branch} was deleted, so its Worktree can't be rebuilt.`,
