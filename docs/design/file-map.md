@@ -149,7 +149,7 @@ webview-ui/                          React 19 + Canvas UI (depends only on core/
       webSocketTransport.ts          Standalone mode (exponential backoff, send queue)
       onReconnect.ts                 Every `connected` after the first (the reconnect resync's trigger)
       types.ts                       Re-exports MessageTransport from core
-    runtime.ts                       isBrowserRuntime detection
+    runtime.ts                       isBrowserRuntime detection; officeRunsTerminals
     loopbackHostname.ts              isLoopbackHostname: is the page open on the host (DOM-free)
     awaitingAnswer.ts                awaitingAnswer: a store request not yet answered (usage, sign-in)
     browserMock.ts                   Standalone-browser asset fetch + message injection

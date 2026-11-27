@@ -40,11 +40,7 @@ import type { WorktreesListing } from './conversations/WorktreeList.js';
 import { useDirectoryEditor } from './hooks/useDirectoryEditor.js';
 import { useEditorActions } from './hooks/useEditorActions.js';
 import { useEditorKeyboard } from './hooks/useEditorKeyboard.js';
-import {
-  type Directory,
-  officeRunsTerminals,
-  useExtensionMessages,
-} from './hooks/useExtensionMessages.js';
+import { type Directory, useExtensionMessages } from './hooks/useExtensionMessages.js';
 import { useIntroTour } from './hooks/useIntroTour.js';
 import { useIsMobile } from './hooks/useIsMobile.js';
 import { useKeyboardViewport } from './hooks/useKeyboardViewport.js';
@@ -74,7 +70,7 @@ import { PcShellCloseDialog } from './pcShells/PcShellCloseDialog.js';
 import { PcShellRejectedModal } from './pcShells/PcShellRejectedModal.js';
 import { closePcShell } from './pcShells/pcShellStore.js';
 import { usePcShellPanels } from './pcShells/usePcShellPanels.js';
-import { isBrowserRuntime, isE2E } from './runtime.js';
+import { isBrowserRuntime, isE2E, officeRunsTerminals } from './runtime.js';
 import { SettingsWindow } from './settings/SettingsWindow.js';
 import { installTestHooks } from './testHooks.js';
 import { transport } from './transport/index.js';

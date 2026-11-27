@@ -47,7 +47,7 @@ import { handleAgentCharacterEditMessage } from '../officeMcp/agentCharacterEdit
 import { handleAgentLayoutEditMessage } from '../officeMcp/agentLayoutEdits.js';
 import { handleOfficeMcpMessage } from '../officeMcp/officeMcpStore.js';
 import { handlePcShellMessage, usePcShells } from '../pcShells/pcShellStore.js';
-import { isBrowserRuntime, isE2E } from '../runtime.js';
+import { isE2E, officeRunsTerminals } from '../runtime.js';
 import { handleSignInMessage } from '../signIn/signInStore.js';
 import { transport } from '../transport/index.js';
 import { onReconnect } from '../transport/onReconnect.js';
@@ -55,16 +55,6 @@ import { handleTutorialMessage } from '../tutorial/tutorialStore.js';
 import { handleUsageMessage } from '../usage/usageStore.js';
 import type { Pane } from './terminalPanes.js';
 import { prefersReducedMotion } from './usePresence.js';
-
-/**
- * Whether this office runs terminals for the agents it launches: VS Code
- * always (its integrated terminals; the server never sends
- * `terminalAvailability` there), standalone when its server says so (not
- * under `--no-terminal`, nor for a read-only office).
- */
-export function officeRunsTerminals(terminalAvailable: boolean): boolean {
-  return !isBrowserRuntime || terminalAvailable;
-}
 
 /**
  * A Headless agent is one the office adopted from outside (`claude -p`, a session

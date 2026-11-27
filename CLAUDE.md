@@ -174,7 +174,7 @@ adapters/vscode/                     VS Code surface — composes core + server
 webview-ui/                          React 19 + Canvas UI (depends only on core/)
   src/
     transport/                       createTransport() (the one runtime branch), postMessage + WebSocket, onReconnect
-    runtime.ts                       isBrowserRuntime detection
+    runtime.ts                       isBrowserRuntime detection; officeRunsTerminals
     loopbackHostname.ts              isLoopbackHostname: is the page open on the host (DOM-free)
     awaitingAnswer.ts                awaitingAnswer: a store request not yet answered (usage, sign-in)
     browserMock.ts                   Standalone-browser asset fetch + message injection
