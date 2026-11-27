@@ -505,8 +505,8 @@ export function handleClientMessage(
     case 'startCliSignIn':
     case 'submitCliSignInCode':
       // The Intro's sign-in step. Shared with the VS Code adapter; a sign-in
-      // belongs to the connection that started it.
-      cliSignIns.handle(msg, ctx.client ?? ctx, (m) => send({ ...m }));
+      // belongs to the connection that started it, so it needs a connection.
+      if (ctx.client) cliSignIns.handle(msg, ctx.client, (m) => send({ ...m }));
       break;
 
     case 'hooksConsentResponse': {
