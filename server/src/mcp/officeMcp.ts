@@ -57,8 +57,7 @@ import { OFFICE_MCP_DISCLOSURE, OFFICE_MCP_HEADLINE, OFFICE_MCP_SUMMARY } from '
 import type { OfficeCapabilities, OfficeOperations } from './officeOperations.js';
 import type { OfficeTool, ToolContext } from './tool.js';
 import {
-  isCustom,
-  levelOf,
+  groupStatusLevel,
   TOOL_GROUP_COPY,
   TOOL_GROUPS,
   type ToolGroup,
@@ -130,6 +129,8 @@ export class OfficeMcp implements AgentMcpAccess {
   /** Every tool, served here or not (VS Code serves no PC shell tool): a
    *  level clears the hand switches of its group's tools on every surface. */
   private readonly allTools: readonly OfficeTool[];
+  /** `tools` by name (names are unique: the MCP SDK refuses duplicates). */
+  private readonly toolByName: ReadonlyMap<string, OfficeTool>;
   private readonly agentOfToken = new Map<string, number>();
   private readonly grants = new Map<number, Grant>();
   /** This server's own folder of config files: `<pid>-<random>`, so another
@@ -143,6 +144,7 @@ export class OfficeMcp implements AgentMcpAccess {
     this.provider = options.provider;
     this.allTools = options.tools ?? OFFICE_TOOLS;
     this.tools = toolsFor(options.office, this.allTools);
+    this.toolByName = new Map(this.tools.map((tool) => [tool.name, tool]));
     const root = path.join(os.homedir(), PIXEL_AGENTS_DIR, OFFICE_MCP_CONFIG_DIR);
     pruneDeadServerDirs(root);
     this.configDir = path.join(root, `${process.pid}-${crypto.randomBytes(4).toString('hex')}`);
@@ -263,7 +265,7 @@ export class OfficeMcp implements AgentMcpAccess {
         {
           id: group,
           ...TOOL_GROUP_COPY[group],
-          level: isCustom(settings, group, tools) ? ('custom' as const) : levelOf(settings, group),
+          level: groupStatusLevel(settings, group, tools),
           tools: tools.map((tool) => ({
             name: tool.name,
             title: tool.title,
@@ -311,7 +313,7 @@ export class OfficeMcp implements AgentMcpAccess {
   /** Switch one tool on or off by hand, or null (nothing written) for a name
    *  that is no setting here: `tutorial`, or a tool this office doesn't serve. */
   setToolByHand(name: string, on: boolean): OfficeMcpStatus | null {
-    const tool = this.tools.find((t) => t.name === name);
+    const tool = this.toolByName.get(name);
     if (!tool || tool.group === null) return null;
     updateOfficeMcpTools((current) => withHandSwitch(current, tool, on));
     return this.statusMessage();
@@ -322,7 +324,7 @@ export class OfficeMcp implements AgentMcpAccess {
   toolsOn(names: readonly string[]): string[] {
     const settings = getOfficeMcpTools();
     return names.filter((name) => {
-      const tool = this.tools.find((t) => t.name === name);
+      const tool = this.toolByName.get(name);
       return tool !== undefined && toolOn(tool, settings);
     });
   }
@@ -402,7 +404,8 @@ export class OfficeMcp implements AgentMcpAccess {
   ): { id: unknown; tool: OfficeTool } | null {
     if (!isRecord(body) || body.method !== 'tools/call' || !isRecord(body.params)) return null;
     const name = body.params.name;
-    const tool = this.tools.find((t) => t.name === name);
+    if (typeof name !== 'string') return null;
+    const tool = this.toolByName.get(name);
     if (!tool || toolOn(tool, settings)) return null;
     return { id: body.id ?? null, tool };
   }
