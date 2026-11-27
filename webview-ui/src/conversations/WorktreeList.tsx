@@ -7,11 +7,12 @@ import { STATUS_DOT } from '../components/statusDot.js';
 import { Button } from '../components/ui/Button.js';
 import { PixelIcon } from '../components/ui/PixelIcon.js';
 import type { PixelIconName } from '../components/ui/pixelIcons.js';
-import { WorktreeChoices } from '../components/WorktreeDecisionDialog.js';
+import { Count, WorktreeChoices } from '../components/WorktreeDecisionDialog.js';
 import { MUGSHOT_CROP_SIDE_PX, WORKTREE_ROW_BUTTON_PX } from '../constants.js';
 import type { WorktreeDecisionError } from '../hooks/useExtensionMessages.js';
 import { transport } from '../transport/index.js';
 import {
+  count,
   deleteNeedsConfirmation,
   formatSize,
   removeNeedsConfirmation,
@@ -44,8 +45,6 @@ interface WorktreeListProps {
   statusFor: (agentId: number) => TabStatus | null;
   roomy: boolean;
 }
-
-const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** The row's inline removal, by action: its icon, tooltip and test id. */
 const REMOVAL_LOOKS: Record<
@@ -302,15 +301,6 @@ export function WorktreeList({
         );
       })}
     </div>
-  );
-}
-
-/** "2 commits" inside a sentence, kept on one line. */
-function Count({ n, one, many }: { n: number; one: string; many: string }) {
-  return (
-    <span className="whitespace-nowrap">
-      {n} {n === 1 ? one : many}
-    </span>
   );
 }
 

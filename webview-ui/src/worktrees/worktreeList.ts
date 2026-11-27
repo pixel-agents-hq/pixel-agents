@@ -64,6 +64,11 @@ export function removeNeedsConfirmation(worktree: WorktreeSummary): boolean {
   return worktree.uncommittedFiles > 0;
 }
 
+/** "1 file", "2 files": a count with its noun. */
+export function count(n: number, one: string, many: string): string {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
 const UNITS = ['B', 'KB', 'MB', 'GB', 'TB'];
 
 /** A size on disk, short: "0 B", "512 B", "12 KB", "1.5 MB", "230 MB". */
