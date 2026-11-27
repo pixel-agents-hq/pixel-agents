@@ -1,8 +1,10 @@
 /**
  * The per-adapter settings the server keeps for this office, as this office
  * knows them, outside React (like officeMcp/officeMcpStore.ts): the chime's
- * master switch and sound setting, the agent label setting, and the Permission
- * mode with the modes the host's CLI offers.
+ * master switch and sound setting, the agent label setting, the Permission
+ * mode with the modes the host's CLI offers, General's switches (Watch All
+ * Sessions, Ghosts, Show Areas, the host's Directories) and where sent files
+ * are saved.
  *
  * The server's word (`settingsLoaded`, then each `…Updated` broadcast to every
  * office of the adapter, a refused change's answer included), or this
@@ -35,6 +37,18 @@ export interface OfficeSettings {
   permissionMode: PermissionMode;
   /** The modes the host's CLI can launch in; empty until the snapshot arrives. */
   offeredPermissionModes: readonly PermissionMode[];
+  /** Whether sessions started anywhere on the machine are brought in. */
+  watchAllSessions: boolean;
+  /** Whether Headless agents render translucent (the renderer reads it every frame). */
+  ghostHeadlessAgents: boolean;
+  /** Whether the Areas overlay shows outside the Areas edit tool. */
+  showAreas: boolean;
+  /** Whether the launch drawer lists the host's own Directories. */
+  showHostDirectories: boolean;
+  /** Where the host saves files sent to a terminal; null until a snapshot
+   *  carries it (standalone only). A new object on every snapshot, so a
+   *  refused path snaps the field back. */
+  uploadDirectory: { path: string } | null;
 }
 
 const DEFAULTS: OfficeSettings = {
@@ -43,6 +57,11 @@ const DEFAULTS: OfficeSettings = {
   agentLabel: DEFAULT_AGENT_LABEL,
   permissionMode: DEFAULT_PERMISSION_MODE,
   offeredPermissionModes: [],
+  watchAllSessions: false,
+  ghostHeadlessAgents: false,
+  showAreas: false,
+  showHostDirectories: false,
+  uploadDirectory: null,
 };
 
 let settings: OfficeSettings = DEFAULTS;
@@ -64,6 +83,23 @@ function agentLabelOf(raw: unknown): Partial<OfficeSettings> {
   return agentLabel ? { agentLabel } : {};
 }
 
+/** The snapshot's switches that are booleans (one that is not keeps the one held). */
+const SNAPSHOT_SWITCHES = [
+  'watchAllSessions',
+  'ghostHeadlessAgents',
+  'showAreas',
+  'showHostDirectories',
+] as const;
+
+function switchesOf(msg: { [key: string]: unknown }): Partial<OfficeSettings> {
+  const change: Partial<OfficeSettings> = {};
+  for (const key of SNAPSHOT_SWITCHES) {
+    const value = msg[key];
+    if (typeof value === 'boolean') change[key] = value;
+  }
+  return change;
+}
+
 /**
  * Take a settings message (useExtensionMessages). Returns whether the message
  * was wholly this store's: `soundUpdated`, `agentLabelUpdated` and
@@ -78,6 +114,10 @@ export function handleSettingsMessage(msg: { type?: unknown; [key: string]: unkn
       ...(isPermissionMode(msg.permissionMode) ? { permissionMode: msg.permissionMode } : {}),
       ...(Array.isArray(msg.offeredPermissionModes)
         ? { offeredPermissionModes: msg.offeredPermissionModes.filter(isPermissionMode) }
+        : {}),
+      ...switchesOf(msg),
+      ...(typeof msg.uploadDirectory === 'string'
+        ? { uploadDirectory: { path: msg.uploadDirectory } }
         : {}),
     });
     return false;
@@ -103,7 +143,7 @@ export function handleSettingsMessage(msg: { type?: unknown; [key: string]: unkn
 
 /** This office's own change, drawn before the server's answer (the caller sends it). */
 export function setOwnSettings(
-  change: Partial<Pick<OfficeSettings, 'soundEnabled' | 'sound' | 'agentLabel' | 'permissionMode'>>,
+  change: Partial<Omit<OfficeSettings, 'offeredPermissionModes' | 'uploadDirectory'>>,
 ): void {
   update(change);
 }

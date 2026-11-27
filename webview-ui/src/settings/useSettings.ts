@@ -48,3 +48,28 @@ export function changePermissionMode(mode: PermissionMode): void {
   setOwnSettings({ permissionMode: mode });
   transport.send({ type: 'setPermissionMode', mode });
 }
+
+/** Watch All Sessions (Settings → General). */
+export function changeWatchAllSessions(enabled: boolean): void {
+  setOwnSettings({ watchAllSessions: enabled });
+  transport.send({ type: 'setWatchAllSessions', enabled });
+}
+
+/** Display Headless as Ghosts: the renderer reads the store, so the office
+ *  redraws on the next frame. */
+export function changeGhostHeadlessAgents(enabled: boolean): void {
+  setOwnSettings({ ghostHeadlessAgents: enabled });
+  transport.send({ type: 'setGhostHeadlessAgents', enabled });
+}
+
+/** Show Areas outside the Areas edit tool. */
+export function changeShowAreas(enabled: boolean): void {
+  setOwnSettings({ showAreas: enabled });
+  transport.send({ type: 'setShowAreas', enabled });
+}
+
+/** Whether the launch drawer lists the host's own Directories. */
+export function changeShowHostDirectories(enabled: boolean): void {
+  setOwnSettings({ showHostDirectories: enabled });
+  transport.send({ type: 'setShowHostDirectories', enabled });
+}

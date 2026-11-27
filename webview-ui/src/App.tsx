@@ -152,10 +152,6 @@ function App() {
     agentDirectoryNames,
     lastSeenVersion,
     extensionVersion,
-    watchAllSessions,
-    setWatchAllSessions,
-    ghostHeadlessAgents,
-    setGhostHeadlessAgents,
     hooksInstalled,
     hooksStatusSeq,
     hooksDisclosure,
@@ -163,11 +159,6 @@ function App() {
     dismissConsentRequest,
     areaMappings,
     setAreaMappings,
-    showAreas,
-    setShowAreas,
-    showHostDirectories,
-    setShowHostDirectories,
-    uploadDirectory,
     officeReadOnly,
     terminalAvailable,
     terminalUnavailableReason,
@@ -176,8 +167,9 @@ function App() {
     cards,
     saveCardOrder,
   } = useExtensionMessages(getOfficeState, editor.setLastSavedLayout, isEditDirty);
-  // How agent labels are shown (Settings → Agents), for the labels over the office.
-  const { agentLabel } = useSettings();
+  // How agent labels are shown (Settings → Agents), for the labels over the
+  // office, and Show Areas (Settings → General), for the overlay.
+  const { agentLabel, showAreas } = useSettings();
   const usage = useUsageBridge();
   const showUsageBars = useUsageBarsShown(usage);
 
@@ -307,14 +299,6 @@ function App() {
 
   const handleToggleDebugMode = useCallback(() => setIsDebugMode((prev) => !prev), []);
 
-  // Toggle "Display headless as ghosts". setGhostHeadlessAgents also updates the
-  // renderer's module copy, so the office redraws on the next frame.
-  const handleToggleGhostHeadlessAgents = useCallback(() => {
-    const next = !ghostHeadlessAgents;
-    setGhostHeadlessAgents(next);
-    transport.send({ type: 'setGhostHeadlessAgents', enabled: next });
-  }, [ghostHeadlessAgents, setGhostHeadlessAgents]);
-
   const handleSelectAgent = useCallback((id: number) => {
     transport.send({ type: 'focusAgent', id });
   }, []);
@@ -434,14 +418,6 @@ function App() {
     },
     [areaMappings, setAreaMappings],
   );
-
-  // Toggle global Show Areas — persisted via setShowAreas message; runs server-
-  // side through configPersistence.
-  const onToggleShowAreas = useCallback(() => {
-    const next = !showAreas;
-    setShowAreas(next);
-    transport.send({ type: 'setShowAreas', enabled: next });
-  }, [showAreas, setShowAreas]);
 
   // When AREA_PAINT is active in the editor, force the overlay on even if the
   // user has toggled Show Areas off globally — they need to see what they're
@@ -1152,30 +1128,10 @@ function App() {
           onClose={() => setIsSettingsOpen(false)}
           env={{
             general: {
-              showAreas: areasAvailable ? { on: showAreas, toggle: onToggleShowAreas } : null,
-              watchAllSessions: {
-                on: watchAllSessions,
-                toggle: () => {
-                  const newVal = !watchAllSessions;
-                  setWatchAllSessions(newVal);
-                  transport.send({ type: 'setWatchAllSessions', enabled: newVal });
-                },
-              },
-              ghostHeadlessAgents: officeRunsTerminals(terminalAvailable)
-                ? { on: ghostHeadlessAgents, toggle: handleToggleGhostHeadlessAgents }
-                : null,
-              showHostDirectories: {
-                on: showHostDirectories,
-                toggle: () => {
-                  const newVal = !showHostDirectories;
-                  setShowHostDirectories(newVal);
-                  transport.send({ type: 'setShowHostDirectories', enabled: newVal });
-                },
-              },
+              areasAvailable,
+              runsTerminals: officeRunsTerminals(terminalAvailable),
             },
-            agents: {
-              uploadDirectory: terminalAvailable ? uploadDirectory : null,
-            },
+            agents: { terminalAvailable },
             provider: {
               hooksInstalled: claudeHooksInstalled,
               hooksStatusSeq: hooksStatusSeq['claude'] ?? 0,
