@@ -181,9 +181,10 @@ export interface FurnitureMovePlan {
 }
 
 /**
- * Plan a drag: the dragged item plus everything on its surface, all shifted by
- * the same delta. Used for the drag ghost as well as the drop, so the preview
- * and the committed edit can never disagree. Null if `uid` is gone.
+ * Plan a drag of `uids` (the dragged item first, then the other selected items
+ * it carries) plus everything on their surfaces, all shifted by the dragged
+ * item's delta. Used for the drag ghost as well as the drop, so the preview
+ * and the committed edit can never disagree. Null if the dragged item is gone.
  *
  * `duplicate` only changes what counts as blocking. A move frees the tiles the
  * group vacates, so it may land on them; a copy leaves the originals standing,
@@ -193,18 +194,20 @@ export interface FurnitureMovePlan {
 export function planFurnitureMove(
   catalog: FurnitureCatalog,
   layout: OfficeLayout,
-  uid: string,
+  uids: readonly string[],
   newCol: number,
   newRow: number,
-  opts: { duplicate?: boolean; with?: readonly string[] } = {},
+  opts: { duplicate?: boolean } = {},
 ): FurnitureMovePlan | null {
+  const uid = uids[0];
   const item = layout.furniture.find((f) => f.uid === uid);
   if (!item) return null;
   const dCol = newCol - item.col;
   const dRow = newRow - item.row;
   // The dragged item and the other selected items it carries, then their
   // riders: riders after every surface, so they draw on top of it.
-  const carried = (opts.with ?? [])
+  const carried = uids
+    .slice(1)
     .filter((u) => u !== uid)
     .flatMap((u) => layout.furniture.find((f) => f.uid === u) ?? []);
   const bases = [item, ...carried];
@@ -254,23 +257,19 @@ export function freshFurnitureUid(taken: Set<string>): string {
 }
 
 /**
- * Copy an item (and the items in `with`) and everything on their surfaces to a
+ * Copy `uids` (the dragged item first) and everything on their surfaces to a
  * new spot, leaving the originals where they are. Returns the new layout
- * (immutable) plus the copies of `uid` and `with`, in that order, so the caller
- * can select them; null when the group doesn't fit.
+ * (immutable) plus the copies of `uids`, in that order, so the caller can
+ * select them; null when the group doesn't fit.
  */
 export function duplicateFurniture(
   catalog: FurnitureCatalog,
   layout: OfficeLayout,
-  uid: string,
+  uids: readonly string[],
   newCol: number,
   newRow: number,
-  withUids: readonly string[] = [],
 ): { layout: OfficeLayout; uids: string[] } | null {
-  const plan = planFurnitureMove(catalog, layout, uid, newCol, newRow, {
-    duplicate: true,
-    with: withUids,
-  });
+  const plan = planFurnitureMove(catalog, layout, uids, newCol, newRow, { duplicate: true });
   if (!plan || !plan.valid) return null;
   const taken = new Set(layout.furniture.map((f) => f.uid));
   const copyOf = new Map<string, string>();
@@ -281,34 +280,33 @@ export function duplicateFurniture(
   });
   return {
     layout: { ...layout, furniture: [...layout.furniture, ...copies] },
-    uids: [uid, ...withUids].flatMap((u) => copyOf.get(u) ?? []),
+    uids: uids.flatMap((u) => copyOf.get(u) ?? []),
   };
 }
 
 /**
- * Commit a drag-drop gesture: move the item (with the selected items in
- * `with`, and everyone's riders) to (newCol, newRow), or — with `duplicate` —
- * stamp a copy of the group there. Null when the group doesn't fit, so nothing
- * changes. `selected` is what the drop leaves selected, first item first: the
+ * Commit a drag-drop gesture: move `uids` (the dragged item first, then the
+ * selected items it carries, and everyone's riders) to (newCol, newRow), or —
+ * with `duplicate` — stamp a copy of the group there. Null when the group
+ * doesn't fit, so nothing changes. `selected` is what the drop leaves selected, first item first: the
  * copies, so R / T / the colour sliders act on what was just dropped; a moved
  * selection stays selected; a single moved item doesn't.
  */
 export function dropFurniture(
   catalog: FurnitureCatalog,
   layout: OfficeLayout,
-  uid: string,
+  uids: readonly string[],
   newCol: number,
   newRow: number,
-  opts: { duplicate: boolean; with?: readonly string[] },
+  opts: { duplicate: boolean },
 ): { layout: OfficeLayout; selected: string[] } | null {
-  const withUids = opts.with ?? [];
   if (opts.duplicate) {
-    const copy = duplicateFurniture(catalog, layout, uid, newCol, newRow, withUids);
+    const copy = duplicateFurniture(catalog, layout, uids, newCol, newRow);
     return copy && { layout: copy.layout, selected: copy.uids };
   }
-  const moved = moveFurniture(catalog, layout, uid, newCol, newRow, withUids);
+  const moved = moveFurniture(catalog, layout, uids, newCol, newRow);
   if (moved === layout) return null;
-  return { layout: moved, selected: withUids.length ? [uid, ...withUids] : [] };
+  return { layout: moved, selected: uids.length > 1 ? [...uids] : [] };
 }
 
 /** Set (or, with null, remove) a placed item's colour. Returns new layout (immutable). */
@@ -353,18 +351,18 @@ function withFurniture(layout: OfficeLayout, updates: PlacedFurniture[]): Office
 }
 
 /**
- * Move furniture to a new position, carrying anything on its surface along.
- * Returns new layout (immutable). No-op unless the whole group fits.
+ * Move `uids` (the dragged item first) to a new position, carrying anything on
+ * their surfaces along. Returns new layout (immutable). No-op unless the whole
+ * group fits.
  */
 export function moveFurniture(
   catalog: FurnitureCatalog,
   layout: OfficeLayout,
-  uid: string,
+  uids: readonly string[],
   newCol: number,
   newRow: number,
-  withUids: readonly string[] = [],
 ): OfficeLayout {
-  const plan = planFurnitureMove(catalog, layout, uid, newCol, newRow, { with: withUids });
+  const plan = planFurnitureMove(catalog, layout, uids, newCol, newRow);
   if (!plan || !plan.valid) return layout;
   return withFurniture(layout, plan.items);
 }

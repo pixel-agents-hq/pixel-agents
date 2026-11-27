@@ -160,7 +160,7 @@ describe('a Shift+click selection of several items', () => {
       { uid: 'pc', type: 'PC_FRONT_OFF', col: 2, row: 1 },
       { uid: 'chair', type: 'WOODEN_CHAIR_FRONT', col: 6, row: 1 },
     ]);
-    const result = dropFurniture(layout, 'chair', 6, 5, { duplicate: false, with: ['desk'] });
+    const result = dropFurniture(layout, ['chair', 'desk'], 6, 5, { duplicate: false });
     assert.ok(result);
     assert.deepEqual(at(result.layout), ['chair@6,5', 'desk@1,5', 'pc@2,5']);
     assert.deepEqual(result.selected, ['chair', 'desk']);
@@ -172,7 +172,7 @@ describe('a Shift+click selection of several items', () => {
       { uid: 'chair', type: 'WOODEN_CHAIR_FRONT', col: 6, row: 1 },
     ]);
     // Two tiles left suits the chair; the desk would leave the grid at col -1.
-    assert.equal(dropFurniture(layout, 'chair', 4, 1, { duplicate: false, with: ['desk'] }), null);
+    assert.equal(dropFurniture(layout, ['chair', 'desk'], 4, 1, { duplicate: false }), null);
   });
 
   test('Alt-drag copies the whole selection and selects the copies', () => {
@@ -180,7 +180,7 @@ describe('a Shift+click selection of several items', () => {
       { uid: 'a', type: 'COFFEE', col: 1, row: 1 },
       { uid: 'b', type: 'COFFEE', col: 3, row: 1 },
     ]);
-    const result = dropFurniture(layout, 'a', 1, 4, { duplicate: true, with: ['b'] });
+    const result = dropFurniture(layout, ['a', 'b'], 1, 4, { duplicate: true });
     assert.ok(result);
     assert.equal(result.layout.furniture.length, 4);
     const copies = result.selected.map((u) => result.layout.furniture.find((f) => f.uid === u));

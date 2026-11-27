@@ -620,15 +620,12 @@ export function useEditorActions(
    */
   const handleDrop = useCallback(
     (uid: string, col: number, row: number, opts: { duplicate: boolean }) => {
-      const companions = editorState.dragCompanions();
-      const result = dropFurniture(getOfficeState().getLayout(), uid, col, row, {
-        ...opts,
-        with: companions,
-      });
+      const group = editorState.dragUid === uid ? editorState.dragGroup() : [uid];
+      const result = dropFurniture(getOfficeState().getLayout(), group, col, row, opts);
       if (result) {
         applyEdit(result.layout);
         editorState.setSelectionGroup(result.selected);
-      } else if (companions.length === 0) {
+      } else if (group.length === 1) {
         editorState.clearSelection();
       }
       bumpTick();
