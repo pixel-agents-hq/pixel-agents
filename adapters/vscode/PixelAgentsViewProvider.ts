@@ -266,10 +266,9 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
           const id = await this.launchTerminal({
             directory: first ? launchDirectoryFor(first.path) : undefined,
             palette: rosterPick(request.palette, getPaletteCount()),
-            // Claude Code's own prompts, whatever the Permission mode: the
-            // tutorial's ask promises them.
-            bypassPermissions: false,
-            permissionMode: claudeProvider.autoPermissionMode,
+            // The Guide runs in auto whatever the office's mode (the tutorial's
+            // ask promises the CLI still asks).
+            ...launchPermissions(claudeProvider, 'auto'),
             model: claudeProvider.mostCapableModel,
             firstMessage: request.firstMessage,
             nickname: request.nickname,
