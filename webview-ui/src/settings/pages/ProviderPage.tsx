@@ -1,27 +1,27 @@
 import { useEffect, useState } from 'react';
 
+import { transport } from '../../transport/index.js';
 import { useUsageBridge } from '../../usage/useUsageBridge.js';
+import { hooksReported, useHooksStatus } from '../hooksStatusStore.js';
 import { SwitchRow } from '../rows.js';
-import type { SettingsPageProps } from '../settingsEnv.js';
 
-/** The provider page's part of the office: its hooks. */
-export interface ProviderEnv {
-  /** The hooks' ACTUAL install state (the hooksStatus message), not the
-   *  hooksEnabled preference: that defaults to true while first-run consent
-   *  is pending, so a switch bound to it would read "on" over an empty
-   *  ~/.claude/settings.json. */
-  hooksInstalled: boolean;
-  /** Bumped on every hooksStatus for this provider: how the page tells that
-   *  the server answered its request. */
-  hooksStatusSeq: number;
-  /** The provider's own consent copy, from its hooksStatus: behind the hooks
-   *  switch's Read more. Null until it arrived, and while null the switch
-   *  does not turn them on (nor offers Read more). */
-  hooksDisclosure: { headline: string; disclosure: string } | null;
-  /** Ask the server to install (true) or remove (false) the hooks; false
-   *  when nothing could be sent (the provider's status has not arrived). No
-   *  optimistic update: the answer is the next hooksStatus. */
-  setHooksEnabled: (enabled: boolean) => boolean;
+/** The one provider the page shows today. */
+const PROVIDER_ID = 'claude';
+
+/**
+ * Ask the server to install (true) or remove (false) the provider's hooks.
+ * Sets the DISPLAYED state (actual install), not the preference: when the two
+ * disagree — preference on, nothing installed while consent is pending —
+ * toggling the preference would turn hooks OFF for a user asking for ON. No
+ * optimistic update either; both backends answer with the truthful
+ * hooksStatus the switch renders, so it lands correct instead of flickering
+ * when an install fails. Nothing sends until the provider's status has
+ * arrived: false then.
+ */
+function requestHooksEnabled(providerId: string, enabled: boolean): boolean {
+  if (!hooksReported(providerId)) return false;
+  transport.send({ type: 'setHooksEnabled', providerId, enabled });
+  return true;
 }
 
 /**
@@ -33,8 +33,14 @@ export interface ProviderEnv {
  * move only when the server reports the new state, and say under them when a
  * change did not take.
  */
-export function ProviderPage({ env }: SettingsPageProps) {
-  const { hooksInstalled, hooksStatusSeq, hooksDisclosure, setHooksEnabled } = env.provider;
+export function ProviderPage() {
+  // The hooks' ACTUAL install state, its arrivals and the provider's own
+  // consent copy (hooksStatusStore.ts). While the copy has not arrived the
+  // switch does not turn them on (nor offers Read more).
+  const hooks = useHooksStatus();
+  const hooksInstalled = hooks.installed[PROVIDER_ID] === true;
+  const hooksStatusSeq = hooks.seq[PROVIDER_ID] ?? 0;
+  const hooksDisclosure = hooks.terms[PROVIDER_ID] ?? null;
   // The hooks' request in flight: the switch waits for the next status, and
   // a status that disagrees with the request is the request's failure.
   const [hooksAsked, setHooksAsked] = useState<{ enabled: boolean; seq: number } | null>(null);
@@ -73,7 +79,8 @@ export function ProviderPage({ env }: SettingsPageProps) {
           // On is the consent grant: never without the terms it was given on.
           if (next && !hooksDisclosure) return;
           setHooksError(null);
-          if (setHooksEnabled(next)) setHooksAsked({ enabled: next, seq: hooksStatusSeq });
+          if (requestHooksEnabled(PROVIDER_ID, next))
+            setHooksAsked({ enabled: next, seq: hooksStatusSeq });
         }}
       />
       {usage && (

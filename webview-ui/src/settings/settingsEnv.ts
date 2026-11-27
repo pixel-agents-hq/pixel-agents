@@ -2,7 +2,6 @@ import type { AboutEnv } from './pages/AboutPage.js';
 import type { AgentsEnv } from './pages/AgentsPage.js';
 import type { GeneralEnv } from './pages/GeneralPage.js';
 import type { HelpEnv } from './pages/HelpPage.js';
-import type { ProviderEnv } from './pages/ProviderPage.js';
 
 /**
  * What the Settings pages need from the office that the office (App) holds:
@@ -15,7 +14,6 @@ import type { ProviderEnv } from './pages/ProviderPage.js';
 export interface SettingsEnv {
   general: GeneralEnv;
   agents: AgentsEnv;
-  provider: ProviderEnv;
   help: HelpEnv;
   about: AboutEnv;
 }

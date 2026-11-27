@@ -72,6 +72,7 @@ import { PcShellRejectedModal } from './pcShells/PcShellRejectedModal.js';
 import { closePcShell } from './pcShells/pcShellStore.js';
 import { usePcShellPanels } from './pcShells/usePcShellPanels.js';
 import { isBrowserRuntime, isE2E, officeRunsTerminals } from './runtime.js';
+import { useHooksStatus } from './settings/hooksStatusStore.js';
 import { SettingsWindow } from './settings/SettingsWindow.js';
 import { useSettings } from './settings/useSettings.js';
 import { installTestHooks } from './testHooks.js';
@@ -150,9 +151,6 @@ function App() {
     agentDirectoryNames,
     lastSeenVersion,
     extensionVersion,
-    hooksInstalled,
-    hooksStatusSeq,
-    hooksDisclosure,
     consentRequest,
     dismissConsentRequest,
     areaMappings,
@@ -311,7 +309,7 @@ function App() {
     installPending,
     onChoice: handleConsentChoice,
     onClose: handleIntroClose,
-  } = useIntroTour({ consentRequest, hooksInstalled, hooksStatusSeq, dismissConsentRequest });
+  } = useIntroTour({ consentRequest, dismissConsentRequest });
   // An office still on its Intro is new here whatever version it last opened
   // on: nothing is announced to it as an update, and the version it meets the
   // Intro on is recorded as seen, so the notice doesn't follow the Intro either.
@@ -369,9 +367,9 @@ function App() {
     setIntroReplay(null);
   }, [handleIntroClose, dismissOfficeMcpAsk]);
 
-  // The Settings surface renders one provider today; its checkbox binds to
-  // the Claude row of the per-provider install-state map.
-  const claudeHooksInstalled = hooksInstalled['claude'] === true;
+  // One provider today: the Intro's hooks box starts from the Claude row of
+  // the per-provider install state (settings/hooksStatusStore.ts).
+  const claudeHooksInstalled = useHooksStatus().installed['claude'] === true;
   // Every Intro's choices start from what is on as it opens (first run: nothing;
   // a replay's: the machine's settings), so its Continue never turns off what
   // was on without being unticked. Set as its ask arrives, before the dialog
@@ -1131,21 +1129,6 @@ function App() {
               runsTerminals: officeRunsTerminals(terminalAvailable),
             },
             agents: { terminalAvailable },
-            provider: {
-              hooksInstalled: claudeHooksInstalled,
-              hooksStatusSeq: hooksStatusSeq['claude'] ?? 0,
-              hooksDisclosure: hooksDisclosure['claude'] ?? null,
-              setHooksEnabled: (enabled) => {
-                // Sets the DISPLAYED state (actual install), not the preference: when the two disagree — preference
-                // on, nothing installed while consent is pending — toggling the preference would turn hooks OFF for a
-                // user asking for ON. No optimistic local update either; both backends answer with the truthful
-                // hooksStatus the switch renders, so it lands correct instead of flickering when an install fails.
-                // Nothing sends until the provider's row has arrived.
-                if (!Object.hasOwn(hooksInstalled, 'claude')) return false;
-                transport.send({ type: 'setHooksEnabled', providerId: 'claude', enabled });
-                return true;
-              },
-            },
             help: {
               replayIntro: !introUnfinished
                 ? () => {
