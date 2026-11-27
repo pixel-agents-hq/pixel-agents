@@ -22,7 +22,7 @@ export const FEATURE_GUIDE: readonly FeatureGuideTopic[] = [
       'its activity label ("Reading foo.ts"), its Directory, name (its Nickname, else its character\'s name) and worktree ' +
       'branch, its team role, its status dot, and a context gauge under it, a small health bar of the context window ' +
       'left. Settings → Agents → Labels keeps a fainter resting label up without hovering, in the statuses ' +
-      'switched on there (Active, Permission Request, Waiting for Input, Done); all off (the default) shows none until ' +
+      'switched on there under "Show agent labels when:" (Agent Is Working, Waiting for Permission, Waiting for Input, Turn Is Done); all off (the default) shows none until ' +
       'hovered. The same page picks which of those parts the resting and the hovered label show, the label size ' +
       "(small, normal, large; sub-agents' labels follow only the size) and how faint a resting label is (50, 75 or 100%), " +
       'with Reset to defaults. ' +
@@ -158,7 +158,7 @@ export const FEATURE_GUIDE: readonly FeatureGuideTopic[] = [
       'an agent launching another through the Pixel Office MCP may ask for no looser mode; ' +
       "the tutorial's Guide always runs in Auto), " +
       'Save Sent Files To (standalone); under Agents, Labels (in which statuses a resting label stays over each ' +
-      'character: Active, Permission Request, Waiting for Input, Done; the parts of the resting and the hovered ' +
+      'character: Agent Is Working, Waiting for Permission, Waiting for Input, Turn Is Done; Show Permission Bubble; the parts of the resting and the hovered ' +
       'label, the size, the resting opacity, Reset to defaults). Claude Code: Instant Detection (Hooks: Claude Code ' +
       'tells the office what happens instead of the office reading transcripts) and Usage Bars; each says under it ' +
       'when a change failed, and both say what they change behind a Read more. Pixel Office MCP (where the ' +
