@@ -36,9 +36,8 @@ const ORIGIN_MEANS: Record<ExternalAssetOrigin, string> = {
   imported: "The office's own copy on the host; removing it deletes the copy.",
 };
 
-/** What Link Asset takes: the three shapes, said once for both adds. */
-const LINK_ASSET_TAKES =
-  'A pack (a folder of furniture, characters or pets), one furniture (a folder holding its manifest.json) or one image (a character sheet char_N.png, a pet sheet pet.png), read where it is.';
+/** What linking does, in a line, for both adds (the shapes it takes are docs/external-assets.md's; a refused path says why). */
+const LINK_ASSET_DOES = 'Use a folder or an image where it is on the host.';
 
 /** A refused add, as the server answered it. */
 interface Refusal {
@@ -86,7 +85,7 @@ export function ExternalAssetsPage({ env }: SettingsPageProps) {
       ) : (
         <ActionRow
           name="Link Asset"
-          description={LINK_ASSET_TAKES}
+          description={LINK_ASSET_DOES}
           action="Add"
           onAction={() => {
             // The host's picker (a file or a folder) opens over the office;
@@ -247,7 +246,7 @@ function AddByPathRow({
       name="Link Asset"
       controlId={`${id}-path`}
       descriptionId={`${id}-description`}
-      description={`${LINK_ASSET_TAKES} Type its full path on the host.`}
+      description={LINK_ASSET_DOES}
       below={
         <div className="flex flex-col gap-4">
           <div className="flex items-center gap-4">

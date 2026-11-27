@@ -7,9 +7,8 @@ import { ActionRow, SettingRow } from '../rows.js';
 import { filesOfDrop, filesOfInput } from './importSending.js';
 import type { BrowserImport, ImportState } from './useBrowserImport.js';
 
-/** What Import takes, said once for both surfaces. */
-const IMPORT_TAKES =
-  'The office keeps its own copy: a pack folder, one furniture (its manifest.json and images) or one image (char_N.png, pet.png). Removing it deletes the copy.';
+/** What importing does, in a line, for both surfaces. */
+const IMPORT_DOES = 'Copy files or a folder into the office.';
 
 /** Whether this browser's file picker can take a whole folder. */
 const PICKS_FOLDERS =
@@ -68,7 +67,7 @@ export function BrowserImportRow({ importer }: { importer: BrowserImport }) {
   return (
     <SettingRow
       name="Import Asset"
-      description={`From this device: drop files or a folder on this tab, or pick them. ${IMPORT_TAKES}`}
+      description={IMPORT_DOES}
       control={
         <div className="flex items-center gap-4 shrink-0">
           <Button size="sm" disabled={sending} onClick={() => filesInput.current?.click()}>
@@ -197,7 +196,7 @@ export function HostImportRow() {
   return (
     <ActionRow
       name="Import Asset"
-      description={`Pick a file or a folder on this machine. ${IMPORT_TAKES}`}
+      description={IMPORT_DOES}
       action="Import"
       onAction={() => {
         setAnswer({ pending: true });
