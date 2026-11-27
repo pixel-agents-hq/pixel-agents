@@ -27,6 +27,7 @@ import {
   loadPetImage,
 } from './assetLoader.js';
 import type { ExternalAssetEntry } from './configPersistence.js';
+import { isFile, isFolder } from './pathKey.js';
 
 /** What one external asset gave, and what was wrong with it. */
 export interface ExternalAssetLoad {
@@ -83,22 +84,6 @@ function unreadable(assetPath: string, kind: ExternalAssetKind | null): string |
     const code = (err as NodeJS.ErrnoException).code;
     if (code === 'ENOENT' || code === 'ENOTDIR') return 'Not found';
     return `Not readable (${code ?? (err instanceof Error ? err.message : String(err))})`;
-  }
-}
-
-export function isFolder(p: string): boolean {
-  try {
-    return fs.statSync(p).isDirectory();
-  } catch {
-    return false;
-  }
-}
-
-export function isFile(p: string): boolean {
-  try {
-    return fs.statSync(p).isFile();
-  } catch {
-    return false;
   }
 }
 

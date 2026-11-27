@@ -35,13 +35,8 @@ import {
   IMPORTED_ASSETS_DIRECTORY_NAME,
   PIXEL_AGENTS_DIR,
 } from './constants.js';
-import {
-  detectExternalAsset,
-  isFile,
-  isFolder,
-  MANIFEST,
-  nothingRecognised,
-} from './externalAssetShape.js';
+import { detectExternalAsset, MANIFEST, nothingRecognised } from './externalAssetShape.js';
+import { isFile, isFolder } from './pathKey.js';
 
 /** The office's own folder of imported assets, one folder per import. */
 export function importedAssetsDirectory(): string {
