@@ -170,20 +170,15 @@ const CLAUDE_PERMISSION_MODE_NEEDS = {
   bypassPermissions: 'skip',
 } as const satisfies Record<(typeof CLAUDE_PERMISSION_MODES)[number], PermissionMode>;
 
+/** The provider contract's launch options and command (core/src/provider.ts). */
+type BuildLaunchCommand = NonNullable<HookProvider['buildLaunchCommand']>;
+type LaunchOpts = NonNullable<Parameters<BuildLaunchCommand>[2]>;
+
 function buildLaunchCommand(
   sessionId: string,
   cwd: string,
-  opts?: {
-    bypassPermissions?: boolean;
-    resume?: boolean;
-    mcpConfig?: string;
-    model?: string;
-    permissionMode?: string;
-    prompt?: string;
-    preapprovedMcpTools?: { server: string; tools: readonly string[] };
-    pluginDirs?: readonly string[];
-  },
-): { command: string; args: string[]; env?: Record<string, string> } {
+  opts?: LaunchOpts,
+): ReturnType<BuildLaunchCommand> {
   // A resumed session keeps its id and appends to its old transcript.
   const args = [opts?.resume ? '--resume' : '--session-id', sessionId];
   if (opts?.bypassPermissions) args.push('--dangerously-skip-permissions');
