@@ -16,20 +16,15 @@ import { characterRenderer } from '../characterArt.js';
 import { commitCharacterProfiles } from '../characterProfilesPersistence.js';
 import { getCharacterProfiles, getWardrobeItems } from '../characterProfilesStore.js';
 import { readConfig } from '../configPersistence.js';
-import {
-  normalizeDirectoryPath,
-  setDirectoryCharacters,
-  writeUserDirectories,
-} from '../directories.js';
+import { setDirectoryCharacters, writeUserDirectories } from '../directories.js';
 import type { AgentTerminals } from '../terminal/agentTerminals.js';
 import { invalidateAttributionDirectories } from '../worktreeAttribution.js';
 import { isRepo } from '../worktreeGit.js';
 import { agentLabel } from './agentLabel.js';
 import { createAgentsView } from './agentsView.js';
-import type { EditDirectory } from './characterEditOps.js';
 import { createCharacterEdits } from './characterEdits.js';
 import { createCharacterOps } from './charactersView.js';
-import { createDirectoryOps } from './directoryOps.js';
+import { createDirectoryOps, officeDirectoryList } from './directoryOps.js';
 import { createLayoutEdits } from './layoutEdits.js';
 import { createLayoutOps, officeAssets } from './layoutOps.js';
 import { createClosing, createLaunching } from './lifecycle.js';
@@ -127,7 +122,14 @@ export function composeOfficeMcp(surface: OfficeMcpSurface): OfficeMcpFeature {
   const characterEdits = createCharacterEdits({
     profiles: getCharacterProfiles,
     renderer: () => characterRenderer(getWardrobeItems()),
-    directories: () => editDirectories(facts.userDirectories(), facts.directories()),
+    // Every Directory of the office: the user's with their default characters, the
+    // host's with none (a host Directory has no defaults of its own).
+    directories: () =>
+      officeDirectoryList(facts.userDirectories(), facts.directories()).map((d) => ({
+        name: d.entry.name,
+        path: d.entry.path,
+        characters: d.source === 'user' ? d.entry.characters : null,
+      })),
     // The Characters view's Save path, without a saveId: every office takes it as a foreign list.
     commitProfiles: (profiles) =>
       commitCharacterProfiles(profiles, undefined, {
@@ -245,20 +247,3 @@ export function composeOfficeMcp(surface: OfficeMcpSurface): OfficeMcpFeature {
   };
 }
 
-/**
- * The Directories a Character edit may name: every Directory of the office, the
- * user's own (config.json) with their default characters, the host's with none
- * (a host Directory has no defaults of its own; a user entry at its path wins).
- */
-function editDirectories(
-  users: ReturnType<OfficeFacts['userDirectories']>,
-  office: ReturnType<OfficeFacts['directories']>,
-): EditDirectory[] {
-  const userPaths = new Set(users.map((d) => normalizeDirectoryPath(d.path)));
-  return [
-    ...users.map((d) => ({ name: d.name, path: d.path, characters: d.characters })),
-    ...office
-      .filter((d) => !userPaths.has(normalizeDirectoryPath(d.path)))
-      .map((d) => ({ name: d.name, path: d.path, characters: null })),
-  ];
-}

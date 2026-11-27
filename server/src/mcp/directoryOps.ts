@@ -103,31 +103,44 @@ function refuse(reason: string): never {
   throw new OpRefused(reason);
 }
 
-/** A Directory of the office during a batch: the user's own entry, or the host's. */
-type Listed =
-  | { source: 'user'; entry: UserDirectory }
+/** A Directory of the office: the user's own entry, or the host's. */
+export type Listed<U extends { name: string; path: string } = UserDirectory> =
+  | { source: 'user'; entry: U }
   | { source: 'host'; entry: { name: string; path: string } };
 
 const sameName = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
 
 /** The office's Directories: the user's, then the host's no user entry sits on. */
-function listed(
-  users: readonly UserDirectory[],
+export function officeDirectoryList<U extends { name: string; path: string }>(
+  users: readonly U[],
   office: ReadonlyArray<{ name: string; path: string }>,
-): Listed[] {
+): Listed<U>[] {
   const userPaths = new Set(users.map((d) => normalizeDirectoryPath(d.path)));
   return [
-    ...users.map((entry): Listed => ({ source: 'user', entry })),
+    ...users.map((entry): Listed<U> => ({ source: 'user', entry })),
     ...office
       .filter((d) => !userPaths.has(normalizeDirectoryPath(d.path)))
-      .map((entry): Listed => ({ source: 'host', entry })),
+      .map((entry): Listed<U> => ({ source: 'host', entry })),
   ];
+}
+
+/** The Directory `ref` names: by name (exactly, else ignoring case), else by path. */
+export function findDirectoryByRef<T extends { name: string; path: string }>(
+  directories: readonly T[],
+  ref: string,
+): T | undefined {
+  const wanted = ref.trim();
+  return (
+    directories.find((d) => d.name === wanted) ??
+    directories.find((d) => sameName(d.name, wanted)) ??
+    directories.find((d) => normalizeDirectoryPath(d.path) === normalizeDirectoryPath(wanted))
+  );
 }
 
 export function createDirectoryOps(deps: DirectoryOpsDeps): DirectoryOps {
   /** The host's own Directories: the office's that the user did not define. */
   const hostDirectories = (): Array<{ name: string; path: string }> =>
-    listed(deps.userDirectories(), deps.officeDirectories()).flatMap((d) =>
+    officeDirectoryList(deps.userDirectories(), deps.officeDirectories()).flatMap((d) =>
       d.source === 'host' ? [d.entry] : [],
     );
 
@@ -159,7 +172,7 @@ export function createDirectoryOps(deps: DirectoryOpsDeps): DirectoryOps {
   function listDirectories(): OfficeDirectory[] {
     const mappings = deps.readAreaMappings();
     const profiles = deps.profiles();
-    return listed(deps.userDirectories(), deps.officeDirectories()).map((d) =>
+    return officeDirectoryList(deps.userDirectories(), deps.officeDirectories()).map((d) =>
       describe(d, mappings, profiles),
     );
   }
@@ -177,21 +190,17 @@ export function createDirectoryOps(deps: DirectoryOpsDeps): DirectoryOps {
     const touched: string[] = [];
     const removed: Array<{ name: string; path: string }> = [];
 
-    const all = (): Listed[] => listed(users, hosts);
+    const all = (): Listed[] => officeDirectoryList(users, hosts);
     const known = (): string =>
       all()
         .map((d) => `"${d.entry.name}"`)
         .join(', ') || 'none';
 
     const find = (ref: string): Listed => {
-      const wanted = ref.trim();
       const directories = all();
-      const found =
-        directories.find((d) => d.entry.name === wanted) ??
-        directories.find((d) => sameName(d.entry.name, wanted)) ??
-        directories.find(
-          (d) => normalizeDirectoryPath(d.entry.path) === normalizeDirectoryPath(wanted),
-        );
+      const entries = directories.map((d) => d.entry);
+      const entry = findDirectoryByRef(entries, ref);
+      const found = entry && directories[entries.indexOf(entry)];
       return found ?? refuse(`no Directory "${ref}" (Directories: ${known()})`);
     };
 
@@ -234,7 +243,7 @@ export function createDirectoryOps(deps: DirectoryOpsDeps): DirectoryOps {
 
     /** No other Directory may hold `name`: Area mappings and launches go by it. */
     const nameFree = (directory: UserDirectory, among: readonly UserDirectory[]): void => {
-      const clash = listed(among, hosts).find(
+      const clash = officeDirectoryList(among, hosts).find(
         (d) => d.entry !== directory && sameName(d.entry.name, directory.name),
       );
       if (clash) {
@@ -359,7 +368,7 @@ export function createDirectoryOps(deps: DirectoryOpsDeps): DirectoryOps {
     }
     if (directoriesMoved) deps.directoriesChanged();
 
-    const now = listed(users, hosts);
+    const now = officeDirectoryList(users, hosts);
     return {
       ok: true,
       changed: directoriesMoved || mappingsMoved,
