@@ -72,6 +72,10 @@ export const EXTERNAL_ASSET_IMPORT_API_PATH = '/api/external-assets/import';
 export const EXTERNAL_ASSET_IMPORT_MAX_BYTES = 50 * 1024 * 1024;
 /** The most files one import may hold. */
 export const EXTERNAL_ASSET_IMPORT_MAX_FILES = 2000;
+/** The refusals past the two caps, the same sentence from the office's check
+ *  before sending and from the server's while receiving. */
+export const EXTERNAL_ASSET_IMPORT_TOO_LARGE = `Too large: an import holds at most ${String(EXTERNAL_ASSET_IMPORT_MAX_BYTES / (1024 * 1024))} MB`;
+export const EXTERNAL_ASSET_IMPORT_TOO_MANY = `Too many files: an import holds at most ${String(EXTERNAL_ASSET_IMPORT_MAX_FILES)}`;
 
 // ── PC shells ────────────────────────────────────────────────
 // A PC shell (CONTEXT.md → Interactive Furniture) is a terminal the office owns
