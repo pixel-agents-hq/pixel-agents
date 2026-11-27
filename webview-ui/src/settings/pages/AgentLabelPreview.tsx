@@ -29,6 +29,7 @@ import {
 } from '../../../../core/src/agentLabelSetting.js';
 import { Button } from '../../components/ui/Button.js';
 import {
+  AGENT_ACTIVITY_TEXT,
   BUBBLE_SITTING_OFFSET_PX,
   BUBBLE_VERTICAL_OFFSET_PX,
   CHARACTER_SITTING_OFFSET_PX,
@@ -89,9 +90,17 @@ const SAMPLE_STATUS: Record<
   { label: string; activity: string; dot: AgentLabelFacts['dot'] }
 > = {
   active: { label: 'Active', activity: 'Editing App.tsx', dot: 'active' },
-  permissionRequest: { label: 'Permission Request', activity: 'Needs approval', dot: 'attention' },
-  waitingForInput: { label: 'Waiting for Input', activity: 'Waiting for input', dot: 'attention' },
-  done: { label: 'Done', activity: 'Idle', dot: null },
+  permissionRequest: {
+    label: 'Permission Request',
+    activity: AGENT_ACTIVITY_TEXT.needsApproval,
+    dot: 'attention',
+  },
+  waitingForInput: {
+    label: 'Waiting for Input',
+    activity: AGENT_ACTIVITY_TEXT.waitingForInput,
+    dot: 'attention',
+  },
+  done: { label: 'Done', activity: AGENT_ACTIVITY_TEXT.idle, dot: null },
 };
 
 const STATUS_OPTIONS = AGENT_LABEL_STATUSES.map((value) => ({

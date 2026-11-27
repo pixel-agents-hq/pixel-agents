@@ -5,6 +5,7 @@ import type {
   AgentLabelStatus,
 } from '../../../../core/src/agentLabelSetting.js';
 import {
+  AGENT_ACTIVITY_TEXT,
   BUBBLE_FADE_DURATION_SEC,
   BUBBLE_SITTING_OFFSET_PX,
   BUBBLE_VERTICAL_OFFSET_PX,
@@ -34,12 +35,6 @@ import type { Character, ToolActivity } from '../types.js';
 import { CharacterState } from '../types.js';
 import { AgentLabel } from './AgentLabel.js';
 
-// A finished turn (Stop) shows ONLY the checkmark bubble (the label falls
-// through to its normal idle text); going idle waiting on the user
-// (Notification(idle_prompt)) surfaces this label and the "…" bubble.
-// Driven by Character.waitingAwaitingInput.
-const WAITING_INPUT_ACTIVITY_TEXT = 'Waiting for input';
-
 interface ToolOverlayProps {
   officeState: OfficeState;
   agents: number[];
@@ -66,18 +61,18 @@ function getActivityText(
   bubbleType: 'permission' | 'waiting' | null,
   waitingAwaitingInput: boolean,
 ): string {
-  if (bubbleType === 'permission') return 'Needs approval';
+  if (bubbleType === 'permission') return AGENT_ACTIVITY_TEXT.needsApproval;
   // Only the idle case ("Waiting for input") gets a dedicated label. A finished
   // turn (Stop, waitingAwaitingInput=false) falls through so the checkmark alone
   // signals "done", same as the original behavior.
-  if (bubbleType === 'waiting' && waitingAwaitingInput) return WAITING_INPUT_ACTIVITY_TEXT;
+  if (bubbleType === 'waiting' && waitingAwaitingInput) return AGENT_ACTIVITY_TEXT.waitingForInput;
 
   const tools = agentTools[agentId];
   if (tools && tools.length > 0) {
     // Find the latest non-done tool
     const activeTool = [...tools].reverse().find((t) => !t.done);
     if (activeTool) {
-      if (activeTool.permissionWait) return 'Needs approval';
+      if (activeTool.permissionWait) return AGENT_ACTIVITY_TEXT.needsApproval;
       return activeTool.status;
     }
     // All tools done but agent still active (mid-turn) — keep showing last tool status
@@ -87,7 +82,7 @@ function getActivityText(
     }
   }
 
-  return 'Idle';
+  return AGENT_ACTIVITY_TEXT.idle;
 }
 
 /** What the label over character `id` is about, as the label rule reads it. */
@@ -107,10 +102,10 @@ function labelFactsOf(
   if (hasWaitingBubble && ch.waitingAwaitingInput) {
     // Idle, waiting on the user -> dedicated label. A finished turn (Stop)
     // shows only the checkmark and falls through to the normal idle text.
-    activity = WAITING_INPUT_ACTIVITY_TEXT;
+    activity = AGENT_ACTIVITY_TEXT.waitingForInput;
   } else if (isSub) {
     if (subHasPermission) {
-      activity = 'Needs approval';
+      activity = AGENT_ACTIVITY_TEXT.needsApproval;
     } else {
       // Hover shows the subtask title; SELECTING the sub reveals its live
       // tool activity (watched sub-agents stream it via subagentToolStart).
