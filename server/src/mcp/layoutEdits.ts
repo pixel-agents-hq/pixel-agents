@@ -26,6 +26,7 @@ import type {
   LayoutLoaded,
 } from '../../../core/src/messages.js';
 import { LAYOUT_UNDO_DEPTH } from '../constants.js';
+import { createAgentEditLog } from './agentEditLog.js';
 import { canonicalJson } from './canonicalJson.js';
 import { applyLayoutOps, type AreaMappings, type LayoutOp, sameMappings } from './layoutEditOps.js';
 import type { OfficeAssets } from './officeOperations.js';
@@ -107,9 +108,11 @@ interface UndoEntry {
 }
 
 export function createLayoutEdits(deps: LayoutEditsDeps): LayoutEdits {
-  const dirtyClients = new Set<object>();
-  const history: UndoEntry[] = [];
-  let lastStatus = '';
+  const log = createAgentEditLog<UndoEntry>({
+    depth: LAYOUT_UNDO_DEPTH,
+    status: () => statusMessage(),
+    broadcast: (message) => deps.broadcast(message),
+  });
 
   /** The office's current layout, canonical (migrated, keys sorted), or null. */
   function currentCanonical(): string | null {
@@ -118,7 +121,7 @@ export function createLayoutEdits(deps: LayoutEditsDeps): LayoutEdits {
   }
 
   function undoable(): UndoEntry | null {
-    const top = history[history.length - 1];
+    const top = log.top();
     if (!top || currentCanonical() !== top.written) return null;
     if (top.mappings && !sameMappings(deps.readAreaMappings(), top.mappings.after)) return null;
     return top;
@@ -133,15 +136,6 @@ export function createLayoutEdits(deps: LayoutEditsDeps): LayoutEdits {
           agentName: top.agentName,
         }
       : { type: 'agentLayoutEditStatus' };
-  }
-
-  /** Tell every office what an undo would revert, when that changed. */
-  function announceStatus(): void {
-    const message = statusMessage();
-    const key = JSON.stringify(message);
-    if (key === lastStatus) return;
-    lastStatus = key;
-    deps.broadcast({ ...message });
   }
 
   /** Save `layout`, prove it landed, and show it in every office. */
@@ -174,7 +168,7 @@ export function createLayoutEdits(deps: LayoutEditsDeps): LayoutEdits {
 
   return {
     edit(agentId, ops) {
-      if (dirtyClients.size > 0) return { ok: false, reason: LAYOUT_EDITING_REASON };
+      if (log.locked()) return { ok: false, reason: LAYOUT_EDITING_REASON };
       const start = layoutFromJson(deps.readLayout());
       if (!start) return { ok: false, reason: 'This office has no layout to edit.' };
       const startMappings = deps.readAreaMappings();
@@ -207,7 +201,7 @@ export function createLayoutEdits(deps: LayoutEditsDeps): LayoutEdits {
       }
       if (result.mappingsChanged) saveMappings(result.mappings);
 
-      history.push({
+      log.push({
         agentId,
         agentName: deps.agentName(agentId),
         written: canonicalJson(result.layout),
@@ -217,14 +211,13 @@ export function createLayoutEdits(deps: LayoutEditsDeps): LayoutEdits {
           ? { mappings: { before: startMappings, after: result.mappings } }
           : {}),
       });
-      if (history.length > LAYOUT_UNDO_DEPTH) history.shift();
-      announceStatus();
+      log.announce();
       return { ok: true, changed: true, grid, placed, notes };
     },
 
     undo() {
-      if (dirtyClients.size > 0) return { ok: false, reason: LAYOUT_EDITING_REASON };
-      const top = history[history.length - 1];
+      if (log.locked()) return { ok: false, reason: LAYOUT_EDITING_REASON };
+      const top = log.top();
       if (!top) return { ok: false, reason: 'There is no agent layout edit to undo.' };
       if (!undoable()) {
         return {
@@ -245,24 +238,18 @@ export function createLayoutEdits(deps: LayoutEditsDeps): LayoutEdits {
         };
       }
       if (top.mappings) saveMappings(top.mappings.before);
-      history.pop();
-      announceStatus();
+      log.pop();
+      log.announce();
       return { ok: true, agentId: top.agentId, grid: { cols: previous.cols, rows: previous.rows } };
     },
 
-    setEditing(client, dirty) {
-      if (dirty) dirtyClients.add(client);
-      else dirtyClients.delete(client);
-    },
-
-    clientGone(client) {
-      dirtyClients.delete(client);
-    },
+    setEditing: log.setEditing,
+    clientGone: log.clientGone,
 
     statusMessage,
 
     layoutSaved() {
-      announceStatus();
+      log.announce();
     },
   };
 }
