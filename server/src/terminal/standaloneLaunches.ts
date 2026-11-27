@@ -22,7 +22,7 @@ import {
 } from '../directories.js';
 import type { AgentLaunch, AgentLaunchOutcome } from '../mcp/officeOperations.js';
 import { recordCharacterUse } from '../recentCharacters.js';
-import { prepareWorktreeLaunch, retireUnlaunched } from '../worktreeLaunch.js';
+import { launchIntoNewWorktree } from '../worktreeLaunch.js';
 import { worktreeOptionsFor } from '../worktreeOptions.js';
 import { resumeConversation, type ResumeOutcome } from '../worktreeResume.js';
 import { checkLaunchAsks, type LaunchAsks } from './launchAsks.js';
@@ -104,18 +104,17 @@ export async function launchIntoDirectory(
     return id === null ? { ok: false, reason: couldNotStart(ptyManager) } : { ok: true, id };
   }
   const rejectedAt = directoryPath ?? process.cwd();
-  const prepared = await prepareWorktreeLaunch({
-    directoryPath: rejectedAt,
-    directory,
-    terminalUnavailable: terminalUnavailableReason(ptyManager),
-    ...request.worktree,
-  });
-  if (!prepared.ok) return { ok: false, reason: prepared.reason, rejectedAt };
-  const id = launch(prepared.where);
-  if (id === null) {
-    return { ok: false, reason: retireUnlaunched(store, prepared.where), rejectedAt };
-  }
-  return { ok: true, id };
+  const launched = await launchIntoNewWorktree(
+    store,
+    {
+      directoryPath: rejectedAt,
+      directory,
+      terminalUnavailable: terminalUnavailableReason(ptyManager),
+      ...request.worktree,
+    },
+    launch,
+  );
+  return launched.ok ? launched : { ...launched, rejectedAt };
 }
 
 /**

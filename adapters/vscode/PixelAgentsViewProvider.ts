@@ -714,27 +714,24 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
         // Into the Directory, or into a new Worktree of its repo: the terminal
         // runs in the Worktree, the agent is still the Directory's. Any
         // workspace folder (multi-root included) or user Directory that is a repo.
-        let intoWorktree: WorktreeTerminalLaunch | undefined;
-        if (message.worktree === true) {
-          const where = await this.worktrees.prepareLaunch(directoryPath, directory, message);
-          if (!where) return;
-          intoWorktree = where;
-        }
-        let launched: number | null;
-        try {
-          launched = await this.launchTerminal({
-            cwd: directoryPath,
-            ...intoWorktree,
-            directory,
-            ...permissions,
-            palette: picked,
-          });
-        } catch (err) {
-          console.error('[Pixel Agents] The terminal failed to start:', err);
-          launched = null;
-        }
-        if (launched === null && intoWorktree)
-          this.worktrees.unlaunched(directoryPath, intoWorktree);
+        const launch = async (where?: WorktreeTerminalLaunch): Promise<number | null> => {
+          try {
+            return await this.launchTerminal({
+              cwd: directoryPath,
+              ...where,
+              directory,
+              ...permissions,
+              palette: picked,
+            });
+          } catch (err) {
+            console.error('[Pixel Agents] The terminal failed to start:', err);
+            return null;
+          }
+        };
+        const launched =
+          message.worktree === true
+            ? await this.worktrees.launch(directoryPath, directory, message, launch)
+            : await launch();
         // A roster pick moves to the front of the roster, once an agent wears it.
         if (launched !== null) {
           const recent = recordCharacterUse(picked);
