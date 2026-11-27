@@ -28,6 +28,8 @@ interface TerminalDrawerInputs {
 
 export interface TerminalDrawerController {
   activeAgentId: number | null;
+  /** Every pane's id, in the panes' order: agents' terminals and PC shells'. */
+  paneIds: number[];
   /** The pane actually showing: the active agent's, or the first terminal
    *  when the active agent has no PTY (an external session's character was
    *  clicked). null only when there are no terminals. Both shells and the
@@ -237,6 +239,7 @@ export function useTerminalDrawer({
 
   return {
     activeAgentId,
+    paneIds,
     shownAgentId,
     lastOpened,
     lastLaunched,

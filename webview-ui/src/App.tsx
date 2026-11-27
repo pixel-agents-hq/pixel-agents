@@ -247,8 +247,7 @@ function App() {
     },
     [askNewWorktree, launchAgent],
   );
-  // Every pane's id: agents' terminals and PC shells'.
-  const paneIds = useMemo(() => panes.map((pane) => pane.id), [panes]);
+  const { paneIds } = terminalDrawer;
   const mobileShell = useMobileShell({
     getOfficeState,
     paneIds,
