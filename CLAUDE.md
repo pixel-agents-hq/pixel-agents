@@ -274,6 +274,7 @@ webview-ui/                          React 19 + Canvas UI (depends only on core/
         greeterHandoff.ts            The greeter's walk to the Guide's seat
         blink.ts                     Blink clocks
         gameLoop.ts, renderer.ts     rAF loop; canvas rendering
+        editorOverlay.ts             The layout editor's overlays over a frame
         selectionButtons.ts          The selected item's rotate/delete buttons
         matrixEffect.ts, matrixEffectState.ts  Spawn/despawn rain
       components/
