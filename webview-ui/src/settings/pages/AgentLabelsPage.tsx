@@ -98,7 +98,7 @@ export function AgentLabelsPage({ env }: SettingsPageProps) {
       </SubRows>
       <SwitchRow
         name="Show Permission Bubble"
-        description="The “…” speech bubble over an agent that asks for permission."
+        description="The “…” speech bubble over an agent that asks for permission or waits for your input."
         checked={setting.permissionBubble}
         onChange={(permissionBubble) => label.change({ ...setting, permissionBubble })}
       />

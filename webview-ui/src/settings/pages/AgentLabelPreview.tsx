@@ -186,10 +186,12 @@ function samplesIn(setting: AgentLabelSetting, status: AgentLabelStatus) {
   };
   const resting = agentLabelView(setting, facts, AT_REST);
   const hovered = agentLabelView(setting, facts, HOVERED);
-  // The office's bubbles: a Permission request's over every such agent while
-  // the permission bubble switch is on; the Done checkmark where it is all a
-  // Done agent shows (its resting label off).
-  const permission = status === 'permissionRequest' && speechBubbleShown(setting, 'permission');
+  // The office's bubbles: the "…" over every agent in a Permission request
+  // or waiting for input while the permission bubble switch is on; the Done
+  // checkmark where it is all a Done agent shows (its resting label off).
+  const permission =
+    (status === 'permissionRequest' && speechBubbleShown(setting, 'permission')) ||
+    (status === 'waitingForInput' && speechBubbleShown(setting, 'waitingForInput'));
   const restingBubble = permission
     ? BUBBLE_PERMISSION_SPRITE
     : status === 'done' && !resting

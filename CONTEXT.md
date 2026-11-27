@@ -180,7 +180,7 @@ The human-readable line describing what an agent is doing right now (e.g. "Readi
 _Avoid_: status text, tool status
 
 **Speech bubble**:
-The indicator above a character announcing a form of inactivity: "…" for a permission request (stays until resolved, unless the user switched it off), a checkmark for a finished turn (fades on its own). Also carries what a character says when its agent messages another: the message's one-line gist (under 80 characters), shown while it stands facing the recipient.
+The indicator above a character announcing a form of inactivity: "…" for a permission request (stays until resolved) and for an agent waiting for input (stays until its next turn), unless the user switched it off, a checkmark for a finished turn (fades on its own). Also carries what a character says when its agent messages another: the message's one-line gist (under 80 characters), shown while it stands facing the recipient.
 _Avoid_: bubble alone when ambiguous, notification
 
 **Context gauge**:

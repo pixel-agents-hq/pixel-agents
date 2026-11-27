@@ -13,6 +13,7 @@ import {
   type AgentLabelLook,
   agentLabelName,
   agentLabelView,
+  speechBubbleKind,
   speechBubbleShown,
 } from '../src/office/agentLabelView.js';
 
@@ -375,16 +376,50 @@ describe('agentLabelView: size and opacity', () => {
   });
 });
 
+describe('speechBubbleKind: the speech bubble over a character', () => {
+  const none = { bubbleType: null, waitingForInput: false, dismissed: false } as const;
+
+  it('is the "…" for a permission request, whatever else holds', () => {
+    expect(speechBubbleKind({ ...none, bubbleType: 'permission' })).toBe('permission');
+    expect(
+      speechBubbleKind({ bubbleType: 'permission', waitingForInput: true, dismissed: true }),
+    ).toBe('permission');
+  });
+
+  it('is the "…" for as long as the agent waits for input, the office\'s own bubble faded or not', () => {
+    expect(speechBubbleKind({ ...none, waitingForInput: true })).toBe('waitingForInput');
+    expect(speechBubbleKind({ ...none, bubbleType: 'waiting', waitingForInput: true })).toBe(
+      'waitingForInput',
+    );
+  });
+
+  it('is gone once clicked away, and no checkmark takes its place', () => {
+    expect(speechBubbleKind({ ...none, waitingForInput: true, dismissed: true })).toBeNull();
+    expect(
+      speechBubbleKind({ bubbleType: 'waiting', waitingForInput: true, dismissed: true }),
+    ).toBeNull();
+  });
+
+  it('is the checkmark of a turn just done, and nothing at rest', () => {
+    expect(speechBubbleKind({ ...none, bubbleType: 'waiting' })).toBe('waiting');
+    expect(speechBubbleKind(none)).toBeNull();
+    // A click remembered from an earlier wait says nothing about a later turn's end.
+    expect(speechBubbleKind({ ...none, bubbleType: 'waiting', dismissed: true })).toBe('waiting');
+  });
+});
+
 describe('speechBubbleShown: the permission bubble switch', () => {
   const off: AgentLabelSetting = { ...DEFAULT_AGENT_LABEL, permissionBubble: false };
 
-  it('shows both speech bubbles by default', () => {
+  it('shows every speech bubble by default', () => {
     expect(speechBubbleShown(DEFAULT_AGENT_LABEL, 'permission')).toBe(true);
+    expect(speechBubbleShown(DEFAULT_AGENT_LABEL, 'waitingForInput')).toBe(true);
     expect(speechBubbleShown(DEFAULT_AGENT_LABEL, 'waiting')).toBe(true);
   });
 
-  it("off, hides the permission request's speech bubble and leaves the Done checkmark", () => {
+  it('off, hides the "…" of a permission request and of a wait for input, and leaves the Done checkmark', () => {
     expect(speechBubbleShown(off, 'permission')).toBe(false);
+    expect(speechBubbleShown(off, 'waitingForInput')).toBe(false);
     expect(speechBubbleShown(off, 'waiting')).toBe(true);
   });
 
