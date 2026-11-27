@@ -378,6 +378,14 @@ function parseAdapterSettings(raw: unknown): AdapterSettings {
 const EXTERNAL_ASSET_KINDS: readonly ExternalAssetKind[] = ['pack', 'furniture', 'image'];
 const EXTERNAL_ASSET_ORIGINS: readonly ExternalAssetOrigin[] = ['linked', 'imported'];
 
+function isExternalAssetKind(v: unknown): v is ExternalAssetKind {
+  return EXTERNAL_ASSET_KINDS.includes(v as ExternalAssetKind);
+}
+
+function isExternalAssetOrigin(v: unknown): v is ExternalAssetOrigin {
+  return EXTERNAL_ASSET_ORIGINS.includes(v as ExternalAssetOrigin);
+}
+
 /** An external asset's id: the same for the same origin and path, so a list
  *  migrated on every read (until the next write) keeps its ids. */
 export function externalAssetId(origin: ExternalAssetOrigin, assetPath: string): string {
@@ -393,17 +401,13 @@ function parseExternalAssets(parsed: Record<string, unknown>): ExternalAssetEntr
     for (const raw of parsed.externalAssets as unknown[]) {
       if (!raw || typeof raw !== 'object') continue;
       const { id, kind, origin, path: assetPath } = raw as Record<string, unknown>;
-      if (!EXTERNAL_ASSET_KINDS.includes(kind as ExternalAssetKind)) continue;
-      if (!EXTERNAL_ASSET_ORIGINS.includes(origin as ExternalAssetOrigin)) continue;
+      if (!isExternalAssetKind(kind) || !isExternalAssetOrigin(origin)) continue;
       if (typeof assetPath !== 'string' || assetPath === '') continue;
       if (out.some((e) => e.id === id || (e.path === assetPath && e.origin === origin))) continue;
       out.push({
-        id:
-          typeof id === 'string' && id !== ''
-            ? id
-            : externalAssetId(origin as ExternalAssetOrigin, assetPath),
-        kind: kind as ExternalAssetKind,
-        origin: origin as ExternalAssetOrigin,
+        id: typeof id === 'string' && id !== '' ? id : externalAssetId(origin, assetPath),
+        kind,
+        origin,
         path: assetPath,
       });
     }
