@@ -8,7 +8,7 @@
  * mean rewriting the whole VS Code lifecycle -- out of scope here and a certain
  * conflict with the sibling branches. What IS shared is the thing that matters:
  * both call provider.buildLaunchCommand(), so the launched command is identical,
- * and both follow a /resume typed in the terminal with resumedTranscript().
+ * and both follow a /resume typed in the terminal with adoptResumedTranscript().
  * Unifying the hosting is deferred (docs/design/standalone-terminal.md).
  */
 
@@ -26,11 +26,11 @@ import { createAgentState } from '../agentState.js';
 import type { AgentStateStore } from '../agentStateStore.js';
 import { JSONL_POLL_INTERVAL_MS, RESUME_FALLBACK_POLLS } from '../constants.js';
 import { clearContextUsage } from '../contextUsage.js';
-import { reassignAgentToFile, startFileWatching } from '../fileWatcher.js';
+import { startFileWatching } from '../fileWatcher.js';
 import { directoryNameFor } from '../hostDirectory.js';
 import { type AgentMcpAccess, officeMcpLaunchExtras } from '../mcp/officeMcp.js';
 import { assignPaletteIfNeeded } from '../paletteAssigner.js';
-import { resumedTranscript } from '../resumedTranscript.js';
+import { adoptResumedTranscript } from '../resumedTranscript.js';
 import { transcriptFileName } from '../transcriptNames.js';
 import type { AgentState } from '../types.js';
 import { retireWorktreesLeftBy } from '../worktreeLeave.js';
@@ -361,29 +361,19 @@ function startJsonlPoll(deps: LaunchStandaloneAgentDeps, id: number, agent: Agen
             `[Pixel Agents] Terminal: Agent ${id} - JSONL not found after 10s. Expected: ${agent.jsonlFile}`,
           );
         } else if (pollCount > RESUME_FALLBACK_POLLS && store.has(id)) {
-          const resumed = resumedTranscript(
+          adoptResumedTranscript({
+            id,
             store,
-            agent.projectDir,
-            launchedAt,
-            deps.provider.sessionFilePattern,
-          );
-          if (resumed) {
-            clearInterval(timer);
-            runtime.jsonlPollTimers.delete(id);
-            console.log(
-              `[Pixel Agents] Terminal: Agent ${id} - /resume detected, reassigning to ${path.basename(resumed)}`,
-            );
-            reassignAgentToFile(
-              id,
-              resumed,
-              store,
-              runtime.fileWatchers,
-              runtime.pollingTimers,
-              runtime.waitingTimers,
-              runtime.permissionTimers,
-              () => store.persist(),
-            );
-          }
+            projectDir: agent.projectDir,
+            since: launchedAt,
+            sessionFilePattern: deps.provider.sessionFilePattern,
+            timers: runtime,
+            persist: () => store.persist(),
+            stopPolling: () => {
+              clearInterval(timer);
+              runtime.jsonlPollTimers.delete(id);
+            },
+          });
         }
         return;
       }
