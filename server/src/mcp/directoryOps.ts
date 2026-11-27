@@ -20,7 +20,7 @@ import { MAX_DIRECTORY_CHARACTERS } from '../../../core/src/directoryCharacters.
 import type { UserDirectory } from '../configPersistence.js';
 import { DIRECTORY_WRITE_FAILED_REASON } from '../constants.js';
 import { normalizeDirectoryPath, withUserDirectory } from '../directories.js';
-import { type CharacterRef, findCharacter } from './charactersView.js';
+import { type CharacterRef, findCharacter } from './characterVocabulary.js';
 import type { AreaMappings } from './layoutEditOps.js';
 import { sameMappings } from './layoutEditOps.js';
 import type { DirectoryEditOutcome, DirectoryOps, OfficeDirectory } from './officeOperations.js';
