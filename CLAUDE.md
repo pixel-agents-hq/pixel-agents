@@ -197,6 +197,7 @@ webview-ui/                          React 19 + Canvas UI (depends only on core/
     pcShells/                        PC shells in the office: store, panels, Directory selector, close dialog
     tutorial/                        The tutorial in the office: store, ask, checklist panel
     usage/                           UsageBars, PixelHeart, usageBarView (pure), usageStore
+      useUsageBarsShown.ts           Whether the bars are drawn: bridge on, account has plan limits
     signIn/                          The CLI sign-in in the office: signInStore, useCliSignIn
     conversations/                   ConversationList, sidebar, phone panel, search
     music/                           The office radio: composer (pure, seeded), moods, song codes, musicEngine, player UI

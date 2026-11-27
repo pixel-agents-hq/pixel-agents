@@ -72,12 +72,12 @@ import { PcShellRejectedModal } from './pcShells/PcShellRejectedModal.js';
 import { closePcShell } from './pcShells/pcShellStore.js';
 import { usePcShellPanels } from './pcShells/usePcShellPanels.js';
 import { isBrowserRuntime, isE2E } from './runtime.js';
-import { useCliSignIn } from './signIn/useCliSignIn.js';
 import { installTestHooks } from './testHooks.js';
 import { transport } from './transport/index.js';
 import { TutorialPanel } from './tutorial/TutorialPanel.js';
 import { useTutorial } from './tutorial/useTutorial.js';
 import { UsageBars } from './usage/UsageBars.js';
+import { useUsageBarsShown } from './usage/useUsageBarsShown.js';
 import { useUsageBridge } from './usage/useUsageBridge.js';
 import { useNewWorktree } from './worktrees/useNewWorktree.js';
 
@@ -176,13 +176,7 @@ function App() {
     saveCardOrder,
   } = useExtensionMessages(getOfficeState, editor.setLastSavedLayout, isEditDirty);
   const usage = useUsageBridge();
-  // An account with no plan limits (an API account) has nothing for the bars
-  // to show: asked once, when the bars are on.
-  const usagePlan = useCliSignIn(usage.status?.installed ? usage.status.providerId : undefined);
-  const checkUsagePlan = usagePlan.check;
-  useEffect(() => {
-    checkUsagePlan();
-  }, [checkUsagePlan]);
+  const showUsageBars = useUsageBarsShown(usage);
 
   // Show migration notice once layout reset is detected
   const [migrationNoticeDismissed, setMigrationNoticeDismissed] = useState(false);
@@ -724,7 +718,7 @@ function App() {
           )}
 
           {/* The provider's plan usage, top-left (Settings → Usage Bars). */}
-          {usage.status?.installed && usagePlan.status?.planLimits !== false && (
+          {usage.status?.installed && showUsageBars && (
             <UsageBars
               limits={usage.limits}
               providerName={usage.status.providerName}
