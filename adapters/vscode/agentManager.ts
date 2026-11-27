@@ -15,7 +15,7 @@ import {
 } from '../../server/src/agentPersistence.js';
 import { createAgentState } from '../../server/src/agentState.js';
 import { AgentStateStore } from '../../server/src/agentStateStore.js';
-import { JSONL_POLL_INTERVAL_MS, OFFICE_MCP_SERVER_NAME } from '../../server/src/constants.js';
+import { JSONL_POLL_INTERVAL_MS } from '../../server/src/constants.js';
 import { clearContextUsage } from '../../server/src/contextUsage.js';
 import {
   ensureProjectScan,
@@ -24,7 +24,7 @@ import {
   startFileWatching,
 } from '../../server/src/fileWatcher.js';
 import { loadLayout } from '../../server/src/layoutPersistence.js';
-import type { AgentMcpAccess } from '../../server/src/mcp/officeMcp.js';
+import { type AgentMcpAccess, officeMcpLaunchExtras } from '../../server/src/mcp/officeMcp.js';
 import { assignPaletteIfNeeded } from '../../server/src/paletteAssigner.js';
 import { CLAUDE_TERMINAL_NAME_PREFIX } from '../../server/src/providers/hook/claude/constants.js';
 import { claudeProvider } from '../../server/src/providers/index.js';
@@ -165,11 +165,7 @@ export async function launchNewTerminal(
     permissionMode,
     model,
     prompt: firstMessage,
-    preapprovedMcpTools:
-      mcpConfig && preapprovedMcpTools
-        ? { server: OFFICE_MCP_SERVER_NAME, tools: preapprovedMcpTools }
-        : undefined,
-    pluginDirs: pluginDir ? [pluginDir] : undefined,
+    ...officeMcpLaunchExtras(mcpConfig, preapprovedMcpTools, pluginDir),
   });
   if (!launch) {
     mcp?.revoke(id);
