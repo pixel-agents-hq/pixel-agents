@@ -10,6 +10,7 @@ import {
   animationFramesOf,
   catalogByCategory,
   catalogEntry,
+  type CatalogItem,
   type CatalogSource,
   createFurnitureCatalog,
   emptyFurnitureCatalog,
@@ -22,7 +23,7 @@ import {
   stateVariantOf,
   toggledType,
 } from '../../../../core/src/layout/catalog.js';
-import type { FurnitureCatalogEntry, SpriteData } from '../types.js';
+import type { SpriteData } from '../types.js';
 
 export { FURNITURE_CATEGORIES, type FurnitureCategory };
 
@@ -32,8 +33,8 @@ export interface LoadedAssetData {
 }
 
 /** @internal */
-export interface CatalogEntryWithCategory extends FurnitureCatalogEntry {
-  category: FurnitureCategory;
+export interface CatalogEntryWithCategory extends CatalogItem {
+  sprite: SpriteData;
 }
 
 let catalog: FurnitureCatalog<CatalogEntryWithCategory> =

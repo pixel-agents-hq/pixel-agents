@@ -18,7 +18,6 @@ export type {
   Seat,
 } from '../../../core/src/layout/types.js';
 export { Direction, TileType } from '../../../core/src/layout/types.js';
-import type { FurnitureInteractive } from '../../../core/src/furniture/interactive.js';
 import type { Direction } from '../../../core/src/layout/types.js';
 import type { AgentWorktree } from '../../../core/src/messages.js';
 
@@ -75,28 +74,6 @@ export const EditTool = {
   WALL_SECTION: 'wall_section',
 } as const;
 export type EditTool = (typeof EditTool)[keyof typeof EditTool];
-
-export interface FurnitureCatalogEntry {
-  type: string; // asset ID from furniture manifest
-  label: string;
-  footprintW: number;
-  footprintH: number;
-  sprite: SpriteData;
-  isDesk: boolean;
-  category?: string;
-  /** Orientation from rotation group: 'front' | 'back' | 'left' | 'right' */
-  orientation?: string;
-  /** Whether this item can be placed on top of desk/table surfaces */
-  canPlaceOnSurfaces?: boolean;
-  /** Number of tile rows from the top of the footprint that are "background" (allow placement, still block walking). Default 0. */
-  backgroundTiles?: number;
-  /** Whether this item can be placed on wall tiles */
-  canPlaceOnWalls?: boolean;
-  /** Whether this is a side-oriented asset that produces a mirrored "left" variant */
-  mirrorSide?: boolean;
-  /** How the furniture takes part in the office (core's furniture/interactive.ts); absent = plain furniture. */
-  interactive?: FurnitureInteractive;
-}
 
 /** A blink clock (office/engine/blink.ts drives it). */
 export interface Blinker {
