@@ -722,9 +722,9 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
           reply: (m) => this.sendOrBuffer(m),
           suggestions: () =>
             collectDirectorySuggestions(claudeProvider, this.shownHostDirectories()),
+          // A Directory's default characters an agent's Character edit wrote, changed by hand.
+          changed: () => this.mcp.charactersChanged(),
         });
-        // A Directory's default characters an agent's Character edit wrote, changed by hand.
-        if (message.type !== 'requestDirectorySuggestions') this.mcp.charactersChanged();
       } else if (message.type === 'setShowHostDirectories') {
         if (typeof message.enabled === 'boolean') {
           this.adapter.setSetting(GLOBAL_KEY_SHOW_HOST_DIRECTORIES, message.enabled);

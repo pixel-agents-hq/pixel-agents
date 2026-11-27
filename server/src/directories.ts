@@ -335,6 +335,8 @@ export interface DirectoryMessageDeps {
    *  session transcripts. Injected rather than imported so this module stays
    *  free of provider knowledge — see directorySuggestions.ts. */
   suggestions: () => string[];
+  /** The user's Directories changed (a save or a remove went through). */
+  changed?: () => void;
 }
 
 /**
@@ -373,6 +375,7 @@ export function handleDirectoryClientMessage(
       // RESOLVED path's basename -- `~` is the home folder's name, not "~"),
       // and Area mappings are keyed by it, so the office takes it from here.
       deps.reply({ type: 'directorySaved', directory: userDirectory(result.directory) });
+      deps.changed?.();
       return true;
     }
 
@@ -388,6 +391,7 @@ export function handleDirectoryClientMessage(
         return true;
       }
       broadcastDirectories(deps);
+      deps.changed?.();
       return true;
     }
 
