@@ -501,6 +501,10 @@ export const claudeProvider: HookProvider = {
   permissionModes: CLAUDE_PERMISSION_MODES,
   bypassPermissionMode: 'bypassPermissions',
   permissionModeNeeds: CLAUDE_PERMISSION_MODE_NEEDS,
+  // Asks before edits and commands. Named on every ask launch: a session
+  // started with no mode is in auto since Claude Code v2.1.283 (`manual` is
+  // the same mode's newer name, v2.1.200+; `default` is taken by every version).
+  askPermissionMode: 'default',
   // Auto mode: safe actions go through, risky ones still ask.
   autoPermissionMode: 'auto',
   // The CLI's alias for its newest Opus.

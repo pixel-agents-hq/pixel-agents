@@ -43,8 +43,10 @@ function readConfigFile(home: string): Json {
 function expectLaunchedIn(args: string[], mode: PermissionMode): void {
   if (mode === 'skip') expect(args).toContain(SKIP_FLAG);
   else expect(args).not.toContain(SKIP_FLAG);
-  if (mode === 'auto') expect(args[args.indexOf(MODE_FLAG) + 1]).toBe('auto');
-  else expect(args).not.toContain(MODE_FLAG);
+  // Ask names Claude's ask mode: a session started with no mode named is in
+  // auto (Claude Code v2.1.283 and later).
+  if (mode === 'skip') expect(args).not.toContain(MODE_FLAG);
+  else expect(args[args.indexOf(MODE_FLAG) + 1]).toBe(mode === 'auto' ? 'auto' : 'default');
 }
 
 describe('the permission mode (composed server, mock-claude in a PTY)', () => {
@@ -266,7 +268,15 @@ describe('the permission mode with a CLI that declares no auto mode', () => {
   });
 
   it('launches a saved auto as ask', async () => {
-    expect(launchPermissions(noAuto, 'auto')).toEqual({ bypassPermissions: false });
+    expect(launchPermissions(noAuto, 'auto')).toEqual({
+      bypassPermissions: false,
+      permissionMode: 'default',
+    });
+    // A provider that names no ask mode adds nothing.
+    expect(launchPermissions({}, 'ask')).toEqual({
+      bypassPermissions: false,
+      permissionMode: undefined,
+    });
     const caller = await h.launchAgent();
     const reply = await h.callToolCaught(caller.client, 'launch_agent', { directory: 'proj' });
     expect(reply.isError, reply.text).toBe(false);

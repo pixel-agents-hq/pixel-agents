@@ -77,6 +77,7 @@ export function checkLaunchAsks(
     | 'displayName'
     | 'permissionModes'
     | 'bypassPermissionMode'
+    | 'askPermissionMode'
     | 'autoPermissionMode'
     | 'permissionModeNeeds'
   >,

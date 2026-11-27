@@ -321,7 +321,7 @@ describe('the tutorial with a CLI that declares no auto permission mode', () => 
     provider: { ...claudeProvider, autoPermissionMode: undefined },
   });
 
-  it("launches the Guide in the CLI's default mode, never skipping prompts, while the office's Permission mode is skip", async () => {
+  it("launches the Guide in the CLI's ask mode, never skipping prompts, while the office's Permission mode is skip", async () => {
     await skipPermissions(h);
     await h.answer('allow');
     await waitFor(
@@ -332,6 +332,6 @@ describe('the tutorial with a CLI that declares no auto permission mode', () => 
     h.send({ type: 'startTutorial', palette: 0 });
     const start = await waitFor(() => h.starts()[before], "the Guide's CLI to start");
     expect(start.args).not.toContain('--dangerously-skip-permissions');
-    expect(start.args).not.toContain('--permission-mode');
+    expect(start.args[start.args.indexOf('--permission-mode') + 1]).toBe('default');
   });
 });
