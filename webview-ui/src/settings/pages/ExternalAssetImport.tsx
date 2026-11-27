@@ -1,11 +1,15 @@
-import { type DragEvent, type ReactNode, useEffect, useRef, useState } from 'react';
+import { type DragEvent, type ReactNode, useRef, useState } from 'react';
 
 import { Button } from '../../components/ui/Button.js';
 import { PixelText } from '../../components/ui/PixelText.js';
-import { transport } from '../../transport/index.js';
 import { ActionRow, SettingRow } from '../rows.js';
 import { filesOfDrop, filesOfInput } from './importSending.js';
-import type { BrowserImport, ImportState } from './useBrowserImport.js';
+import {
+  type BrowserImport,
+  type ImportFlow,
+  type ImportState,
+  useHostImport,
+} from './useBrowserImport.js';
 
 /** What importing does, in a line, for both surfaces. */
 const IMPORT_DOES = 'Copy files or a folder into the office.';
@@ -102,9 +106,10 @@ export function BrowserImportRow({ importer }: { importer: BrowserImport }) {
   );
 }
 
-function ImportStatus({ state, importer }: { state: ImportState; importer: BrowserImport }) {
+function ImportStatus({ state, importer }: { state: ImportState; importer: ImportFlow }) {
   switch (state.phase) {
     case 'idle':
+    case 'waiting':
       return null;
     case 'sending':
       return (
@@ -124,7 +129,7 @@ function ImportStatus({ state, importer }: { state: ImportState; importer: Brows
       return (
         <CollisionLine
           name={state.name}
-          onReplace={() => importer.start(state.files, true)}
+          onReplace={() => state.replace()}
           onCancel={() => importer.dismiss()}
         />
       );
@@ -171,52 +176,17 @@ function CollisionLine({
   );
 }
 
-/** What the server answered this office's host import (VS Code). */
-type HostAnswer =
-  { pending: true } | { refused: string } | { collision: string; path: string } | null;
-
 /** The host's import (VS Code): its picker, a file or a folder, copied into
  *  the office's folder; a refusal's reason and a collision's question in place. */
 export function HostImportRow() {
-  const [answer, setAnswer] = useState<HostAnswer>(null);
-  useEffect(
-    () =>
-      transport.onMessage((msg) => {
-        if (msg.type === 'externalAssetImportCollision') {
-          setAnswer({ collision: msg.name, path: msg.path });
-        } else if (msg.type === 'externalAssetRejected' && msg.import) {
-          setAnswer({ refused: msg.reason });
-        } else if (msg.type === 'externalAssetsLoaded') {
-          // The list after a change: kept, or another office's change.
-          setAnswer((current) => (current && 'pending' in current ? null : current));
-        }
-      }),
-    [],
-  );
+  const flow = useHostImport();
   return (
     <ActionRow
       name="Import Asset"
       description={IMPORT_DOES}
       action="Import"
-      onAction={() => {
-        setAnswer({ pending: true });
-        transport.send({ type: 'importExternalAsset' });
-      }}
-      below={
-        answer &&
-        ('collision' in answer ? (
-          <CollisionLine
-            name={answer.collision}
-            onReplace={() => {
-              setAnswer({ pending: true });
-              transport.send({ type: 'importExternalAsset', path: answer.path, replace: true });
-            }}
-            onCancel={() => setAnswer(null)}
-          />
-        ) : 'refused' in answer ? (
-          <ImportRefusalLine reason={answer.refused} />
-        ) : null)
-      }
+      onAction={() => flow.start()}
+      below={<ImportStatus state={flow.state} importer={flow} />}
     />
   );
 }
