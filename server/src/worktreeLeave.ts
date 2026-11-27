@@ -31,7 +31,7 @@ import { latestWorktreeSession } from './conversations.js';
 import { realPathKey, sameFolder } from './pathKey.js';
 import { hookProviders } from './providers/index.js';
 import type { AgentState } from './types.js';
-import { worktreeLook } from './worktreeAgents.js';
+import { recordedWorktreeLook, recordWorktreeOwners } from './worktreeAgents.js';
 import { listedDirectoryPath } from './worktreeAttribution.js';
 import { uncommittedFileCount } from './worktreeInspect.js';
 import { worktreesOf } from './worktreeListing.js';
@@ -85,7 +85,9 @@ export async function worktreesMessage(
   directoryPath: string,
 ): Promise<WorktreesLoaded> {
   const worktrees: WorktreeSummary[] = [];
-  for (const listed of await worktreesOf(directoryPath, { details: true })) {
+  const listing = await worktreesOf(directoryPath, { details: true });
+  recordWorktreeOwners(store, listing);
+  for (const listed of listing) {
     const agentId = occupantOf(store, listed.entry ?? listed);
     const sessionId = latestSessionIn(directoryPath, listed);
     worktrees.push({
@@ -99,7 +101,7 @@ export async function worktreesMessage(
       uniqueCommits: listed.holds?.uniqueCommits ?? 0,
       ...(sessionId ? { latestSessionId: sessionId } : {}),
       ...(agentId !== undefined ? { agentId } : {}),
-      ...worktreeLook(store, listed, sessionId),
+      ...recordedWorktreeLook(store, listed, sessionId),
     });
   }
   // Keyed as the office lists the Directory, whichever spelling asked.

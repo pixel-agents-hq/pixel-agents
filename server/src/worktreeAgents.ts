@@ -70,6 +70,70 @@ export interface WorktreeLook {
   repeat: number;
 }
 
+/** The sessions of the agents running in `worktree` now, in arrival order.
+ *  Followers (Teammates, Sub-agents) wear their lead's look: the lead stands
+ *  for them. */
+function sessionsRunningIn(store: AgentStateStore, worktree: { path: string }): string[] {
+  const runningThere: string[] = [];
+  for (const [, agent] of store) {
+    if (agent.leadAgentId !== undefined || !agent.sessionId) continue;
+    if (sameFolder(agent.worktree?.path, worktree.path)) runningThere.push(agent.sessionId);
+  }
+  return runningThere;
+}
+
+/**
+ * Record a change of owner (see the header) for each of `worktrees`: the
+ * file is read once and written once, only when an owner changed.
+ */
+export function recordWorktreeOwners(
+  store: AgentStateStore,
+  worktrees: readonly { path: string }[],
+): void {
+  const agents = read();
+  let changed = false;
+  for (const worktree of worktrees) {
+    const key = realPathKey(worktree.path);
+    const recorded = agents[key]?.sessionId;
+    const owner = owningSession(recorded, sessionsRunningIn(store, worktree));
+    if (owner !== undefined && owner !== recorded) {
+      agents[key] = { sessionId: owner, at: Date.now() };
+      changed = true;
+    }
+  }
+  if (!changed) return;
+  const kept = Object.entries(agents)
+    .sort(([, a], [, b]) => b.at - a.at)
+    .slice(0, WORKTREE_AGENTS_MAX);
+  try {
+    writeJsonAtomic(filePath(), Object.fromEntries(kept));
+  } catch (err) {
+    console.error('[Pixel Agents] Failed to save worktree agents:', err);
+  }
+}
+
+/**
+ * The look of the agent `worktree` belongs to, as recorded: no write
+ * (`recordWorktreeOwners` records). `fallbackSession`: whose look to show
+ * when no agent was ever seen in it (its newest conversation's).
+ */
+export function recordedWorktreeLook(
+  store: AgentStateStore,
+  worktree: { path: string },
+  fallbackSession?: string,
+): WorktreeLook | undefined {
+  const recorded = read()[realPathKey(worktree.path)]?.sessionId;
+  const session = owningSession(recorded, sessionsRunningIn(store, worktree)) ?? fallbackSession;
+  if (session === undefined) return undefined;
+  for (const [, agent] of store) {
+    if (agent.sessionId === session && agent.palette !== undefined) {
+      return { palette: agent.palette, repeat: agent.repeat ?? 0 };
+    }
+  }
+  const remembered = conversationLook(session);
+  return remembered && { palette: remembered.palette, repeat: remembered.repeat };
+}
+
 /**
  * The look of the agent `worktree` belongs to (see the header), recording a
  * change of owner. `fallbackSession`: whose look to show when no agent was
@@ -80,34 +144,6 @@ export function worktreeLook(
   worktree: { path: string },
   fallbackSession?: string,
 ): WorktreeLook | undefined {
-  const runningThere: string[] = [];
-  for (const [, agent] of store) {
-    // Followers (Teammates, Sub-agents) wear their lead's look: the lead stands for them.
-    if (agent.leadAgentId !== undefined || !agent.sessionId) continue;
-    if (sameFolder(agent.worktree?.path, worktree.path)) runningThere.push(agent.sessionId);
-  }
-  const key = realPathKey(worktree.path);
-  const agents = read();
-  const recorded = agents[key]?.sessionId;
-  const owner = owningSession(recorded, runningThere);
-  if (owner !== undefined && owner !== recorded) {
-    agents[key] = { sessionId: owner, at: Date.now() };
-    const kept = Object.entries(agents)
-      .sort(([, a], [, b]) => b.at - a.at)
-      .slice(0, WORKTREE_AGENTS_MAX);
-    try {
-      writeJsonAtomic(filePath(), Object.fromEntries(kept));
-    } catch (err) {
-      console.error('[Pixel Agents] Failed to save worktree agents:', err);
-    }
-  }
-  const session = owner ?? fallbackSession;
-  if (session === undefined) return undefined;
-  for (const [, agent] of store) {
-    if (agent.sessionId === session && agent.palette !== undefined) {
-      return { palette: agent.palette, repeat: agent.repeat ?? 0 };
-    }
-  }
-  const remembered = conversationLook(session);
-  return remembered && { palette: remembered.palette, repeat: remembered.repeat };
+  recordWorktreeOwners(store, [worktree]);
+  return recordedWorktreeLook(store, worktree, fallbackSession);
 }
