@@ -23,6 +23,7 @@ import { tutorialQuest } from '../../../core/src/tutorial/quests.js';
 import type { AgentStateStore } from '../agentStateStore.js';
 import type { AgentMcpAccess } from '../mcp/officeMcp.js';
 import type { AgentLaunchOutcome } from '../mcp/officeOperations.js';
+import { writeOnboardingPlugin } from './onboardingPlugin.js';
 import {
   TUTORIAL_NICKNAME,
   TUTORIAL_PREAPPROVED_TOOLS,
@@ -85,9 +86,6 @@ export interface TutorialDeps {
   /** How the Guide's CLI packages skills, or absent where it has none: the
    *  Guide is then sent to the `tutorial` tool's brief. */
   skills?: SkillPackaging;
-  /** Write the onboarding skill for a launch (as `name`); returns the folder
-   *  the launch names, or nothing where the CLI packages no skills. */
-  writePlugin(name: string): string | undefined;
 }
 
 /** The `tutorial` tool's view, for the agent asking. */
@@ -236,7 +234,8 @@ export class Tutorial {
           firstMessage: tutorialFirstMessage(this.deps.skills),
           nickname: TUTORIAL_NICKNAME,
           preapprovedTools: TUTORIAL_PREAPPROVED_TOOLS,
-          pluginDir: this.deps.writePlugin(name),
+          // The onboarding skill, written for this launch (as `name`).
+          pluginDir: this.deps.skills ? writeOnboardingPlugin(this.deps.skills, name) : undefined,
         },
         this.deps.mcp,
       );

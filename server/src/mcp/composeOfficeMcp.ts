@@ -23,7 +23,6 @@ import {
   writeUserDirectories,
 } from '../directories.js';
 import type { AgentTerminals } from '../terminal/agentTerminals.js';
-import { writeOnboardingPlugin } from '../tutorial/onboardingPlugin.js';
 import { Tutorial, type TutorialSurface } from '../tutorial/tutorial.js';
 import { GUIDE_FALLBACK_NAME } from '../tutorial/tutorialCopy.js';
 import { layoutSignature } from '../tutorial/tutorialSightings.js';
@@ -212,8 +211,6 @@ export function composeOfficeMcp(surface: OfficeMcpSurface): OfficeMcpFeature {
       return cast[palette ?? greeterPalette(cast)]?.name || GUIDE_FALLBACK_NAME;
     },
     skills: facts.provider.skills,
-    writePlugin: (name) =>
-      facts.provider.skills ? writeOnboardingPlugin(facts.provider.skills, name) : undefined,
   });
   const closing = surface.close ? createClosing(facts, surface.close, terminals) : undefined;
   const launch = surface.launch;
