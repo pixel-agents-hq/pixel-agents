@@ -31,6 +31,11 @@ function isMissing(provider: HookProvider): boolean {
   return provider.cliSignIn !== undefined && provider.isCliInstalled?.() === false;
 }
 
+/** The answer while the CLI is missing. */
+function missingStatus(providerId: string): CliSignInStatus {
+  return { type: 'cliSignInStatus', providerId, signedIn: false, cliMissing: true };
+}
+
 const SIGN_IN_TIMED_OUT = 'The sign-in took too long and was ended. Start it again.';
 
 export class CliSignIns {
@@ -82,12 +87,7 @@ export class CliSignIns {
 
   private async report(provider: HookProvider, client: object, reply: Reply): Promise<void> {
     if (isMissing(provider)) {
-      reply({
-        type: 'cliSignInStatus',
-        providerId: provider.id,
-        signedIn: false,
-        cliMissing: true,
-      });
+      reply(missingStatus(provider.id));
       return;
     }
     const signedIn = provider.cliSignIn ? await provider.cliSignIn.status() : true;
@@ -124,12 +124,7 @@ export class CliSignIns {
       return;
     }
     if (isMissing(provider)) {
-      reply({
-        type: 'cliSignInStatus',
-        providerId: provider.id,
-        signedIn: false,
-        cliMissing: true,
-      });
+      reply(missingStatus(provider.id));
       return;
     }
     this.end(provider.id);
