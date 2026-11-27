@@ -163,11 +163,11 @@ webview-ui/                          React 19 + Canvas UI (depends only on core/
       SettingsWindow.tsx             The frame: the category list and the chosen page, as a window beside each other where `SETTINGS_SIDE_PANEL_MIN_WIDTH_PX` fits, else full screen list-then-page with Back; Escape / outside click close; the category left open remembered in memory
       settingsCategories.ts          SETTINGS_CATEGORIES: the categories as data (id, title(facts), exists?(facts), Page), `categoriesFor`
       settingsEnv.ts                 SettingsEnv: the office's state each page needs, one part per page (typed beside its page), and the pages' props
-      rows.tsx                       The row primitives: SettingRow (the frame, `settings-row` + `data-name`), SwitchRow (pending, error, warning, server-owned terms behind a Read more), ChoiceRow, ActionRow
-      pages/GeneralPage.tsx          General: Show Areas, Watch All Sessions, Display Headless as Ghosts (where the office runs terminals)
-      pages/SoundPage.tsx            Sound: Music Player, Sound Notifications and under it, only while it is on, Chime Volume (a slider that saves and plays the chime once when it rests, SOUND_VOLUME_SETTLE_MS; a move still settling is saved when the row leaves) and the three moments' switches
-      pages/AgentsPage.tsx           Agents: Permission Mode, the host's own Directories, Save Sent Files To, Always Show Labels
-      pages/PermissionModeRow.tsx    Agents → Permission Mode: a ChoiceRow of the modes the host's CLI offers (`settingsLoaded.offeredPermissionModes`), a line explaining each, skip's with the warning sign; a choice sends `setPermissionMode`
+      rows.tsx                       The row primitives: SettingRow (the frame, `settings-row` + `data-name`), SwitchRow (pending, error, warning, server-owned terms behind a Read more), ChoiceRow, ActionRow; SubRows (the rows under a switch, set in)
+      pages/GeneralPage.tsx          General: Watch All Sessions, Display Headless as Ghosts (where the office runs terminals), the host's own Directories, Show Areas
+      pages/SoundPage.tsx            Sound: Music Player, Sound Notifications and set in under it, only while it is on, Chime Volume (a slider that saves and plays the chime once when it rests, SOUND_VOLUME_SETTLE_MS; a move still settling is saved when the row leaves) and the three moments' switches
+      pages/AgentsPage.tsx           Agents: Permission Mode, Save Sent Files To, Always Show Labels
+      pages/PermissionModeRow.tsx    Agents → Permission Mode: a ChoiceRow of the modes the host's CLI offers (`settingsLoaded.offeredPermissionModes`) under one line; a choice sends `setPermissionMode`
       pages/ProviderPage.tsx         The provider's page ("Claude Code"): Instant Detection (Hooks) (the disclosure its hooksStatus carries behind Read more; on is the consent; pending/error from hooksStatus), Usage Bars (its disclosure behind Read more)
       pages/OfficeMcpPage.tsx        Pixel Office MCP: the MCP (its disclosure behind Read more) and Read-only
       pages/ExternalAssetsPage.tsx   External assets: add (picker / typed path) and the list with remove

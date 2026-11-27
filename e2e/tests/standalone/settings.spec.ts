@@ -38,7 +38,7 @@ const CATEGORIES = [
 const A_ROW_OF: Record<(typeof CATEGORIES)[number][0], string> = {
   general: 'Show Areas',
   sound: 'Sound Notifications',
-  agents: 'Show Start Directory',
+  agents: 'Permission Mode',
   'claude-code': 'Instant Detection (Hooks)',
   'pixel-office-mcp': 'Pixel Office MCP',
   'external-assets': 'Add Asset Directory',
@@ -119,13 +119,23 @@ test.describe('Standalone / Settings window', () => {
       'Chime Volume',
       ...SOUND_MOMENTS,
     ]);
+    // The rows Sound Notifications brings are set in under it; the two
+    // switches stand at the page's edge.
+    const leftOf = (name: string) =>
+      settingsRow(soundPage, name).evaluate((row) => row.getBoundingClientRect().left);
+    const edge = await leftOf('Sound Notifications');
+    expect(await leftOf('Music Player')).toBe(edge);
+    for (const name of ['Chime Volume', ...SOUND_MOMENTS]) {
+      expect(await leftOf(name)).toBeGreaterThan(edge);
+    }
     // (The default layout has Areas, and this office runs terminals, so some
     // of its agents can be headless.)
     const general = await openSettingsCategory(window, 'general');
     expect(await rowNames(general)).toEqual([
-      'Show Areas',
       'Watch All Sessions',
       'Display Headless as Ghosts',
+      'Show Start Directory',
+      'Show Areas',
     ]);
     // A description is visible text under its name, not a hover title.
     await expect(settingsRow(general, 'Watch All Sessions')).toContainText(
@@ -134,7 +144,6 @@ test.describe('Standalone / Settings window', () => {
     const agents = await openSettingsCategory(window, 'agents');
     expect(await rowNames(agents)).toEqual([
       'Permission Mode',
-      'Show Start Directory',
       'Save Sent Files To',
       'Always Show Labels',
     ]);
@@ -343,8 +352,8 @@ test.describe('Standalone / Settings window on a phone', () => {
     const agents = window.getByTestId('settings-page-agents');
     await expect(agents).toBeVisible();
     await expect(entries).toHaveCount(0);
-    await expect(settingsRow(agents, 'Show Start Directory')).toContainText(
-      'List the folder Pixel Agents was started in',
+    await expect(settingsRow(agents, 'Permission Mode')).toContainText(
+      'How much the agents launched from the office ask before they act.',
     );
 
     await window.getByRole('button', { name: 'Back', exact: true }).tap();

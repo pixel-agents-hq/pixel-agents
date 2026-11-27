@@ -1,7 +1,6 @@
 import { useEffect, useId, useState } from 'react';
 
 import { Button } from '../../components/ui/Button.js';
-import { isBrowserRuntime } from '../../runtime.js';
 import { transport } from '../../transport/index.js';
 import { SettingRow, SwitchRow } from '../rows.js';
 import type { SettingsPageProps } from '../settingsEnv.js';
@@ -17,8 +16,6 @@ interface Toggle {
 export interface AgentsEnv {
   /** The Permission mode the host applies to every launch from here. */
   permissionMode: PermissionModeChoice;
-  /** Whether the launch drawer lists the host's own Directories. */
-  showHostDirectories: Toggle;
   /** Where the host saves files sent to a terminal; null leaves the row out
    *  (no terminal here to send files to). */
   uploadDirectory: { path: string } | null;
@@ -31,19 +28,6 @@ export function AgentsPage({ env }: SettingsPageProps) {
   return (
     <>
       <PermissionModeRow choice={a.permissionMode} />
-      {/* The host's own Directories in the launch drawer, named for what each
-          host contributes: VS Code its workspace folders, standalone the
-          directory the server was started from. */}
-      <SwitchRow
-        name={isBrowserRuntime ? 'Show Start Directory' : 'Show Workspace Folders'}
-        description={
-          isBrowserRuntime
-            ? 'List the folder Pixel Agents was started in among the Directories to launch into.'
-            : "List this window's workspace folders among the Directories to launch into."
-        }
-        checked={a.showHostDirectories.on}
-        onChange={a.showHostDirectories.toggle}
-      />
       {a.uploadDirectory && <UploadDirectoryRow stored={a.uploadDirectory} />}
       <SwitchRow
         name="Always Show Labels"

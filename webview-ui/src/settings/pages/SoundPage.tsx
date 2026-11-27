@@ -14,7 +14,7 @@ import {
   useSoundSettings,
 } from '../../notificationSound.js';
 import { transport } from '../../transport/index.js';
-import { SettingRow, SwitchRow } from '../rows.js';
+import { SettingRow, SubRows, SwitchRow } from '../rows.js';
 
 /** The moments the chime plays at, each with its own switch under the master. */
 const SOUND_MOMENTS: ReadonlyArray<{ moment: SoundMoment; name: string; description: string }> = [
@@ -104,8 +104,8 @@ function VolumeRow({
 
 /**
  * Sound: the office radio's player, then the chime. Sound Notifications, and
- * under it Chime Volume and a switch per moment, shown only while it is on
- * (off, they leave the page; what they hold is kept).
+ * set in under it Chime Volume and a switch per moment, shown only while it
+ * is on (off, they leave the page; what they hold is kept).
  */
 export function SoundPage() {
   const { soundEnabled, sound } = useSoundSettings();
@@ -133,7 +133,7 @@ export function SoundPage() {
         }}
       />
       {soundEnabled && (
-        <>
+        <SubRows>
           <VolumeRow
             volume={sound.volume}
             onChange={(volume) => setSoundSetting({ ...sound, volume })}
@@ -149,7 +149,7 @@ export function SoundPage() {
               onChange={(next) => changeSound({ ...sound, [moment]: next })}
             />
           ))}
-        </>
+        </SubRows>
       )}
     </>
   );

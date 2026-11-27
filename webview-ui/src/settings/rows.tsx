@@ -10,6 +10,7 @@ import { Switch } from '../components/ui/Switch.js';
  * The Settings window's rows. Every page is built from three primitives — a
  * switch row, a choice row and an action row — on one frame, `SettingRow`,
  * which a page's bespoke body (a path field, the asset list) uses directly.
+ * `SubRows` sets the rows under a switch in from the page's edge.
  *
  * Every row is found the same way: `data-testid="settings-row"` with
  * `data-name` set to its name (the e2e helpers' `settingsRow`). Its control
@@ -75,6 +76,18 @@ export function SettingRow({
         {control}
       </div>
       {below}
+    </div>
+  );
+}
+
+/**
+ * Rows that belong to the row above them (the ones a switch brings onto the
+ * page while it is on), set in from the page's edge under it.
+ */
+export function SubRows({ children }: { children: ReactNode }) {
+  return (
+    <div data-testid="settings-subrows" className="pl-16">
+      {children}
     </div>
   );
 }

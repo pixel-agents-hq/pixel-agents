@@ -145,14 +145,13 @@ export const FEATURE_GUIDE: readonly FeatureGuideTopic[] = [
       'line saying what it does, on/off settings as switches. A change applies at once (no Save); Escape or a click ' +
       'outside closes it, and it reopens on the category left open. Where it is too narrow for the list beside the ' +
       'page (a phone, a narrow VS Code panel) it fills the screen: the categories first, then a page with Back. ' +
-      'General: Show Areas (once the layout has Areas), Watch All Sessions, Display Headless as Ghosts (where the office runs terminals). Sound: Music Player, ' +
+      "General: Watch All Sessions, Display Headless as Ghosts (where the office runs terminals), Show Start Directory / Show Workspace Folders (the host's own folders in the launch drawer), Show Areas (once the layout has Areas). Sound: Music Player, " +
       'Sound Notifications, and under it, while it is on, Chime Volume (moving it plays the chime once at the new volume) and ' +
       'a switch per moment (Turn Done, Waiting for Input, Permission Request). Agents: Permission Mode, for every launch and resume from the office, Auto until you choose another (Ask: the CLI asks before ' +
-      'every edit and command; Auto: safe actions go through, risky ones still ask; Skip: never asks — a warning sign marks it; ' +
+      'every edit and command; Auto: safe actions go through, risky ones still ask; Skip: never asks; ' +
       'an agent launching another through the Pixel Office MCP may ask for no looser mode; ' +
       "the tutorial's Guide always runs in Auto), " +
-      "Show Start Directory / Show Workspace Folders (the host's own folders in the launch " +
-      'drawer), Save Sent Files To (standalone), Always Show Labels. Claude Code: Instant Detection (Hooks: Claude Code ' +
+      'Save Sent Files To (standalone), Always Show Labels. Claude Code: Instant Detection (Hooks: Claude Code ' +
       'tells the office what happens instead of the office reading transcripts) and Usage Bars; each says under it ' +
       'when a change failed, and both say what they change behind a Read more. Pixel Office MCP (where the ' +
       'office offers it): the MCP itself (its terms behind a Read more) and its Read-only switch. External ' +
