@@ -20,7 +20,6 @@ import { clearContextUsage } from '../../server/src/contextUsage.js';
 import {
   ensureProjectScan,
   readNewLines,
-  reassignAgentToFile,
   startFileWatching,
 } from '../../server/src/fileWatcher.js';
 import { loadLayout } from '../../server/src/layoutPersistence.js';
@@ -28,7 +27,7 @@ import { type AgentMcpAccess, officeMcpLaunchExtras } from '../../server/src/mcp
 import { assignPaletteIfNeeded } from '../../server/src/paletteAssigner.js';
 import { CLAUDE_TERMINAL_NAME_PREFIX } from '../../server/src/providers/hook/claude/constants.js';
 import { claudeProvider } from '../../server/src/providers/index.js';
-import { resumedTranscript } from '../../server/src/resumedTranscript.js';
+import { adoptResumedTranscript } from '../../server/src/resumedTranscript.js';
 import { sessionMarkersUnset } from '../../server/src/terminal/terminalEnv.js';
 import { cancelPermissionTimer, cancelWaitingTimer } from '../../server/src/timerManager.js';
 import { transcriptFileName, transcriptSuffix } from '../../server/src/transcriptNames.js';
@@ -287,29 +286,19 @@ export async function launchNewTerminal(
         // Possible /resume: terminal started a different session than expected.
         // Check every tick for a file modified after the agent was created.
         try {
-          const resumed = resumedTranscript(
-            agents,
+          adoptResumedTranscript({
+            id,
+            store: agents,
             projectDir,
-            createdAt,
-            claudeProvider.sessionFilePattern,
-          );
-          if (resumed) {
-            console.log(
-              `[Pixel Agents] Terminal: Agent ${id} - /resume detected, reassigning to ${path.basename(resumed)}`,
-            );
-            clearInterval(pollTimer);
-            jsonlPollTimers.delete(id);
-            reassignAgentToFile(
-              id,
-              resumed,
-              agents,
-              fileWatchers,
-              pollingTimers,
-              waitingTimers,
-              permissionTimers,
-              persistAgents,
-            );
-          }
+            since: createdAt,
+            sessionFilePattern: claudeProvider.sessionFilePattern,
+            timers: { fileWatchers, pollingTimers, waitingTimers, permissionTimers },
+            persist: persistAgents,
+            stopPolling: () => {
+              clearInterval(pollTimer);
+              jsonlPollTimers.delete(id);
+            },
+          });
         } catch {
           /* ignore scan errors */
         }
