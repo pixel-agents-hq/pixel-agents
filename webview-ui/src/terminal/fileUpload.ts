@@ -52,3 +52,11 @@ export function uploadFailureReason(status: number): string {
 export function pathsToPaste(texts: readonly string[]): string {
   return texts.length === 0 ? '' : `${texts.join(' ')} `;
 }
+
+/** The path as terminal text from either file route's answer (`{ path, text }`),
+ *  or null when the answer carries none. */
+export function pathTextOf(answer: unknown): string | null {
+  if (!answer || typeof answer !== 'object') return null;
+  const { text } = answer as { text?: unknown };
+  return typeof text === 'string' && text !== '' ? text : null;
+}

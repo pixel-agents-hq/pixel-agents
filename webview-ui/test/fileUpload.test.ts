@@ -5,6 +5,7 @@ import {
   dragCarriesFiles,
   isLoopbackHostname,
   pathsToPaste,
+  pathTextOf,
   terminalFileLocateUrl,
   terminalFileUrl,
   uploadFailureReason,
@@ -52,4 +53,11 @@ test('a file drag is told from a text drag, in every browser', () => {
   expect(dragCarriesFiles([])).toBe(false);
   // A drop that holds files counts whatever its types say.
   expect(dragCarriesFiles(['text/uri-list'], 1)).toBe(true);
+});
+
+test("a file route's answer gives its path text, or nothing", () => {
+  expect(pathTextOf({ path: '/a/one.png', text: '/a/one.png' })).toBe('/a/one.png');
+  expect(pathTextOf({ text: '' })).toBeNull();
+  expect(pathTextOf({ text: 7 })).toBeNull();
+  expect(pathTextOf(null)).toBeNull();
 });

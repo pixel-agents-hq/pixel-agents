@@ -5,6 +5,7 @@ import {
   dragCarriesFiles,
   isLoopbackHostname,
   pathsToPaste,
+  pathTextOf,
   terminalFileLocateUrl,
   terminalFileUrl,
   uploadFailureReason,
@@ -46,8 +47,7 @@ async function locateOnServer(agentId: number, file: File, token: string): Promi
       body: JSON.stringify({ name: file.name, size: file.size, lastModified: file.lastModified }),
     });
     if (!response.ok) return null;
-    const answer = (await response.json()) as { text?: unknown };
-    return typeof answer.text === 'string' && answer.text !== '' ? answer.text : null;
+    return pathTextOf(await response.json());
   } catch {
     return null;
   }
@@ -76,11 +76,9 @@ async function uploadFile(agentId: number, file: File): Promise<string> {
     throw new Error('the upload did not go through');
   }
   if (!response.ok) throw new Error(uploadFailureReason(response.status));
-  const answer = (await response.json()) as { text?: unknown };
-  if (typeof answer.text !== 'string' || answer.text === '') {
-    throw new Error(uploadFailureReason(500));
-  }
-  return answer.text;
+  const text = pathTextOf(await response.json());
+  if (text === null) throw new Error(uploadFailureReason(500));
+  return text;
 }
 
 /** What a pane does with a file drag: show or hide its frame, take the files. */
