@@ -146,7 +146,7 @@ export const FEATURE_GUIDE: readonly FeatureGuideTopic[] = [
       'outside closes it, and it reopens on the category left open. Where it is too narrow for the list beside the ' +
       'page (a phone, a narrow VS Code panel) it fills the screen: the categories first, then a page with Back. ' +
       "General: Watch All Sessions, Display Headless as Ghosts (where the office runs terminals), Show Start Directory / Show Workspace Folders (the host's own folders in the launch drawer), Show Areas (once the layout has Areas). Sound: Music Player, " +
-      'Sound Notifications, and under it, while it is on, Chime Volume (moving it plays the chime once at the new volume) and ' +
+      'Sound Notifications, and under it, while it is on, Chime Volume (a drag plays the chime once, at the new volume, when it lets go) and ' +
       'a switch per moment (Turn Done, Waiting for Input, Permission Request). Agents: Permission Mode, for every launch and resume from the office, Auto until you choose another (Ask: the CLI asks before ' +
       'every edit and command; Auto: safe actions go through, risky ones still ask; Skip: never asks; ' +
       'an agent launching another through the Pixel Office MCP may ask for no looser mode; ' +
@@ -156,8 +156,9 @@ export const FEATURE_GUIDE: readonly FeatureGuideTopic[] = [
       'when a change failed, and both say what they change behind a Read more. Pixel Office MCP (where the ' +
       'office offers it): the MCP itself (its terms behind a Read more) and its Read-only switch. External ' +
       'assets: add a folder of furniture, characters or pets (a picker in VS Code, a typed path in the browser) and ' +
-      'remove one. Help: Play the Tutorial, Replay the Intro, Open Sessions Folder (VS Code), Debug View and the ' +
-      'version. A view-only office has no Settings.',
+      "remove one. Help: Replay the Intro (it can be closed at any step, on the x beside the greeter's name or Escape), " +
+      'Replay the Tutorial, Open Sessions Folder (VS Code) and Debug View. About: the version, who makes Pixel ' +
+      'Agents, links to the website, GitHub and Discord, and the contributors. A view-only office has no Settings.',
   },
   {
     id: 'mcp',
@@ -178,12 +179,13 @@ export const FEATURE_GUIDE: readonly FeatureGuideTopic[] = [
     id: 'tutorial',
     title: 'The tutorial',
     body:
-      'Offered at the end of the Intro (and from Settings → Help → Play the Tutorial): the greeter (Byte, unless renamed) ' +
+      'Offered at the end of the Intro: the greeter (Byte, unless renamed) ' +
       'sits down at a desk and becomes the Guide, a real Claude Code agent that shows the user around in its ' +
       'terminal, as a conversation (its onboarding skill). A short checklist (top-right, collapsed) holds four first ' +
       'steps done in any order: create your first character, add a project (a Directory), put an agent to work, ' +
       'make the office yours (the layout). Each completes when the office sees it, any can be skipped, and Quit ends ' +
       "the tutorial and closes the Guide's session; once all are done the checklist goes and the Guide stays. It " +
-      'needs the Pixel Office MCP turned on.',
+      'needs the Pixel Office MCP turned on. Settings → Help → Replay the Tutorial starts another at one press, ' +
+      'with no ask: the Guide joins already seated, as one of the cast at random.',
   },
 ];

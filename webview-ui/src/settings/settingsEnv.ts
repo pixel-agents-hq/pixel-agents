@@ -1,3 +1,4 @@
+import type { AboutEnv } from './pages/AboutPage.js';
 import type { AgentsEnv } from './pages/AgentsPage.js';
 import type { ExternalAssetsEnv } from './pages/ExternalAssetsPage.js';
 import type { GeneralEnv } from './pages/GeneralPage.js';
@@ -17,6 +18,7 @@ export interface SettingsEnv {
   provider: ProviderEnv;
   externalAssets: ExternalAssetsEnv;
   help: HelpEnv;
+  about: AboutEnv;
 }
 
 /** Every page's props: the office's part and a way to close Settings (the

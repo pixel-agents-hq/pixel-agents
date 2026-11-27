@@ -269,7 +269,7 @@ export class Tutorial {
     if (!run) {
       return {
         running: false,
-        note: 'No tutorial is running. The user starts one from the Intro or Settings → Help → Play the Tutorial.',
+        note: 'No tutorial is running. The user starts one from the Intro or Settings → Help → Replay the Tutorial.',
       };
     }
     const you = run.agentId === caller;

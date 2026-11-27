@@ -2407,9 +2407,11 @@ components:
     StartTutorial:
       description: |
         The user said yes to the tutorial's permission step and the greeter
-        sat down: launch the Guide as a real Claude Code agent (wearing
-        `palette`, the greeter's character, and named after it, in `seatId`,
-        the seat it walked to, when free), given the Pixel Office MCP and the
+        sat down, or pressed Settings → Replay the Tutorial: launch the Guide
+        as a real Claude Code agent (wearing `palette`, the greeter's
+        character or, on a replay, one of the cast at random, and named after
+        it; in `seatId`, the seat the greeter walked to, when free; a replay
+        names none), given the Pixel Office MCP and the
         onboarding skill, its first message that skill's command. Answered with a `tutorialStatus`
         broadcast carrying the run, or `tutorialRejected` to the sender.
         Nothing launches without it.

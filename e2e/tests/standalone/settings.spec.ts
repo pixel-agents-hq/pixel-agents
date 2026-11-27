@@ -4,6 +4,7 @@ import path from 'node:path';
 import type { Page } from '@playwright/test';
 
 import { expect, test } from '../../fixtures/standalone';
+import { advanceIntroToChoices } from '../../helpers/intro';
 import {
   closeSettings,
   isSwitchOn,
@@ -32,10 +33,13 @@ const CATEGORIES = [
   ['pixel-office-mcp', 'Pixel Office MCP'],
   ['external-assets', 'External assets'],
   ['help', 'Help'],
+  ['about', 'About'],
 ] as const;
 
-/** A row each category's page holds here. */
-const A_ROW_OF: Record<(typeof CATEGORIES)[number][0], string> = {
+type CategoryId = (typeof CATEGORIES)[number][0];
+
+/** A row each category's page holds here (About is not a page of rows). */
+const A_ROW_OF: Record<Exclude<CategoryId, 'about'>, string> = {
   general: 'Show Areas',
   sound: 'Sound Notifications',
   agents: 'Permission Mode',
@@ -63,6 +67,9 @@ function readStandaloneSound(tmpHome: string): unknown {
   return (JSON.parse(fs.readFileSync(configPath, 'utf8')) as { standalone?: { sound?: unknown } })
     .standalone?.sound;
 }
+
+/** Longer than a keyboard move takes to settle (SOUND_VOLUME_SETTLE_MS, 250). */
+const HELD_REST_MS = 700;
 
 type SoundLog = { __pixelAgentsTestHooks?: { playedSounds?: Array<{ moment?: string }> } };
 
@@ -101,8 +108,15 @@ test.describe('Standalone / Settings window', () => {
 
     for (const [id, title] of CATEGORIES) {
       const categoryPage = await openSettingsCategory(window, id);
-      await expect(categoryPage.getByRole('heading', { name: title })).toBeVisible();
-      await expect(settingsRow(categoryPage, A_ROW_OF[id])).toBeVisible();
+      if (id === 'about') {
+        // About's heading is the project's wordmark; the page is still named About.
+        await expect(categoryPage).toHaveAccessibleName('About');
+        await expect(categoryPage.getByRole('heading', { name: 'Pixel Agents' })).toBeVisible();
+        await expect(categoryPage.getByRole('heading', { name: 'About' })).toHaveCount(0);
+      } else {
+        await expect(categoryPage.getByRole('heading', { name: title })).toBeVisible();
+        await expect(settingsRow(categoryPage, A_ROW_OF[id])).toBeVisible();
+      }
       // One page at a time.
       await expect(window.locator('[data-testid^="settings-page-"]')).toHaveCount(1);
     }
@@ -318,6 +332,152 @@ test.describe('Standalone / Settings window', () => {
     await usage.click();
     await expect.poll(statusLine, { timeout: 15_000 }).toBeUndefined();
     await expect(usage).toHaveAttribute('aria-checked', 'false');
+  });
+
+  test('the volume slider chimes once when a drag lets go, never while it is held @area:standalone', async ({
+    page,
+    standalone,
+  }) => {
+    const sound = await openSettings(page, 'sound');
+    const volume = settingsRow(sound, 'Chime Volume').getByRole('slider', {
+      name: 'Chime Volume',
+    });
+    await expect(volume).toHaveValue('50');
+    await expect.poll(() => readStandaloneSound(standalone.tmpHome)).toMatchObject({ volume: 50 });
+    const box = (await volume.boundingBox())!;
+    const at = (share: number) => [box.x + box.width * share, box.y + box.height / 2] as const;
+
+    await clearPlayedSounds(page);
+    await page.mouse.move(...at(0.5));
+    await page.mouse.down();
+    await page.mouse.move(...at(0.7), { steps: 4 });
+    await expect.poll(async () => Number(await volume.inputValue())).toBeGreaterThan(60);
+    // The hand rests mid-drag, well past the time a keyboard move settles in: no chime, nothing saved.
+    await page.waitForTimeout(HELD_REST_MS);
+    expect(await playedPreviews(page)).toBe(0);
+    expect(readStandaloneSound(standalone.tmpHome)).toMatchObject({ volume: 50 });
+    await page.mouse.move(...at(0.9), { steps: 4 });
+    await page.waitForTimeout(HELD_REST_MS);
+    expect(await playedPreviews(page)).toBe(0);
+
+    // Letting go: one chime, and the volume it ended on is saved.
+    await page.mouse.up();
+    await expect.poll(() => playedPreviews(page)).toBe(1);
+    const ended = Number(await volume.inputValue());
+    expect(ended).toBeGreaterThan(80);
+    await expect
+      .poll(() => readStandaloneSound(standalone.tmpHome))
+      .toMatchObject({ volume: ended });
+    await page.waitForTimeout(HELD_REST_MS);
+    expect(await playedPreviews(page)).toBe(1);
+  });
+
+  test('Help lists the two replays, the Intro first; About holds the version, the links and the contributors @area:standalone', async ({
+    page,
+    standalone,
+  }) => {
+    void standalone;
+    const help = await openSettings(page, 'help');
+    const rowNames = await help
+      .locator('[data-testid="settings-row"]')
+      .evaluateAll((rows) => rows.map((row) => row.getAttribute('data-name')));
+    expect(rowNames).toEqual(['Replay the Intro', 'Replay the Tutorial', 'Debug View']);
+    await expect(
+      settingsRow(help, 'Replay the Intro').getByRole('button', { name: 'Replay the Intro' }),
+    ).toHaveText('Replay');
+    // This office declined the Pixel Office MCP: the tutorial's row says why it cannot start.
+    const tutorial = settingsRow(help, 'Replay the Tutorial');
+    await expect(tutorial.getByTestId('tutorial-unavailable')).not.toBeEmpty();
+    await expect(tutorial.getByRole('button', { name: 'Replay the Tutorial' })).toBeDisabled();
+
+    const about = await openSettingsCategory(settingsWindow(page), 'about');
+    await expect(about.locator('[data-testid="settings-row"]')).toHaveCount(0);
+    await expect(about.getByRole('heading', { name: 'Pixel Agents' })).toBeVisible();
+    await expect(about.getByTestId('about-version')).toHaveAccessibleName(/^Version \d+\.\d+\.\d+/);
+    await expect(about).toContainText('created by Pablo De Lucca');
+    const links = about.getByRole('navigation', { name: 'Pixel Agents links' }).getByRole('link');
+    await expect(links).toHaveText(['Website', 'GitHub', 'Discord']);
+    await expect(links.nth(0)).toHaveAttribute('href', 'https://pixel-agents.com');
+    await expect(links.nth(1)).toHaveAttribute(
+      'href',
+      'https://github.com/pixel-agents-hq/pixel-agents',
+    );
+    await expect(links.nth(2)).toHaveAttribute('href', /^https:\/\/discord\.gg\//);
+    // The contributors, the two leads first, each a link to their profile; the author is not one of them.
+    await expect(about.getByRole('heading', { name: 'Contributors' })).toBeVisible();
+    const contributors = about.getByTestId('about-contributors').getByRole('link');
+    await expect(contributors.nth(0)).toHaveText('@florintimbuc');
+    await expect(contributors.nth(1)).toHaveText('@NNTin');
+    await expect(contributors.nth(0)).toHaveAttribute('href', 'https://github.com/florintimbuc');
+    expect(await contributors.count()).toBeGreaterThan(10);
+    await expect(about.getByTestId('about-contributors')).not.toContainText('@pablodelucca');
+    // Centred and whole: the wordmark's middle is the page's middle, and it fits inside the page.
+    const [pageBox, logoBox] = await Promise.all([
+      about.boundingBox(),
+      about.getByRole('heading', { name: 'Pixel Agents' }).boundingBox(),
+    ]);
+    expect(logoBox!.x).toBeGreaterThan(pageBox!.x);
+    expect(logoBox!.x + logoBox!.width).toBeLessThan(pageBox!.x + pageBox!.width);
+    await expect(contributors.filter({ hasText: '@giawa' })).toHaveCount(1);
+    expect(
+      Math.abs(pageBox!.x + pageBox!.width / 2 - (logoBox!.x + logoBox!.width / 2)),
+    ).toBeLessThan(8);
+  });
+});
+
+test.describe('Standalone / Settings window, the Intro replayed', () => {
+  // The mock CLI answers the Intro's sign-in check (signed in), whatever this machine has installed.
+  test.use({ standaloneOptions: { mockClaude: true } });
+
+  test('a replayed Intro closes at any step, on its x and on Escape, and changes nothing @area:standalone', async ({
+    page,
+    standalone,
+  }) => {
+    const before = fs.readFileSync(
+      path.join(standalone.tmpHome, '.pixel-agents', 'config.json'),
+      'utf8',
+    );
+    const replay = async () => {
+      const help = await openSettings(page, 'help');
+      await settingsRow(help, 'Replay the Intro')
+        .getByRole('button', { name: 'Replay the Intro' })
+        .click();
+      await expect(settingsWindow(page)).toBeHidden();
+      const dialog = page.getByRole('dialog');
+      await expect(dialog).toBeVisible({ timeout: 30_000 });
+      return dialog;
+    };
+
+    // On its first message: the x beside the greeter's name.
+    let dialog = await replay();
+    await expect(dialog).toContainText('Welcome to Pixel Agents!');
+    await dialog.getByRole('button', { name: 'Close the Intro' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Settings', exact: true })).toBeVisible();
+
+    // Further in, at the choices: Escape.
+    dialog = await replay();
+    await advanceIntroToChoices(dialog);
+    const close = dialog.getByRole('button', { name: 'Close the Intro' });
+    await expect(close).toBeVisible();
+    // The x stands clear of the step's menu: a press on either is never the other's.
+    const [closeBox, menuBox] = await Promise.all([
+      close.boundingBox(),
+      dialog.getByTestId('intro-menu').boundingBox(),
+    ]);
+    const apart =
+      closeBox!.x + closeBox!.width <= menuBox!.x ||
+      menuBox!.x + menuBox!.width <= closeBox!.x ||
+      closeBox!.y + closeBox!.height <= menuBox!.y ||
+      menuBox!.y + menuBox!.height <= closeBox!.y;
+    expect(apart).toBe(true);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+
+    // Nothing was answered, so nothing changed.
+    expect(
+      fs.readFileSync(path.join(standalone.tmpHome, '.pixel-agents', 'config.json'), 'utf8'),
+    ).toBe(before);
   });
 });
 

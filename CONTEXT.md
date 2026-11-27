@@ -129,19 +129,19 @@ _Avoid_: closet, inventory, asset list
 ## First Run
 
 **Intro**:
-The first-run tour the Greeter speaks: welcome, getting Claude Code (only when it isn't installed), signing it in (only when it is installed and holds no login; the choices wait for it), choices, all set. The choices step asks for the usage bars, live updates (hooks) and the Pixel Office MCP, one box each, all off to start, not a separate dialog per ask; someone who finished the Intro before an ask existed is greeted with that ask alone. Where the Tutorial can run, the all-set step asks to start it, saying what that does. The Intro itself is scripted: no session, no tokens.
+The first-run tour the Greeter speaks: welcome, getting Claude Code (only when it isn't installed), signing it in (only when it is installed and holds no login; the choices wait for it), choices, all set. The choices step asks for the usage bars, live updates (hooks) and the Pixel Office MCP, one box each, all off to start, not a separate dialog per ask; someone who finished the Intro before an ask existed is greeted with that ask alone. Where the Tutorial can run, the all-set step asks to start it, saying what that does. The Intro itself is scripted: no session, no tokens. The first run cannot be closed; one replayed from Settings can, at any step.
 _Avoid_: onboarding, tutorial (that's what it offers), wizard, consent modal
 
 **Greeter**:
-The character that speaks the Intro. Not an agent and not a Pet: it has no session, takes no seat, never wanders, and exists exactly as long as the Intro is open.
+The character that speaks the Intro: Byte on the first run, one of the cast at random when the Intro is replayed. Not an agent and not a Pet: it has no session, takes no seat, never wanders, and exists exactly as long as the Intro is open.
 _Avoid_: mascot, tutorial character
 
 **Tutorial**:
-The optional hands-on tour offered at the end of the Intro (or from Settings): the Greeter walks to a seat and sits, and there becomes the Guide. The Guide opens by saying what Pixel Agents is, then asks whether the user wants to try something in particular or be shown around; either way it suggests what fits next, and the user does the Quests in any order. Starting it is asked for on its own, because it starts a Claude Code session; quitting it closes that session. Not the Intro, and not an agent of its own: it is the run the Guide is on.
+The optional hands-on tour offered at the end of the Intro, where the Greeter walks to a seat and sits, and there becomes the Guide. Replayed from Settings there is no Greeter and no ask: the Guide joins already seated. The Guide opens by saying what Pixel Agents is, then asks whether the user wants to try something in particular or be shown around; either way it suggests what fits next, and the user does the Quests in any order. Starting it is asked for on its own, because it starts a Claude Code session; quitting it closes that session. Not the Intro, and not an agent of its own: it is the run the Guide is on.
 _Avoid_: onboarding (alone), walkthrough, game mode
 
 **Guide**:
-The agent giving the Tutorial: a real agent with a terminal, following its Onboarding skill over the Pixel Office MCP. It wears the Greeter's character and goes by that character's name (Byte, unless the user renamed it).
+The agent giving the Tutorial: a real agent with a terminal, following its Onboarding skill over the Pixel Office MCP. It wears the Greeter's character and goes by that character's name (Byte, unless the user renamed it); a Tutorial replayed from Settings gives it one of the cast at random.
 _Avoid_: tutorial agent, host, greeter (that's the Intro's character before it sits down)
 
 **Onboarding skill**:

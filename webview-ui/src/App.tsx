@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 
 import { toMajorMinor } from './changelogData.js';
 import { castStore } from './characters/castStore.js';
+import { replayPalette } from './characters/profiles.js';
 import { CharactersView } from './characters/ui/CharactersView.js';
 import { AgentCardBar } from './components/AgentCardBar.js';
 import { AgentEditUndoBar } from './components/AgentEditUndoBar.js';
@@ -362,10 +363,13 @@ function App() {
   // office that finished the Intro before it existed) and its Settings rows.
   const officeMcp = useOfficeMcp();
   const dismissOfficeMcpAsk = officeMcp.dismiss;
-  // The tutorial: offered at the Intro's end (or alone, from Settings), its
-  // checklist while a run is under way.
+  // The tutorial: offered at the Intro's end, started again from Settings,
+  // its checklist while a run is under way.
   const tutorial = useTutorial();
-  const [tutorialRequested, setTutorialRequested] = useState(false);
+  // The Intro that is up was asked for (Settings → Replay the Intro): it can
+  // be closed at any time and its greeter is one of the cast at random. The
+  // first run's cannot, and is always the greeter's own character.
+  const [introReplayed, setIntroReplayed] = useState(false);
   // What was on as the Intro's asks arrived (first run, Settings → Replay the
   // Intro): the choices' boxes start there.
   const [introReplay, setIntroReplay] = useState<{
@@ -394,7 +398,7 @@ function App() {
   const handleTourClose = useCallback(() => {
     handleIntroClose();
     dismissOfficeMcpAsk();
-    setTutorialRequested(false);
+    setIntroReplayed(false);
     setIntroReplay(null);
   }, [handleIntroClose, dismissOfficeMcpAsk]);
 
@@ -415,7 +419,12 @@ function App() {
   // The Intro is up: what could take the user out of it mid-way is hidden or
   // inert (the bottom toolbar, the PCs' panels; the canvas locks its own pieces
   // while the greeter stands).
-  const introShowing = !!(intro || (officeMcp.ask && !consentRequest) || tutorialRequested);
+  const introShowing = !!(intro || (officeMcp.ask && !consentRequest));
+  // A replayed tour that leaves without its close (its ask mooted under it)
+  // takes its "replayed" with it, so a later tour is not taken for one.
+  useEffect(() => {
+    if (!introShowing) setIntroReplayed(false);
+  }, [introShowing]);
 
   // Mutate Directory→Area mappings locally + send to server. Updates OfficeState in
   // the same tick so a follow-up agentCreated picks up the new mapping.
@@ -958,6 +967,7 @@ function App() {
           onClose={handleTourClose}
           tutorial={tutorialSteps}
           replay={introReplay ?? undefined}
+          replayed={introReplayed}
           escapeSuppressed={
             isSettingsOpen ||
             isCharactersOpen ||
@@ -1208,16 +1218,25 @@ function App() {
             },
             externalAssets: { directories: externalAssetDirectories },
             help: {
-              playTutorial:
-                tutorial.status && !tutorial.status.run
-                  ? () => setTutorialRequested(true)
-                  : undefined,
               replayIntro: !introUnfinished
-                ? () => transport.send({ type: 'replayIntro' })
+                ? () => {
+                    setIntroReplayed(true);
+                    transport.send({ type: 'replayIntro' });
+                  }
                 : undefined,
+              // No ask and no greeter: the Guide joins seated, as any agent
+              // does, and its terminal opens focused like a + launch.
+              tutorial: tutorial.status && {
+                status: tutorial.status,
+                rejected: tutorial.rejected,
+                start: () => {
+                  expectLaunch();
+                  startTutorial(replayPalette(castStore.getState().profiles, Math.random()));
+                },
+              },
               debugView: { on: isDebugMode, toggle: handleToggleDebugMode },
-              version: extensionVersion,
             },
+            about: { version: extensionVersion },
           }}
         />
       )}

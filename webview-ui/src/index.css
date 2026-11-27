@@ -58,6 +58,10 @@
 
   /* The Intro's dialog box: its frame and its words */
   --color-dialog-line: #ffffff;
+  /* About's wordmark: the banner's letters and their two offset shadows. */
+  --color-logo: #e3e3e3;
+  --color-logo-green: #00e436;
+  --color-logo-pink: #ff77a8;
 
   /* Shadow */
   --color-shadow: #0a0a14;
@@ -825,6 +829,24 @@
   gap: 8px;
   cursor: default;
 }
+/* A replayed Intro's close, beside the speaker's name. */
+.intro-dialog-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  margin-bottom: 3px;
+  padding: 0;
+  background: var(--color-bg);
+  border: 2px solid var(--color-dialog-line);
+  color: var(--color-dialog-line);
+  cursor: pointer;
+}
+.intro-dialog-close:hover {
+  background: var(--color-dialog-line);
+  color: var(--color-bg);
+}
 .intro-dialog-name {
   font-size: var(--text-base);
   line-height: 0.8;
@@ -870,4 +892,31 @@
   .intro-dialog-next {
     animation: none;
   }
+}
+
+/* About (settings/pages/AboutPage.tsx). The wordmark is the banner's: the
+   pixel font, large, capitals, a hard green shadow up and left and a pink one
+   down and right. */
+.about-logo {
+  /* Never wider than a narrow page (a phone, a slim VS Code panel). */
+  font-size: min(72px, 18vw);
+  line-height: 0.7;
+  font-weight: 400;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  white-space: nowrap;
+  color: var(--color-logo);
+  text-shadow:
+    -3px -1px 0 var(--color-logo-green),
+    3px 1px 0 var(--color-logo-pink);
+}
+.about-link {
+  color: var(--color-text);
+  background: var(--color-btn-bg);
+  border: 2px solid var(--color-border);
+  box-shadow: var(--pixel-shadow);
+}
+.about-link:hover {
+  background: var(--color-btn-hover);
+  border-color: var(--color-accent-bright);
 }
