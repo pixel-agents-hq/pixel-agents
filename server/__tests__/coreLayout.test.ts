@@ -102,7 +102,7 @@ describe('seats and walking on the bundled default layout', () => {
 
   it('pairs seats with PCs', () => {
     const seats = layoutToSeats(catalog, defaultLayout.furniture);
-    const pairs = pairWorkstations(seats, defaultLayout.furniture, (t) => catalogEntry(catalog, t));
+    const pairs = pairWorkstations(catalog, seats, defaultLayout.furniture);
     expect(pairs.size).toBeGreaterThan(0);
   });
 
