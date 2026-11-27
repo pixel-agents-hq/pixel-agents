@@ -271,19 +271,16 @@ export function composeOfficeMcp(surface: OfficeMcpSurface): OfficeMcpFeature {
 
     handleMessage(message, client, reply) {
       if (tutorial.handleMessage(message, reply)) return true;
-      const handled = handleOfficeMcpMessage(message, {
+      return handleOfficeMcpMessage(message, {
         officeMcp,
         layoutEdits,
         characterEdits,
         client,
         broadcast: (m) => store.broadcast({ ...m }),
         reply,
+        // The consent decides whether the tutorial can be offered.
+        consentChanged: () => tutorial.broadcastStatus(),
       });
-      // The consent decides whether the tutorial can be offered.
-      if (message.type === 'officeMcpConsentResponse' || message.type === 'setOfficeMcpEnabled') {
-        tutorial.broadcastStatus();
-      }
-      return handled;
     },
 
     layoutSaved() {
