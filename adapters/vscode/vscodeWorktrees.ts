@@ -21,9 +21,9 @@ import {
   handleDecideWorktree,
   handleRequestWorktrees,
   holdWorktreesOf,
+  sendWorktreesSnapshot,
   stopRetiring,
   sweepWorktrees,
-  worktreesSnapshot,
 } from '../../server/src/worktreeLeave.js';
 import {
   handleRequestWorktreeOptions,
@@ -85,11 +85,7 @@ export class VscodeWorktrees {
   /** The Worktrees we made, after the restore (so a running one names its
    *  agent): one waiting on a decision opens its dialog. Async (git reads). */
   sendSnapshot(): void {
-    void worktreesSnapshot(this.store)
-      .then((messages) => {
-        for (const m of messages) this.send({ ...m });
-      })
-      .catch((err: unknown) => console.error('[Pixel Agents] Worktrees: snapshot failed:', err));
+    sendWorktreesSnapshot(this.store, this.send);
   }
 
   /** A launch into a new Worktree of `directory`'s repo: where to run, or

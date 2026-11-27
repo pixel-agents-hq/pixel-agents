@@ -123,6 +123,16 @@ export async function worktreesSnapshot(store: AgentStateStore): Promise<Worktre
   return Promise.all(directories.map((d) => worktreesMessage(store, d)));
 }
 
+/** Send the connect snapshot (`worktreesSnapshot`) to one office, as each
+ *  surface does after its handshake. Async (git reads); failures are logged. */
+export function sendWorktreesSnapshot(store: AgentStateStore, send: Send): void {
+  void worktreesSnapshot(store)
+    .then((messages) => {
+      for (const message of messages) send({ ...message });
+    })
+    .catch((err: unknown) => console.error('[Pixel Agents] Worktrees: snapshot failed:', err));
+}
+
 /** Tell every privileged office what `directoryPath`'s Worktrees hold now
  *  (`worktreesLoaded` is a privileged broadcast type). Never rejects. */
 export async function broadcastWorktrees(

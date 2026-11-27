@@ -19,6 +19,7 @@ import {
   ORIGIN_DEFAULT_FALLBACKS,
   originHeadBranch,
 } from './worktreeGit.js';
+import { worktreeRejectedMessage } from './worktreeLaunch.js';
 
 const LOCAL_PREFIX = 'refs/heads/';
 const ORIGIN_PREFIX = 'refs/remotes/origin/';
@@ -104,19 +105,15 @@ export async function handleRequestWorktreeOptions(
 ): Promise<void> {
   const at = typeof directoryPath === 'string' ? directoryPath : '';
   if (!directory) {
-    send({ type: 'worktreeRejected', directoryPath: at, reason: `${at} is not a Directory.` });
+    send({ ...worktreeRejectedMessage(at, `${at} is not a Directory.`) });
     return;
   }
   try {
     const options = await worktreeOptionsFor(directory);
-    send(
-      options.ok
-        ? { ...options.message }
-        : { type: 'worktreeRejected', directoryPath: at, reason: options.reason },
-    );
+    send(options.ok ? { ...options.message } : { ...worktreeRejectedMessage(at, options.reason) });
   } catch (err) {
     console.error('[Pixel Agents] Worktrees: options failed:', err);
-    send({ type: 'worktreeRejected', directoryPath: at, reason: String(err) });
+    send({ ...worktreeRejectedMessage(at, String(err)) });
   }
 }
 

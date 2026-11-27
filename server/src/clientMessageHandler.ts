@@ -59,7 +59,7 @@ import {
   handleCloseAgent,
   handleDecideWorktree,
   handleRequestWorktrees,
-  worktreesSnapshot,
+  sendWorktreesSnapshot,
 } from './worktreeLeave.js';
 import { handleRequestWorktreeOptions, launchWorktreeChoices } from './worktreeOptions.js';
 import { resumeConversation, worktreeLocations } from './worktreeResume.js';
@@ -804,13 +804,7 @@ function handleWebviewReady(send: WsSend, ctx: ClientMessageContext): void {
   // 4a-quater. The Worktrees we made, privileged clients only: one waiting on
   // a decision opens its dialog in this office too. Async (git reads); lands
   // as a follow-up to the handshake.
-  if (ctx.privileged) {
-    void worktreesSnapshot(store)
-      .then((messages) => {
-        for (const message of messages) send({ ...message });
-      })
-      .catch((err: unknown) => console.error('[Pixel Agents] Worktrees: snapshot failed:', err));
-  }
+  if (ctx.privileged) sendWorktreesSnapshot(store, send);
 
   // 4b. Directory→Area mappings (must arrive before existingAgents so the
   // webview seat-preference logic has the dict when characters are created).
