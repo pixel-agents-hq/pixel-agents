@@ -311,7 +311,7 @@ webview-ui/                          React 19 + Canvas UI (depends only on core/
         EditorToolbar.tsx
         LayoutFileMenu.tsx           The tool row's More button and the menu it opens upward: Export Layout (the layout on screen: a download in the browser, `exportLayout.layout` to VS Code's save dialog) and Import Layout (the browser's file picker, its input outliving the menu, else `importLayout`)
       layout/
-        furnitureCatalog.ts          The webview's catalogue (core's, entries carrying sprites) in module state; activeCatalog(); `getCatalogVersion` / `subscribeCatalog` (bumped on every build, for what draws from it once: the label preview)
+        furnitureCatalog.ts          The webview's catalogue (core's, entries carrying sprites) in module state; activeCatalog(); bindToCatalog (a core op bound to it, read at each call: the wrappers here, layoutSerializer.ts and editorActions.ts); `getCatalogVersion` / `subscribeCatalog` (bumped on every build, for what draws from it once: the label preview)
         layoutSerializer.ts          layoutToFurnitureInstances (sprites, z order) + core's layoutSerializer bound to the catalogue
       engine/
         characters.ts                Character FSM (idle/walk/type) + wander AI; updateVisit (one visit: stops in order, face, linger, stay), currentVisit (the top errand's)

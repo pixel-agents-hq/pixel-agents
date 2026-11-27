@@ -48,6 +48,19 @@ export function activeCatalog(): FurnitureCatalog<CatalogEntryWithCategory> {
   return catalog;
 }
 
+/** A core operation with its catalogue argument dropped. Only for plain
+ *  (non-overloaded, non-generic) operations: `infer` would mistype those. */
+type Bound<F> = F extends (catalog: FurnitureCatalog, ...rest: infer A) => infer R
+  ? (...rest: A) => R
+  : never;
+
+/** Bind a core operation to the catalogue the webview built last (read at each call). */
+export function bindToCatalog<F extends (catalog: FurnitureCatalog, ...rest: never[]) => unknown>(
+  op: F,
+): Bound<F> {
+  return ((...rest: never[]) => op(activeCatalog(), ...rest)) as Bound<F>;
+}
+
 /** Which catalogue is current: it changes on every successful build. */
 export function getCatalogVersion(): number {
   return catalogVersion;
@@ -95,26 +108,18 @@ export function getCatalogByCategory(category: FurnitureCategory): CatalogEntryW
   return catalogByCategory(catalog, category);
 }
 
-export function getActiveCategories(): Array<{ id: FurnitureCategory; label: string }> {
-  return activeCategories(catalog);
-}
+export const getActiveCategories = bindToCatalog(activeCategories);
 
 // ── Rotation helpers ─────────────────────────────────────────────
 
 /** Returns the next asset ID in the rotation group (cw or ccw), or null if not rotatable. */
-export function getRotatedType(currentType: string, direction: 'cw' | 'ccw'): string | null {
-  return rotatedType(catalog, currentType, direction);
-}
+export const getRotatedType = bindToCatalog(rotatedType);
 
 /** Returns the toggled state variant (on↔off), or null if no state variant exists. */
-export function getToggledType(currentType: string): string | null {
-  return toggledType(catalog, currentType);
-}
+export const getToggledType = bindToCatalog(toggledType);
 
 /** The type's variant showing `state` (core's stateVariantOf), or null when it has no art for it. */
-export function getStateVariant(type: string, state: string): string | null {
-  return stateVariantOf(catalog, type, state);
-}
+export const getStateVariant = bindToCatalog(stateVariantOf);
 
 /** The type turned to face the viewer (its rotation group's `front`), or itself when it has none. */
 export function getFrontType(type: string): string {
@@ -122,19 +127,13 @@ export function getFrontType(type: string): string {
 }
 
 /** Returns true if the given furniture type is part of a rotation group. */
-export function isRotatable(type: string): boolean {
-  return isRotatableType(catalog, type);
-}
+export const isRotatable = bindToCatalog(isRotatableType);
 
 /** Get ordered animation frame asset IDs for a given type, or null if not animated. */
-export function getAnimationFrames(type: string): readonly string[] | null {
-  return animationFramesOf(catalog, type);
-}
+export const getAnimationFrames = bindToCatalog(animationFramesOf);
 
 /**
  * Get the orientation of a type within its rotation group, or undefined if not in a group.
  * Used by the renderer to determine if a "left" orientation should be mirrored.
  */
-export function getOrientationInGroup(type: string): string | undefined {
-  return orientationInGroup(catalog, type);
-}
+export const getOrientationInGroup = bindToCatalog(orientationInGroup);
