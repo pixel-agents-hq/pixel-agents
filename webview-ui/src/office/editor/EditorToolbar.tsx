@@ -34,6 +34,8 @@ import { getCachedSprite } from '../sprites/spriteCache.js';
 import type { AreaDefinition, CarpetTile, SpriteData, TileType as TileTypeVal } from '../types.js';
 import { EditTool } from '../types.js';
 import { getWallSetCount, getWallSetPreviewSprites } from '../wallTiles.js';
+import { sectionKindOf } from './editorState.js';
+import type { SectionKind } from './tileSections.js';
 
 /** Synthetic category id used to show the carpet sub-panel inside the Furniture tab. */
 const CARPET_CATEGORY_ID = '__carpet__' as const;
@@ -190,8 +192,9 @@ export function EditorToolbar({
     activeTool === EditTool.WALL_PICK ||
     activeTool === EditTool.WALL_SECTION;
   // The Select tools are for restyling, so their sliders are always out.
-  const isFloorSection = activeTool === EditTool.FLOOR_SECTION;
-  const isWallSection = activeTool === EditTool.WALL_SECTION;
+  const sectionKind = sectionKindOf(activeTool);
+  const isFloorSection = sectionKind === 'floor';
+  const isWallSection = sectionKind === 'wall';
   const isEraseActive = activeTool === EditTool.ERASE;
   const isCarpetActive =
     activeTool === EditTool.CARPET_PAINT || activeTool === EditTool.CARPET_PICK;
@@ -326,25 +329,14 @@ export function EditorToolbar({
             >
               Copy
             </Button>
-            <Button
-              variant={isFloorSection ? 'active' : 'ghost'}
-              size="sm"
-              onClick={() => onToolChange(EditTool.FLOOR_SECTION)}
-              title="Select a floor section (touching tiles of one pattern and color) to restyle it all at once"
-            >
-              Select
-            </Button>
-            {!isFloorSection && (
-              <Button
-                variant={showColor ? 'active' : 'ghost'}
-                size="sm"
-                onClick={() => setShowColor((v) => !v)}
-                title="Adjust floor color"
-              >
-                Color
-              </Button>
-            )}
-            {isFloorSection && <SectionHint tiles={pickedSectionTiles} what="floor" />}
+            <SectionToolButtons
+              what="floor"
+              active={isFloorSection}
+              showColor={showColor}
+              onToggleColor={() => setShowColor((v) => !v)}
+              onSelect={() => onToolChange(EditTool.FLOOR_SECTION)}
+              pickedTiles={pickedSectionTiles}
+            />
           </div>
 
           {/* Floor pattern horizontal carousel — below the color controls */}
@@ -391,25 +383,14 @@ export function EditorToolbar({
             >
               Copy
             </Button>
-            <Button
-              variant={isWallSection ? 'active' : 'ghost'}
-              size="sm"
-              onClick={() => onToolChange(EditTool.WALL_SECTION)}
-              title="Select a wall section (touching walls of one kind and color) to restyle it all at once"
-            >
-              Select
-            </Button>
-            {!isWallSection && (
-              <Button
-                variant={showWallColor ? 'active' : 'ghost'}
-                size="sm"
-                onClick={() => setShowWallColor((v) => !v)}
-                title="Adjust wall color"
-              >
-                Color
-              </Button>
-            )}
-            {isWallSection && <SectionHint tiles={pickedSectionTiles} what="wall" />}
+            <SectionToolButtons
+              what="wall"
+              active={isWallSection}
+              showColor={showWallColor}
+              onToggleColor={() => setShowWallColor((v) => !v)}
+              onSelect={() => onToolChange(EditTool.WALL_SECTION)}
+              pickedTiles={pickedSectionTiles}
+            />
           </div>
 
           {/* Wall set picker — horizontal carousel, below the color controls */}
@@ -718,6 +699,72 @@ export function EditorToolbar({
   );
 }
 
+/** The Select and Color buttons' hover titles, per panel. */
+const SECTION_TOOL_TITLES: Record<SectionKind, { select: string; color: string }> = {
+  floor: {
+    select:
+      'Select a floor section (touching tiles of one pattern and color) to restyle it all at once',
+    color: 'Adjust floor color',
+  },
+  wall: {
+    select:
+      'Select a wall section (touching walls of one kind and color) to restyle it all at once',
+    color: 'Adjust wall color',
+  },
+};
+
+/**
+ * The Floor / Walls panel's Select button, then its Color toggle while the
+ * Select tool is not out (its sliders are always out then), or the Select
+ * tool's prompt while it is.
+ */
+function SectionToolButtons({
+  what,
+  active,
+  showColor,
+  onToggleColor,
+  onSelect,
+  pickedTiles,
+}: {
+  what: SectionKind;
+  active: boolean;
+  showColor: boolean;
+  onToggleColor: () => void;
+  onSelect: () => void;
+  pickedTiles: number;
+}) {
+  const titles = SECTION_TOOL_TITLES[what];
+  return (
+    <>
+      <Button
+        variant={active ? 'active' : 'ghost'}
+        size="sm"
+        onClick={onSelect}
+        title={titles.select}
+      >
+        Select
+      </Button>
+      {!active && (
+        <Button
+          variant={showColor ? 'active' : 'ghost'}
+          size="sm"
+          onClick={onToggleColor}
+          title={titles.color}
+        >
+          Color
+        </Button>
+      )}
+      {active && <SectionHint tiles={pickedTiles} what={what} />}
+    </>
+  );
+}
+
+/** The Select tool's prompt, shown until a section is picked. */
+function SectionHint({ tiles, what }: { tiles: number; what: SectionKind }) {
+  if (tiles > 0) return null;
+  return <span className="text-sm text-text-muted">Click a {what} to select its section</span>;
+}
+
 /**
  * Floor/wall color control: a boxed panel with a "Color" row (carpet-style
  * swatch + hex that opens the visual picker) and a "Contrast" row. Floors and
@@ -725,12 +772,6 @@ export function EditorToolbar({
  * via the popup, plus contrast (which matters since colorizeSprite uses each
  * pattern pixel's luminance).
  */
-/** The Select tool's prompt, shown until a section is picked. */
-function SectionHint({ tiles, what }: { tiles: number; what: 'floor' | 'wall' }) {
-  if (tiles > 0) return null;
-  return <span className="text-sm text-text-muted">Click a {what} to select its section</span>;
-}
-
 function TileColorBox({
   value,
   onChange,
