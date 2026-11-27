@@ -1,9 +1,15 @@
 import { expect, test } from 'vitest';
 
 import {
+  currentStep,
   dialogLetterBudget,
   dialogMessages,
   introCameraTarget,
+  introSteps,
+  stepBefore,
+  type StepId,
+  stepLines,
+  stepTitle,
 } from '../src/components/introDialogRules.js';
 import {
   INTRO_CAMERA_CHARACTER_RISE_WORLD,
@@ -69,4 +75,93 @@ test('a dialog taller than the view allows never pushes the character off screen
   expect(introCameraTarget({ ...frame, coveredHeight: 5000 }).y).toBe(
     200 - INTRO_CAMERA_CHARACTER_RISE_WORLD + cap,
   );
+});
+
+test('the steps: install and sign-in only when needed; no hooks ask = choices, closing', () => {
+  expect(introSteps({ hooksAsk: true, cliInstalled: true, signInShown: false })).toEqual([
+    'welcome',
+    'choices',
+    'closing',
+  ]);
+  expect(introSteps({ hooksAsk: true, cliInstalled: false, signInShown: true })).toEqual([
+    'welcome',
+    'claudeCode',
+    'signIn',
+    'choices',
+    'closing',
+  ]);
+  expect(introSteps({ hooksAsk: false, cliInstalled: false, signInShown: true })).toEqual([
+    'choices',
+    'closing',
+  ]);
+});
+
+const ALL_STEPS: StepId[] = ['welcome', 'claudeCode', 'signIn', 'choices', 'closing'];
+const STEP_LISTS: StepId[][] = [true, false].flatMap((hooksAsk) =>
+  [true, false].flatMap((cliInstalled) =>
+    [true, false].map((signInShown) => introSteps({ hooksAsk, cliInstalled, signInShown })),
+  ),
+);
+
+test('the step on screen: a step the tour lost falls back to the first; signed out stops at the sign-in', () => {
+  const steps = introSteps({ hooksAsk: true, cliInstalled: true, signInShown: true });
+  expect(currentStep(steps, 'choices', false)).toBe('choices');
+  expect(currentStep(steps, 'claudeCode', false)).toBe('welcome');
+  expect(currentStep(steps, 'closing', true)).toBe('signIn');
+  expect(currentStep(steps, 'welcome', true)).toBe('welcome');
+  // The same as the expression it replaced, everywhere.
+  for (const list of STEP_LISTS) {
+    for (const chosen of ALL_STEPS) {
+      for (const signedOut of [true, false]) {
+        const wanted = list.includes(chosen) ? chosen : list[0];
+        const was = signedOut && list.indexOf(wanted) > list.indexOf('signIn') ? 'signIn' : wanted;
+        expect(currentStep(list, chosen, signedOut)).toBe(was);
+      }
+    }
+  }
+});
+
+test('Back passes over a sign-in with nothing left to ask, as the index rule did', () => {
+  const steps = introSteps({ hooksAsk: true, cliInstalled: true, signInShown: true });
+  expect(stepBefore(steps, steps.indexOf('choices'), true)).toBe('welcome');
+  expect(stepBefore(steps, steps.indexOf('choices'), false)).toBe('signIn');
+  expect(stepBefore(steps, 0, false)).toBeUndefined();
+  for (const list of STEP_LISTS) {
+    for (let index = 0; index < list.length; index++) {
+      for (const signedIn of [true, false]) {
+        const before = index - 1;
+        const was = list[before === list.indexOf('signIn') && signedIn ? before - 1 : before];
+        expect(stepBefore(list, index, signedIn)).toBe(was);
+      }
+    }
+  }
+});
+
+test("each step's title, the closing one saying a failed install", () => {
+  expect(stepTitle('welcome', false)).toBe('Welcome to Pixel Agents!');
+  expect(stepTitle('signIn', false)).toBe('Sign in to Claude Code');
+  expect(stepTitle('closing', false)).toBe("You're all set!");
+  expect(stepTitle('closing', true)).toBe("Hooks couldn't be installed");
+});
+
+test("the greeter's lines: the goodbye first, the dialog's own steps, else the menu's", () => {
+  const facts = {
+    farewell: false,
+    asking: false,
+    installFailed: false,
+    greeterName: 'Byte',
+    spoken: ['from the menu'],
+  };
+  expect(stepLines('welcome', facts)[0]).toBe("Hi, I'm Byte. Welcome to Pixel Agents!");
+  expect(stepLines('welcome', { ...facts, farewell: true })).toEqual(['Enjoy your new office!']);
+  expect(stepLines('choices', facts)).toEqual([
+    'Pick what to turn on. You can change any of these later in Settings.',
+  ]);
+  expect(stepLines('closing', facts)).toEqual([
+    "You're all set!",
+    'Questions, ideas, or pixel art to show off? Come hang out in our Discord.',
+  ]);
+  expect(stepLines('closing', { ...facts, installFailed: true })).toHaveLength(3);
+  expect(stepLines('closing', { ...facts, asking: true })).toEqual(['from the menu']);
+  expect(stepLines('signIn', facts)).toEqual(['from the menu']);
 });
