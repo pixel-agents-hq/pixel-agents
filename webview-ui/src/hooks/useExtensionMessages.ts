@@ -17,7 +17,7 @@ import { startOfficeSync } from '../characters/officeSprites.js';
 import { cardOrderOf } from '../components/cardBar.js';
 import { playDoneSound, playPermissionSound, setSoundEnabled } from '../notificationSound.js';
 import { clearAgentContextUsed, setAgentContextUsed } from '../office/contextGauge.js';
-import { applyAgentMessageShow, applyAgentVisit } from '../office/engine/agentVisit.js';
+import { applyAgentVisit } from '../office/engine/agentVisit.js';
 import type { ExistingAgentMeta, PendingAgent } from '../office/engine/existingAgents.js';
 import {
   reconcileExistingAgents,
@@ -1032,7 +1032,10 @@ export function useExtensionMessages(
         // An agent messaged others: its character walks to each one with the
         // gist in its bubble (shown only by the offices open at the time).
         // Under reduced motion it says it at its desk instead.
-        applyAgentMessageShow(os, msg as AgentMessageShow, { walk: !prefersReducedMotion() });
+        const show = msg as AgentMessageShow;
+        os.visits.showMessage(show.fromId, show.toIds, show.gist, {
+          walk: !prefersReducedMotion(),
+        });
       }
     };
     const unsubscribe = transport.onMessage(handler);
