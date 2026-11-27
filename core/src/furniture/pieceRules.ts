@@ -18,8 +18,10 @@ export interface PieceUse {
   /** The agent working at the piece (sitting at its workstation seat, working), or null. */
   agentAtWork: { id: number; name: string } | null;
   /**
-   * The agent whose seat is the piece's workstation seat, working or idle (the one
-   * at work when there is one), or null: whose desk this is.
+   * The agent whose seat is the piece's workstation seat, working or idle, or null:
+   * whose desk this is. Never null while `agentAtWork` is set (it is that same
+   * agent then); a producer must keep it so, since the rules read only this field
+   * for `agentSeated`, `free` and the `{agent}` placeholder.
    */
   agentSeated: { id: number; name: string } | null;
   /**
@@ -73,11 +75,11 @@ function holds(condition: FurnitureCondition, facts: PieceUse): boolean {
     case 'agentWorking':
       return facts.agentAtWork !== null;
     case 'agentSeated':
-      return facts.agentSeated !== null || facts.agentAtWork !== null;
+      return facts.agentSeated !== null;
     case 'panelInUse':
       return facts.panelInUse !== null;
     case 'free':
-      return facts.agentAtWork === null && facts.agentSeated === null && facts.panelInUse === null;
+      return facts.agentSeated === null && facts.panelInUse === null;
   }
 }
 
@@ -88,7 +90,7 @@ function fill(text: string, facts: PieceUse): string {
   // The validator only lets a known placeholder into a line shown on its own fact,
   // so the fact is there whenever the line is.
   const values: Record<LabelPlaceholder, string | undefined> = {
-    agent: (facts.agentAtWork ?? facts.agentSeated)?.name,
+    agent: facts.agentSeated?.name,
     panel: facts.panelInUse?.name ?? undefined,
   };
   return text.replace(LABEL_PLACEHOLDER, (_, name: LabelPlaceholder) => values[name] ?? '');
