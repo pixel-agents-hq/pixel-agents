@@ -1203,12 +1203,9 @@ function App() {
                 // on, nothing installed while consent is pending — toggling the preference would turn hooks OFF for a
                 // user asking for ON. No optimistic local update either; both backends answer with the truthful
                 // hooksStatus the switch renders, so it lands correct instead of flickering when an install fails.
-                // The providerId is ECHOED from that row (never originated here), so nothing sends until the row
-                // has arrived.
-                const [rowProviderId] =
-                  Object.entries(hooksInstalled).find(([id]) => id === 'claude') ?? [];
-                if (rowProviderId === undefined) return false;
-                transport.send({ type: 'setHooksEnabled', providerId: rowProviderId, enabled });
+                // Nothing sends until the provider's row has arrived.
+                if (!Object.hasOwn(hooksInstalled, 'claude')) return false;
+                transport.send({ type: 'setHooksEnabled', providerId: 'claude', enabled });
                 return true;
               },
             },
