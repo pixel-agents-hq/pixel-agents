@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { CliSignInStatus } from '../../core/src/messages.js';
+import type { CliSignInAccount, CliSignInStatus } from '../../core/src/messages.js';
 import type { CliSignInAttempt, HookProvider } from '../../core/src/provider.js';
 import { CliSignIns, isCliSignInMessage } from '../src/cliSignIn.js';
 import { CLI_SIGN_IN_CODE_MAX_LENGTH, CLI_SIGN_IN_TIMEOUT_MS } from '../src/constants.js';
@@ -20,7 +20,7 @@ function fakeProvider() {
     displayName: 'Fake CLI',
     cliSignIn: {
       status: async () => state.signedIn,
-      begin(options: { openBrowser: boolean; account: 'subscription' | 'api' }): CliSignInAttempt {
+      begin(options: { openBrowser: boolean; account: CliSignInAccount }): CliSignInAttempt {
         state.begun.push(options);
         let finish: (o: { ok: true } | { ok: false; reason: string }) => void = () => undefined;
         const done = new Promise<{ ok: true } | { ok: false; reason: string }>((r) => (finish = r));
