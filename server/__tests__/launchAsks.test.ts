@@ -112,11 +112,11 @@ describe('checkLaunchAsks: an asked permission mode against the office’s', () 
   });
 
   it('no mode asked: the office’s own', () => {
-    const ask = checkLaunchAsks(claudeProvider, 'ask', {});
-    expect(ask).toMatchObject({ ok: true, asks: { bypassPermissions: false } });
-    expect(
-      (ask as unknown as { asks: Record<string, unknown> }).asks.permissionMode,
-    ).toBeUndefined();
+    // Ask names Claude's ask mode: its own start mode is auto.
+    expect(checkLaunchAsks(claudeProvider, 'ask', {})).toMatchObject({
+      ok: true,
+      asks: { bypassPermissions: false, permissionMode: 'default' },
+    });
     expect(checkLaunchAsks(claudeProvider, 'auto', {})).toMatchObject({
       asks: { permissionMode: 'auto' },
     });

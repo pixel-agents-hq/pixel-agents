@@ -322,6 +322,12 @@ export interface HookProvider {
    *  session is sent to the instructions another way (the tutorial's brief
    *  comes from its MCP tool). */
   readonly skills?: SkillPackaging;
+  /** The permission mode that asks before every edit and command (Claude:
+   *  `default`), one of `permissionModes`: the office's Permission mode ask,
+   *  named on every such launch because a CLI's own start mode can be looser
+   *  (Claude Code starts a session with no mode named in auto since
+   *  v2.1.283). Undefined = an ask launch names no mode. */
+  readonly askPermissionMode?: string;
   /** The permission mode that lets safe actions through without a prompt and
    *  still asks before risky ones (Claude: `auto`), one of `permissionModes`:
    *  the office's Permission mode auto, and the tutorial's Guide's whatever

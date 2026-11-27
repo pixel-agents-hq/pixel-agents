@@ -19,7 +19,10 @@ export function isPermissionMode(value: unknown): value is PermissionMode {
   return PERMISSION_MODES.includes(value as PermissionMode);
 }
 
-type ProviderModes = Pick<HookProvider, 'autoPermissionMode' | 'bypassPermissionMode'>;
+type ProviderModes = Pick<
+  HookProvider,
+  'askPermissionMode' | 'autoPermissionMode' | 'bypassPermissionMode'
+>;
 
 /** The modes a provider's launches can run in, in the order Settings offers
  *  them: ask always, auto only when it declares an auto mode, skip only when
@@ -69,8 +72,9 @@ export function isPermissionModeAtMost(mode: PermissionMode, ceiling: Permission
 }
 
 /** What a launch in `mode` passes to the provider's `buildLaunchCommand`: ask
- *  adds nothing, auto is its auto mode, skip its skip flag. A mode the
- *  provider does not offer launches as ask. */
+ *  is its ask mode by name (never left to the CLI's own start mode, which can
+ *  be looser), auto its auto mode, skip its skip flag. A mode the provider
+ *  does not offer launches as ask. */
 export function launchPermissions(
   provider: ProviderModes,
   mode: PermissionMode,
@@ -79,5 +83,5 @@ export function launchPermissions(
   if (effective === 'skip') return { bypassPermissions: true };
   if (effective === 'auto')
     return { bypassPermissions: false, permissionMode: provider.autoPermissionMode };
-  return { bypassPermissions: false };
+  return { bypassPermissions: false, permissionMode: provider.askPermissionMode };
 }

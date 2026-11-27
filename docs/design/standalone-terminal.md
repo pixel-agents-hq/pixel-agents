@@ -62,8 +62,9 @@ refactoring it into a shared core:
   guaranteed conflict with six sibling branches developing off the same base.
 
 Both launchers reuse `claudeProvider.buildLaunchCommand(sessionId, cwd, { bypassPermissions, permissionMode })`,
-with the host's Permission mode mapped once by core's `launchPermissions` (ask adds nothing, auto
-the provider's `autoPermissionMode`, skip its skip flag), so the _command_ is shared even though
+with the host's Permission mode mapped once by core's `launchPermissions` (ask the provider's `askPermissionMode`,
+named because Claude Code's own start mode is auto since v2.1.283; auto its `autoPermissionMode`;
+skip its skip flag), so the _command_ is shared even though
 the _hosting_ is not. **Unifying the two launch paths is
 explicitly deferred** — see "Deferred".
 
