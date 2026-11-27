@@ -195,8 +195,6 @@ export function processTranscriptLine(
 
       if (hasToolUse) {
         cancelWaitingTimer(agentId, waitingTimers);
-        agent.isWaiting = false;
-        agent.turnActive = true;
         agent.hadToolsInTurn = true;
         agents.setAgentStatus(agentId, { active: true });
         let hasNonExemptTool = false;

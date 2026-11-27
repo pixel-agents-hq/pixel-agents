@@ -442,8 +442,6 @@ export class HookEventHandler {
 
     // Cancel waiting, mark active
     cancelWaitingTimer(agentId, this.waitingTimers);
-    agent.isWaiting = false;
-    agent.turnActive = true;
     agent.permissionSent = false;
     agent.hadToolsInTurn = true;
 
@@ -781,8 +779,6 @@ export class HookEventHandler {
       }
     }
 
-    agent.isWaiting = true;
-    agent.turnActive = false;
     agent.permissionSent = false;
     agent.hadToolsInTurn = false;
     agent.currentHookToolId = undefined;
