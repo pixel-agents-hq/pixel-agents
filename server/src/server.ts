@@ -17,7 +17,6 @@ import {
   SERVER_JSON_NAME,
   SERVER_REGISTRY_PROTOCOL_VERSION,
   SERVERS_DIR,
-  WILDCARD_HOSTNAMES,
 } from './constants.js';
 import { createHttpServer } from './httpServer.js';
 import type { OfficeMcpFeature } from './mcp/composeOfficeMcp.js';
@@ -26,7 +25,7 @@ import type { ServerConfig, StandaloneAccess } from './serverConfig.js';
 import { isServerConfig, isServerTarget, sameStandaloneAccess } from './serverConfig.js';
 import { loadOrCreateStandaloneToken } from './serverToken.js';
 import type { TerminalSessions } from './terminal/terminalSessions.js';
-import { isLoopbackHost, normalizeHostname } from './wsAuth.js';
+import { isLoopbackHost, isWildcardHost, normalizeHostname } from './wsAuth.js';
 
 export type { ServerConfig } from './serverConfig.js';
 
@@ -336,7 +335,7 @@ export class PixelAgentsServer {
 /** Where an agent on this machine reaches the /mcp route: the bind address
  *  itself, or loopback when bound to loopback or a wildcard. */
 function officeMcpEndpoint(host: string, port: number): string {
-  const wildcard = host === '' || (WILDCARD_HOSTNAMES as readonly string[]).includes(host);
+  const wildcard = host === '' || isWildcardHost(host);
   const reach = wildcard || isLoopbackHost(host) ? '127.0.0.1' : host;
   const hostPart = reach.includes(':') ? `[${reach}]` : reach;
   return `http://${hostPart}:${port}${OFFICE_MCP_PATH}`;

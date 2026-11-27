@@ -31,7 +31,6 @@ import {
   MIN_PORT,
   PTY_HOST_SCRIPT,
   TERMINAL_DISABLED_BY_FLAG_REASON,
-  WILDCARD_HOSTNAMES,
   WORKTREE_SHUTDOWN_WAIT_MS,
   WORKTREE_SWEEP_DELAY_MS,
 } from './constants.js';
@@ -58,7 +57,7 @@ import { reattachTerminalAgents } from './terminal/standaloneAgentLauncher.js';
 import type { TerminalSessions } from './terminal/terminalSessions.js';
 import { setAttributionDirectories } from './worktreeAttribution.js';
 import { holdWorktreesOf, stopRetiring, sweepWorktrees } from './worktreeLeave.js';
-import { isLoopbackHost, normalizeHostname } from './wsAuth.js';
+import { isLoopbackHost, isWildcardHost, normalizeHostname } from './wsAuth.js';
 
 // ── Argument parsing ──────────────────────────────────────────
 
@@ -118,7 +117,7 @@ export function parseArgs(argv: string[]): CliArgs {
     } else if (argv[i] === '--allowed-host') {
       const raw = argv[i + 1];
       const name = normalizeHostname(raw);
-      if (name === null || (WILDCARD_HOSTNAMES as readonly string[]).includes(name)) {
+      if (name === null || isWildcardHost(name)) {
         throw new CliArgsError(
           raw === undefined
             ? 'Missing value for --allowed-host: expected a host name, e.g. my-mac.tailnet.ts.net.'

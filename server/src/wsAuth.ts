@@ -154,6 +154,11 @@ export function isLoopbackHost(host: string | undefined): boolean {
   return name !== null && (LOOPBACK_HOSTNAMES as readonly string[]).includes(name);
 }
 
+/** True when a host name is a bind-everything address (0.0.0.0, ::), compared as given. */
+export function isWildcardHost(name: string): boolean {
+  return (WILDCARD_HOSTNAMES as readonly string[]).includes(name);
+}
+
 /**
  * The Host names a privileged standalone handshake may arrive under: loopback,
  * the bind address when it is a specific one, and every `--allowed-host`.
@@ -177,7 +182,7 @@ export function privilegedHostnames(
   const names = new Set<string>(LOOPBACK_HOSTNAMES);
   for (const host of [bindHost, ...allowedHosts]) {
     const name = normalizeHostname(host);
-    if (name !== null && !(WILDCARD_HOSTNAMES as readonly string[]).includes(name)) {
+    if (name !== null && !isWildcardHost(name)) {
       names.add(name);
     }
   }
