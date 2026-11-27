@@ -184,7 +184,7 @@ export function createClosing(
           }
         : close;
       const attempt = await closeAgentAsking(store, id, { worktreeChoice, confirmedFiles }, end);
-      if (attempt.closed) {
+      if (attempt.kind === 'closed') {
         const answered = attempt.answered;
         return {
           ok: true,
@@ -197,7 +197,7 @@ export function createClosing(
             : null,
         };
       }
-      if ('gone' in attempt) return { ok: false, reason: noAgentReason(id) };
+      if (attempt.kind === 'gone') return { ok: false, reason: noAgentReason(id) };
       const q = attempt.question;
       const files = `${q.uncommittedFiles} uncommitted file${q.uncommittedFiles === 1 ? '' : 's'}`;
       const where = `Worktree ${q.name} (branch ${q.branch}) of ${q.directoryPath}`;
