@@ -24,6 +24,8 @@ import type { Readable } from 'stream';
 import {
   EXTERNAL_ASSET_IMPORT_MAX_BYTES,
   EXTERNAL_ASSET_IMPORT_MAX_FILES,
+  EXTERNAL_ASSET_IMPORT_TOO_LARGE,
+  EXTERNAL_ASSET_IMPORT_TOO_MANY,
 } from '../../core/src/constants.js';
 import type { ExternalAssetKind } from '../../core/src/messages.js';
 import { imageKindOf } from './assetLoader.js';
@@ -83,10 +85,6 @@ async function refusalOf(step: () => Promise<void>): Promise<ImportRefusal | nul
   }
 }
 
-const MiB = 1024 * 1024;
-const TOO_LARGE = `Too large: an import holds at most ${String(EXTERNAL_ASSET_IMPORT_MAX_BYTES / MiB)} MB`;
-const TOO_MANY = `Too many files: an import holds at most ${String(EXTERNAL_ASSET_IMPORT_MAX_FILES)}`;
-
 /**
  * A file's relative path in an import, as its segments, or null when it is
  * anything but plain names joined by `/`: empty, absolute, a drive letter, a
@@ -128,7 +126,8 @@ function parseImportList(text: string): ImportFile[] {
   if (!Array.isArray(files) || files.length === 0) {
     throw new ImportRefused('malformed', 'No files to import');
   }
-  if (files.length > EXTERNAL_ASSET_IMPORT_MAX_FILES) throw new ImportRefused('tooLarge', TOO_MANY);
+  if (files.length > EXTERNAL_ASSET_IMPORT_MAX_FILES)
+    throw new ImportRefused('tooLarge', EXTERNAL_ASSET_IMPORT_TOO_MANY);
   const out: ImportFile[] = [];
   const seen = new Set<string>();
   let total = 0;
@@ -146,7 +145,8 @@ function parseImportList(text: string): ImportFile[] {
     if (seen.has(key)) throw new ImportRefused('malformed', `Two files at ${String(raw)}`);
     seen.add(key);
     total += size;
-    if (total > EXTERNAL_ASSET_IMPORT_MAX_BYTES) throw new ImportRefused('tooLarge', TOO_LARGE);
+    if (total > EXTERNAL_ASSET_IMPORT_MAX_BYTES)
+      throw new ImportRefused('tooLarge', EXTERNAL_ASSET_IMPORT_TOO_LARGE);
     out.push({ segments, size });
   }
   // A file and a folder of one name (`a` and `a/b`) cannot both be written.
@@ -319,8 +319,10 @@ async function copyIn(source: string, staging: string): Promise<void> {
     if (!stat.isFile()) throw new ImportRefused('notAnAsset', `Not a file: ${path.basename(from)}`);
     files++;
     bytes += stat.size;
-    if (files > EXTERNAL_ASSET_IMPORT_MAX_FILES) throw new ImportRefused('tooLarge', TOO_MANY);
-    if (bytes > EXTERNAL_ASSET_IMPORT_MAX_BYTES) throw new ImportRefused('tooLarge', TOO_LARGE);
+    if (files > EXTERNAL_ASSET_IMPORT_MAX_FILES)
+      throw new ImportRefused('tooLarge', EXTERNAL_ASSET_IMPORT_TOO_MANY);
+    if (bytes > EXTERNAL_ASSET_IMPORT_MAX_BYTES)
+      throw new ImportRefused('tooLarge', EXTERNAL_ASSET_IMPORT_TOO_LARGE);
     await fs.promises.copyFile(from, to, fs.constants.COPYFILE_EXCL);
   };
   if (!path.isAbsolute(source))

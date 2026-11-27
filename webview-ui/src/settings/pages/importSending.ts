@@ -10,6 +10,8 @@ import {
   EXTERNAL_ASSET_IMPORT_API_PATH,
   EXTERNAL_ASSET_IMPORT_MAX_BYTES,
   EXTERNAL_ASSET_IMPORT_MAX_FILES,
+  EXTERNAL_ASSET_IMPORT_TOO_LARGE,
+  EXTERNAL_ASSET_IMPORT_TOO_MANY,
 } from '../../../../core/src/constants.js';
 
 /** One file of an import: its path inside the import, and its bytes. */
@@ -24,17 +26,15 @@ export type ImportAnswer =
   | { kind: 'collision'; name: string }
   | { kind: 'refused'; reason: string };
 
-const MiB = 1024 * 1024;
-
 /** Why the office won't send these files, or null when it may. */
 export function importTooLarge(files: readonly ImportFile[]): string | null {
   if (files.length === 0) return 'Nothing to import';
   if (files.length > EXTERNAL_ASSET_IMPORT_MAX_FILES) {
-    return `Too many files: an import holds at most ${String(EXTERNAL_ASSET_IMPORT_MAX_FILES)}`;
+    return EXTERNAL_ASSET_IMPORT_TOO_MANY;
   }
   const bytes = files.reduce((sum, f) => sum + f.file.size, 0);
   if (bytes > EXTERNAL_ASSET_IMPORT_MAX_BYTES) {
-    return `Too large: an import holds at most ${String(EXTERNAL_ASSET_IMPORT_MAX_BYTES / MiB)} MB`;
+    return EXTERNAL_ASSET_IMPORT_TOO_LARGE;
   }
   return null;
 }
