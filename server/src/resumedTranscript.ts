@@ -9,7 +9,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 
 import type { AgentStateStore } from './agentStateStore.js';
-import { transcriptSuffix } from './directorySuggestions.js';
+import { transcriptSuffix } from './transcriptNames.js';
 
 /**
  * The newest transcript in `projectDir` written since `since` that no agent

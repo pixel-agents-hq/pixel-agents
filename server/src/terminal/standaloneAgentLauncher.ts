@@ -26,12 +26,12 @@ import { createAgentState } from '../agentState.js';
 import type { AgentStateStore } from '../agentStateStore.js';
 import { JSONL_POLL_INTERVAL_MS, RESUME_FALLBACK_POLLS } from '../constants.js';
 import { clearContextUsage } from '../contextUsage.js';
-import { transcriptSuffix } from '../directorySuggestions.js';
 import { reassignAgentToFile, startFileWatching } from '../fileWatcher.js';
 import { directoryNameFor } from '../hostDirectory.js';
 import { type AgentMcpAccess, officeMcpLaunchExtras } from '../mcp/officeMcp.js';
 import { assignPaletteIfNeeded } from '../paletteAssigner.js';
 import { resumedTranscript } from '../resumedTranscript.js';
+import { transcriptFileName } from '../transcriptNames.js';
 import type { AgentState } from '../types.js';
 import { retireWorktreesLeftBy } from '../worktreeLeave.js';
 import type { CheckedLaunchAsks } from './launchAsks.js';
@@ -117,7 +117,7 @@ export function launchStandaloneAgent(
   // Directory's resolved path, when it was reached through a symlink).
   const jsonlFile =
     options.resume?.transcript ??
-    path.join(dirs[0], `${sessionId}${transcriptSuffix(provider.sessionFilePattern)}`);
+    path.join(dirs[0], transcriptFileName(sessionId, provider.sessionFilePattern));
   const projectDir = path.dirname(jsonlFile);
 
   const id = store.nextAgentId.current++;
