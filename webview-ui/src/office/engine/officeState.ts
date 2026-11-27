@@ -775,6 +775,15 @@ export class OfficeState {
     this.cameraPieceUid = null;
   }
 
+  /** Have the camera centre on a piece of furniture — what a click on one does to
+   *  the office, as it does on a clicked character: the piece counterpart of
+   *  selectAndFollow, so no character stays selected or followed. */
+  followPiece(uid: string): void {
+    this.selectedAgentId = null;
+    this.cameraFollowId = null;
+    this.cameraPieceUid = uid;
+  }
+
   /** The agent that owns `id`'s terminal: a sub-agent's parent, else itself. */
   terminalOwnerOf(id: number): number {
     return this.subagentMeta.get(id)?.parentAgentId ?? id;
@@ -1166,15 +1175,15 @@ export class OfficeState {
     this.rebuildFurnitureInstances();
   }
 
-  /** Rebuild furniture instances, each piece in the state its rules say (a piece
-   *  with no art for that state keeps its usual sprite), animated states on the
-   *  current frame. */
   /** The declared state a piece is drawn in now (its state rules' pick, e.g. a PC's
    *  "on"), or null when it shows its usual sprite. */
   pieceShownState(uid: string): string | null {
     return this.shownStates.get(uid) ?? null;
   }
 
+  /** Rebuild furniture instances, each piece in the state its rules say (a piece
+   *  with no art for that state keeps its usual sprite), animated states on the
+   *  current frame. */
   private rebuildFurnitureInstances(shown = this.pieces.showingStates()): void {
     this.shownStates = shown;
     const placed = this.shownLayout().furniture;
