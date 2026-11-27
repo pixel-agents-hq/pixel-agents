@@ -29,9 +29,10 @@ import { cliSignIns } from './cliSignIn.js';
 import {
   getHooksConsent,
   getHooksEnabled,
+  readAreaMappings,
   readConfig,
   setHooksEnabled,
-  writeConfig,
+  writeAreaMappings,
 } from './configPersistence.js';
 import { MAX_CHARACTER_REPEAT, TERMINAL_REQUIRES_TOKEN_REASON } from './constants.js';
 import {
@@ -531,9 +532,7 @@ export function handleClientMessage(
       if (!rawMappings || typeof rawMappings !== 'object') {
         break;
       }
-      const cfg = readConfig();
-      cfg.standalone.areaMappings = rawMappings as Record<string, string[]>;
-      writeConfig(cfg);
+      writeAreaMappings('standalone', rawMappings as Record<string, string[]>);
       // Mappings an agent's edit wrote, changed by hand: its undo no longer applies.
       ctx.officeMcp?.layoutSaved();
       break;
@@ -936,7 +935,7 @@ function refuseReadOnly(
       send(cardOrderMessage(ctx.store.getAdapter()));
       return;
     case 'saveAreaMappings':
-      send({ type: 'areaMappingsLoaded', mappings: readConfig().standalone.areaMappings ?? {} });
+      send({ type: 'areaMappingsLoaded', mappings: readAreaMappings('standalone') });
       return;
     case 'saveCharacterProfiles':
       // Answered like any refused save, so the editor drops the edit instead of keeping it.

@@ -43,9 +43,9 @@ import {
   getHooksConsent,
   getHooksEnabled,
   grantHooksConsent,
-  readConfig,
+  readAreaMappings,
   setHooksEnabled as persistHooksEnabled,
-  writeConfig,
+  writeAreaMappings,
 } from '../../server/src/configPersistence.js';
 import {
   directoryAt,
@@ -266,7 +266,7 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
       layout: () => readLayoutFromFile() ?? this.defaultLayout,
       catalog: () => this.officeAssets?.catalog ?? [],
       directories: () => listDirectoryLocations(this.hostDirectories()),
-      readAreaMappings: () => readConfig().vscode.areaMappings ?? {},
+      readAreaMappings: () => readAreaMappings('vscode'),
     };
     this.pcShells = new VscodePcShells({
       terminals: terminalAdapter,
@@ -850,9 +850,7 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
         }
       } else if (message.type === 'saveAreaMappings') {
         const mappings = message.mappings as Record<string, string[]>;
-        const cfg = readConfig();
-        cfg.vscode.areaMappings = mappings;
-        writeConfig(cfg);
+        writeAreaMappings('vscode', mappings);
         // Mappings an agent's edit wrote, changed by hand: its undo no longer applies.
         this.mcp.layoutSaved();
       } else if (message.type === 'setWatchAllSessions') {
@@ -965,7 +963,7 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
         // so OfficeState.findFreeSeat has the dict when characters are placed).
         this.webview?.postMessage({
           type: 'areaMappingsLoaded',
-          mappings: readConfig().vscode.areaMappings ?? {},
+          mappings: readAreaMappings('vscode'),
         });
         // Before the agents, so their cards appear in order rather than reshuffle.
         this.webview?.postMessage(cardOrderMessage(this.adapter));

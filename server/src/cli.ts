@@ -20,8 +20,8 @@ import {
   getHooksConsent,
   getHooksEnabled,
   grantHooksConsent,
-  readConfig,
-  writeConfig,
+  readAreaMappings,
+  writeAreaMappings,
 } from './configPersistence.js';
 import {
   MAX_PORT,
@@ -420,7 +420,7 @@ async function main(): Promise<void> {
       layout: () => readLayoutFromFile() ?? assetCache.defaultLayout,
       catalog: () => assetCache.furniture?.catalog ?? [],
       directories: () => listDirectoryLocations([hostDirectory()]),
-      readAreaMappings: () => readConfig().standalone.areaMappings,
+      readAreaMappings: () => readAreaMappings('standalone'),
     };
     // PC shells: a PC's plain login shell, on the agents' terminal sessions
     // (never an agent: agents reach them only through the MCP's shell tools).
@@ -448,9 +448,7 @@ async function main(): Promise<void> {
         }),
         seats: () => adapter.loadSeats(),
         writeAreaMappings: (mappings) => {
-          const cfg = readConfig();
-          cfg.standalone.areaMappings = mappings;
-          writeConfig(cfg);
+          writeAreaMappings('standalone', mappings);
         },
         characterRefsChanged: () => {
           for (const m of sharedCharacterRefsMessages({ store, ptyManager })) store.broadcast(m);

@@ -597,6 +597,24 @@ export function updateOfficeMcpTools(change: (current: ToolSettings) => ToolSett
   return writeConfig(cfg);
 }
 
+// ── Area mappings ───────────────────────────────────────────
+
+/** A namespace's Area mappings (Area name → Directory names). */
+export function readAreaMappings(ns: ConfigNamespace): Record<string, string[]> {
+  return readConfig()[ns].areaMappings ?? {};
+}
+
+/** Replace a namespace's Area mappings in ONE readConfig→writeConfig cycle.
+ *  Returns whether the write landed. */
+export function writeAreaMappings(
+  ns: ConfigNamespace,
+  mappings: Record<string, string[]>,
+): boolean {
+  const cfg = readConfig();
+  cfg[ns].areaMappings = mappings;
+  return writeConfig(cfg);
+}
+
 /** Called on extension uninstall: return every hooks-related choice to factory state — all providers' consent and
  *  preferences cleared. Those choices belonged to an installation
  *  that no longer exists, so a future install starts from the first-run experience rather than inheriting a stale
