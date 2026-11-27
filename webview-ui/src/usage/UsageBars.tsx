@@ -11,6 +11,7 @@ import {
 } from '../constants.js';
 import { PixelHeart } from './PixelHeart.js';
 import {
+  barWindow,
   freshnessLabel,
   heartBeatPeriodSec,
   shownUsageBars,
@@ -113,7 +114,7 @@ export function UsageBars({ limits, providerName, mobile }: UsageBarsProps) {
   // One bar per window the plan reports (usageBarView's shownUsageBars).
   const bars = shownUsageBars(limits).map((id) => ({
     id,
-    view: usageBarView(id === 'weekly' ? limits?.sevenDay : limits?.fiveHour, now),
+    view: usageBarView(barWindow(limits, id), now),
   }));
   // Reset times: right of each bar on a desktop, below the bars on a phone.
   const showResetBeside = active && !mobile;
