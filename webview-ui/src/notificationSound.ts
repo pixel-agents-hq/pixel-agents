@@ -121,6 +121,32 @@ function playNote(
   osc.stop(t + duration);
 }
 
+/** Each chime's notes (frequency, start), duration and level at the default
+ *  volume. */
+const CHIMES: Record<
+  'done' | 'permission',
+  { volume: number; duration: number; notes: ReadonlyArray<readonly [hz: number, start: number]> }
+> = {
+  // Ascending two-note chime: E5 → E6
+  done: {
+    volume: NOTIFICATION_VOLUME,
+    duration: NOTIFICATION_NOTE_DURATION_SEC,
+    notes: [
+      [NOTIFICATION_NOTE_1_HZ, NOTIFICATION_NOTE_1_START_SEC],
+      [NOTIFICATION_NOTE_2_HZ, NOTIFICATION_NOTE_2_START_SEC],
+    ],
+  },
+  // Descending two-note tap: A5 → E5
+  permission: {
+    volume: PERMISSION_VOLUME,
+    duration: PERMISSION_NOTE_DURATION_SEC,
+    notes: [
+      [PERMISSION_NOTE_1_HZ, PERMISSION_NOTE_1_START_SEC],
+      [PERMISSION_NOTE_2_HZ, PERMISSION_NOTE_2_START_SEC],
+    ],
+  },
+};
+
 /** Play a chime at a volume on the setting's scale (the default = the
  *  chime's original level). */
 async function playChimeAt(chime: 'done' | 'permission', volume: number): Promise<void> {
@@ -134,19 +160,8 @@ async function playChimeAt(chime: 'done' | 'permission', volume: number): Promis
     if (audioCtx.state === 'suspended') {
       await audioCtx.resume();
     }
-    if (chime === 'done') {
-      // Ascending two-note chime: E5 → E6
-      const gain = NOTIFICATION_VOLUME * scale;
-      const duration = NOTIFICATION_NOTE_DURATION_SEC;
-      playNote(audioCtx, NOTIFICATION_NOTE_1_HZ, NOTIFICATION_NOTE_1_START_SEC, duration, gain);
-      playNote(audioCtx, NOTIFICATION_NOTE_2_HZ, NOTIFICATION_NOTE_2_START_SEC, duration, gain);
-    } else {
-      // Descending two-note tap: A5 → E5
-      const gain = PERMISSION_VOLUME * scale;
-      const duration = PERMISSION_NOTE_DURATION_SEC;
-      playNote(audioCtx, PERMISSION_NOTE_1_HZ, PERMISSION_NOTE_1_START_SEC, duration, gain);
-      playNote(audioCtx, PERMISSION_NOTE_2_HZ, PERMISSION_NOTE_2_START_SEC, duration, gain);
-    }
+    const c = CHIMES[chime];
+    for (const [hz, start] of c.notes) playNote(audioCtx, hz, start, c.duration, c.volume * scale);
   } catch {
     // Audio may not be available
   }
