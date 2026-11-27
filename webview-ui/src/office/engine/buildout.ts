@@ -20,6 +20,7 @@
  *   for the whole layer at once).
  */
 
+import { wallSetOf } from '../../../../core/src/layout/editOps.js';
 import type { ColorValue } from '../../components/ui/types.js';
 import {
   BUILDOUT_MAX_SEC,
@@ -127,7 +128,7 @@ function sameTile(a: OfficeLayout, b: OfficeLayout, i: number): boolean {
   if (!same(a.tileColors?.[i], b.tileColors?.[i])) return false;
   if (!same(a.carpetTiles?.[i], b.carpetTiles?.[i])) return false;
   // Absent = set 0 (layouts from before wall sets).
-  return tile !== TileType.WALL || (a.wallSets?.[i] ?? 0) === (b.wallSets?.[i] ?? 0);
+  return tile !== TileType.WALL || wallSetOf(a, i) === wallSetOf(b, i);
 }
 
 const sameItem = (a: PlacedFurniture, b: PlacedFurniture): boolean =>
