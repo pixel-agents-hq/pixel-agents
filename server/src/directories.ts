@@ -266,7 +266,7 @@ export function removeUserDirectory(rawPath: string): DirectoryRemoveResult {
 }
 
 /** The user-defined Directories (config.json) with their default characters (palette
- *  indices, highest priority first; none = empty): what OfficeFacts.userDirectories gives. */
+ *  indices, highest priority first; none = empty): what the Pixel Office MCP's Character edits and listings read. */
 export function userDirectoryDefaults(): Array<{
   name: string;
   path: string;
