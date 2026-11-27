@@ -11,6 +11,7 @@
  */
 
 import type { FurnitureCatalog, OfficeLayout } from '../../../core/src/layout/index.js';
+import type { AgentMessageShow } from '../../../core/src/messages.js';
 import type { MessageKey, TypedInput } from '../terminal/agentTerminals.js';
 import type { LaunchAsks } from '../terminal/launchAsks.js';
 
@@ -53,8 +54,6 @@ export interface OfficeAgent {
   /** Its seat, the seat's tile, and the Area holding that tile. Null while the office
    *  has not seated it (no office open yet). */
   seat: { id: string; tile: { col: number; row: number } | null; area: string | null } | null;
-  /** False while its character is on a Visit (then `visit` says where), else true. */
-  atDesk: boolean;
   /** The Visit its character is on, if any: the tile it was sent to, the way it faces
    *  there, and whether it stays until its agent's next turn. `seat.tile` stays the seat's. */
   visit: { tile: { col: number; row: number }; facing: Facing; stay: boolean } | null;
@@ -275,12 +274,11 @@ export interface AgentScreen {
 
 /** What reading an agent's terminal gives: its status, and its screen when the
  *  office can show one (else why not). */
-export interface AgentTerminalRead {
-  status: OfficeAgentStatus;
-  screen: AgentScreen | null;
-  /** Why there is no screen (no terminal of ours, or none this surface can read). */
-  noScreen?: string;
-}
+export type AgentTerminalRead = { status: OfficeAgentStatus } & (
+  | { screen: AgentScreen }
+  /** `noScreen`: why there is none (no terminal of ours, or none this surface can read). */
+  | { screen: null; noScreen: string }
+);
 
 /** A Message: text (Enter pressed after it when `submit`) or named keys. */
 export type MessageContent = TypedInput;
@@ -304,11 +302,7 @@ export interface OfficeMessage {
 
 /** What the office shows of a Message: the sender walking to each recipient,
  *  the gist in its speech bubble. */
-export interface MessageShow {
-  fromId: number;
-  toIds: number[];
-  gist: string;
-}
+export type MessageShow = Omit<AgentMessageShow, 'type'>;
 
 /** What a tool answers for an agent id that is not in the office. */
 export function noAgentReason(id: number): string {

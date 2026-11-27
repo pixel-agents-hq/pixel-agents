@@ -23,7 +23,7 @@ function describeAgent(agent: OfficeAgent, caller: number): Record<string, unkno
     lead_id: agent.leadId,
     teammates: agent.teammates,
     seat: agent.seat,
-    at_desk: agent.atDesk,
+    at_desk: agent.visit === null,
     visit: agent.visit,
     character: agent.character,
     messageable: agent.messageable,
