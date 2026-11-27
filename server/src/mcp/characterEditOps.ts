@@ -62,6 +62,7 @@ import {
   PART_SLOTS,
   swatchesOf,
 } from './charactersView.js';
+import { findDirectoryByRef } from './directoryOps.js';
 
 // ── Input ────────────────────────────────────────────────────
 
@@ -456,16 +457,14 @@ function dropId(list: EditedCharacter[], id: string): boolean {
 const sameName = (profiles: readonly CharacterProfile[], name: string): boolean =>
   profiles.some((p) => (p.name ?? '').toLowerCase() === name.toLowerCase());
 
-/** The Directory `wanted` names: by name (exactly, else ignoring case), else by path. */
+/** The Directory `wanted` names (directoryOps' `findDirectoryByRef`). */
 function findDirectory(directories: readonly EditDirectory[], wanted: string): EditDirectory {
-  const w = wanted.trim();
-  const found =
-    directories.find((d) => d.name === w) ??
-    directories.find((d) => d.name.toLowerCase() === w.toLowerCase()) ??
-    directories.find((d) => normalizeDirectoryPath(d.path) === normalizeDirectoryPath(w));
+  const found = findDirectoryByRef(directories, wanted);
   if (found) return found;
   const names = directories.map((d) => d.name).join(', ');
-  return refuse(`There is no Directory called ${w}: the Directories are ${names || 'none'}`);
+  return refuse(
+    `There is no Directory called ${wanted.trim()}: the Directories are ${names || 'none'}`,
+  );
 }
 
 // ── A look ───────────────────────────────────────────────────
