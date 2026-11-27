@@ -21,6 +21,7 @@ import {
 } from './constants.js';
 import { createHttpServer } from './httpServer.js';
 import type { OfficeMcpFeature } from './mcp/composeOfficeMcp.js';
+import { isProcessRunning } from './processAlive.js';
 import type { ServerConfig, StandaloneAccess } from './serverConfig.js';
 import { isServerConfig, isServerTarget, sameStandaloneAccess } from './serverConfig.js';
 import { loadOrCreateStandaloneToken } from './serverToken.js';
@@ -347,14 +348,4 @@ function officeMcpEndpoint(host: string, port: number): string {
 function normalizedAllowedHosts(hosts: readonly string[]): string[] {
   const names = hosts.map((h) => normalizeHostname(h)).filter((h): h is string => h !== null);
   return [...new Set(names)].sort();
-}
-
-/** Check if a process is alive by sending signal 0 (no-op, just checks existence). */
-function isProcessRunning(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
 }

@@ -45,6 +45,7 @@ import {
   OFFICE_MCP_TOKEN_BYTES,
   PIXEL_AGENTS_DIR,
 } from '../constants.js';
+import { isProcessRunning } from '../processAlive.js';
 import { OFFICE_MCP_DISCLOSURE, OFFICE_MCP_HEADLINE } from './consentCopy.js';
 import type { OfficeCapabilities, OfficeOperations } from './officeOperations.js';
 import type { OfficeTool, ToolContext } from './tool.js';
@@ -359,14 +360,5 @@ function pruneDeadServerDirs(root: string): void {
     const pid = Number(/^(\d+)-/.exec(name)?.[1]);
     if (!Number.isInteger(pid) || pid === process.pid || isProcessRunning(pid)) continue;
     fs.rmSync(path.join(root, name), { recursive: true, force: true });
-  }
-}
-
-function isProcessRunning(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
   }
 }
