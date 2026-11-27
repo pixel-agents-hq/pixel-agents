@@ -138,6 +138,13 @@ export function agentLabelView(
   return { ...drawn, parts, close: look.selected && !facts.isSubagent };
 }
 
+/** The glossary's Waiting for input: the turn ended on a question and no new
+ *  turn has started. `waitingAwaitingInput` outlives the wait, so it is read
+ *  only through this. */
+export function waitsForInput(ch: { isActive: boolean; waitingAwaitingInput?: boolean }): boolean {
+  return !ch.isActive && ch.waitingAwaitingInput === true;
+}
+
 /** The speech bubbles the office draws over a character: the "…" of a
  *  permission request, the same "…" while it waits for the user's input, and
  *  the checkmark of a turn just done (`waiting`, the office's name for it). */

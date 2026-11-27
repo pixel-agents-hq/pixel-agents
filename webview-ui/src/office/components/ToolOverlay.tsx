@@ -24,6 +24,7 @@ import {
   agentLabelView,
   speechBubbleKind,
   speechBubbleShown,
+  waitsForInput,
 } from '../agentLabelView.js';
 import type { OfficeState } from '../engine/officeState.js';
 import { overlayProjection } from '../projection.js';
@@ -140,7 +141,7 @@ function labelFactsOf(
   let status: AgentLabelStatus = 'done';
   if (hasPermission || ch.bubbleType === 'permission') status = 'permissionRequest';
   else if (ch.isActive) status = 'active';
-  else if (ch.waitingAwaitingInput) status = 'waitingForInput';
+  else if (waitsForInput(ch)) status = 'waitingForInput';
 
   const teamRole = ch.isTeamLead ? 'LEAD' : ch.agentName || null;
   return {
@@ -272,8 +273,7 @@ export function ToolOverlay({
         // until its next turn), unless clicked away; never while it leaves.
         const bubbleKind = speechBubbleKind({
           bubbleType: ch.bubbleType,
-          waitingForInput:
-            !ch.isActive && ch.waitingAwaitingInput === true && ch.matrixEffect !== 'despawn',
+          waitingForInput: waitsForInput(ch) && ch.matrixEffect !== 'despawn',
           dismissed: ch.inputBubbleDismissed === true,
         });
         let bubbleNode = null;
