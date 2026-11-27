@@ -47,6 +47,8 @@ import {
   type AgentLabelFacts,
   type AgentLabelLook,
   agentLabelView,
+  type SpeechBubbleKind,
+  speechBubbleKind,
   speechBubbleShown,
 } from '../../office/agentLabelView.js';
 import { AgentLabel } from '../../office/components/AgentLabel.js';
@@ -58,9 +60,10 @@ import {
   getCharacterSprites,
   getCharacterTemplatesVersion,
   getLoadedCharacterCount,
+  speechBubbleSprite,
   subscribeCharacterTemplates,
 } from '../../office/sprites/spriteData.js';
-import { Direction, type SpriteData, TILE_SIZE } from '../../office/types.js';
+import { Direction, TILE_SIZE } from '../../office/types.js';
 import {
   labelPreviewCharacter,
   labelPreviewPcFrames,
@@ -195,26 +198,30 @@ function samplesIn(setting: AgentLabelSetting, status: AgentLabelStatus) {
   };
   const resting = agentLabelView(setting, facts, AT_REST);
   const hovered = agentLabelView(setting, facts, HOVERED);
-  // The office's bubbles: the "…" over every agent in a Permission request
-  // or waiting for input while the permission bubble switch is on; the Done
-  // checkmark where it is all a Done agent shows (its resting label off).
-  const permission =
-    (status === 'permissionRequest' && speechBubbleShown(setting, 'permission')) ||
-    (status === 'waitingForInput' && speechBubbleShown(setting, 'waitingForInput'));
-  const restingBubble = permission
-    ? BUBBLE_PERMISSION_SPRITE
-    : status === 'done' && !resting
-      ? BUBBLE_WAITING_SPRITE
-      : null;
-  const hoveredBubble = permission ? BUBBLE_PERMISSION_SPRITE : null;
+  // The office's bubbles, by the office's own rules: the "…" of a Permission
+  // request or of waiting for input (while the permission bubble switch is
+  // on), and the Done checkmark where it is all a Done agent shows (its
+  // resting label off).
+  const kind = speechBubbleKind({
+    bubbleType:
+      status === 'permissionRequest'
+        ? 'permission'
+        : status === 'done' && !resting
+          ? 'waiting'
+          : null,
+    waitingForInput: status === 'waitingForInput',
+    dismissed: false,
+  });
+  const bubble = kind && speechBubbleShown(setting, kind) ? kind : null;
   let note: string | null = null;
   if (!resting) note = noLabelNote(status);
   else if (resting.parts.length === 0) note = NOTHING_TO_SHOW_NOTE;
   return {
     facts,
     note,
-    resting: { view: resting, bubble: restingBubble },
-    hovered: { view: hovered, bubble: hoveredBubble },
+    resting: { view: resting, bubble },
+    // The checkmark is the resting Done sample's alone (it is all a Done agent shows at rest).
+    hovered: { view: hovered, bubble: bubble === 'waiting' ? null : bubble },
   };
 }
 
@@ -232,12 +239,12 @@ const FORMS: readonly Form[] = ['resting', 'hovered'];
 function labelFoot(
   box: StageBox,
   anchor: { x: number; y: number },
-  bubble: SpriteData | null,
+  bubble: SpeechBubbleKind | null,
   scale: number,
 ): number {
   const top = Math.min(
     anchor.y + SPRITE_TOP,
-    bubble ? anchor.y + BUBBLE_FOOT - bubble.length : Infinity,
+    bubble ? anchor.y + BUBBLE_FOOT - speechBubbleSprite(bubble).length : Infinity,
   );
   return (top - box.top) * scale - TOOL_OVERLAY_GAP_PX;
 }
@@ -259,9 +266,10 @@ export function AgentLabelPreview({ setting }: { setting: AgentLabelSetting }) {
   // opening of the page (the same one while it stays open).
   const [pick] = useState(Math.random);
   // Redraw when the character sprites or the furniture are replaced (the cast
-  // arrives or is edited; the assets load or reload).
-  const sprites = useSyncExternalStore(subscribeCharacterTemplates, getCharacterTemplatesVersion);
-  const catalog = useSyncExternalStore(subscribeCatalog, getCatalogVersion);
+  // arrives or is edited; the assets load or reload): these re-render the
+  // preview, and every render redraws its stages.
+  useSyncExternalStore(subscribeCharacterTemplates, getCharacterTemplatesVersion);
+  useSyncExternalStore(subscribeCatalog, getCatalogVersion);
   const palette = labelPreviewCharacter(pick, getLoadedCharacterCount());
   const frame = useFrame(typing, TYPE_FRAME_DURATION_SEC, 2);
   const pcFrame = useFrame(typing, FURNITURE_ANIM_INTERVAL_SEC, labelPreviewPcFrames());
@@ -322,7 +330,7 @@ export function AgentLabelPreview({ setting }: { setting: AgentLabelSetting }) {
     LABEL_PREVIEW_NOTE_MAX_WIDTH_PX,
   );
 
-  const drawing = { scene, palette, typing, frame, zoom, dpr, redraw: `${sprites}/${catalog}` };
+  const drawing = { scene, anchor, palette, typing, frame, zoom, dpr };
   return (
     <div
       data-testid="agent-label-preview"
@@ -409,14 +417,15 @@ function useFrame(on: boolean, intervalSec: number, count: number): number {
 
 interface Drawing {
   scene: LabelPreviewScene | null;
+  /** Where the character sits (its seat, or the stage's middle with no
+   *  workstation), in scene sprite px: `stageBox`'s. */
+  anchor: { x: number; y: number };
   /** The character both samples wear: its place in the cast. */
   palette: number;
   typing: boolean;
   frame: number;
   zoom: number;
   dpr: number;
-  /** The character sprites' and the furniture catalogue's versions: a change redraws. */
-  redraw: string;
 }
 
 function Sample({
@@ -434,7 +443,7 @@ function Sample({
   form: Form;
   view: ReturnType<typeof agentLabelView>;
   facts: AgentLabelFacts;
-  bubble: SpriteData | null;
+  bubble: SpeechBubbleKind | null;
   /** The line saying why the sample shows no label, where its label would stand. */
   note: string | null;
   /** The room kept over the stage for the label (CSS px), whatever the setting and status. */
@@ -504,15 +513,15 @@ function Stage({
   bubble,
   box,
   scene,
+  anchor,
   palette,
   typing,
   frame,
   zoom,
   dpr,
-  redraw,
 }: {
   form: Form;
-  bubble: SpriteData | null;
+  bubble: SpeechBubbleKind | null;
   box: StageBox;
 } & Drawing) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -529,7 +538,6 @@ function Stage({
     const py = (y: number) => (y - box.top) * zoom;
 
     const dir = scene?.seat.dir ?? Direction.DOWN;
-    const anchor = scene?.seat ?? { x: CHARACTER_W / 2, y: 0 };
     const set = getCharacterSprites(palette);
     const pose = typing ? set.typing[dir][frame % 2] : set.seated[dir];
     const sprite = getCachedSprite(pose, zoom);
@@ -568,15 +576,12 @@ function Stage({
     });
     drawables.sort((a, b) => a.zY - b.zY);
     for (const d of drawables) d.draw();
-
-    // `redraw` names what the sprites were read from; the effect reads them through the caches.
-    void redraw;
-  }, [form, box, scene, palette, typing, frame, zoom, redraw]);
+  }, [form, box, anchor, scene, palette, typing, frame, zoom]);
 
   // The bubble, over the label as the office stacks it, its foot one sprite
   // pixel above the sitter's bubble anchor; on a canvas of its own.
   const bubbleRef = useRef<HTMLCanvasElement>(null);
-  const cachedBubble = bubble ? getCachedSprite(bubble, zoom) : null;
+  const cachedBubble = bubble ? getCachedSprite(speechBubbleSprite(bubble), zoom) : null;
   useEffect(() => {
     const canvas = bubbleRef.current;
     const ctx = canvas?.getContext('2d');
@@ -586,7 +591,6 @@ function Stage({
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(cachedBubble, 0, 0);
   }, [cachedBubble]);
-  const anchor = scene?.seat ?? { x: CHARACTER_W / 2, y: 0 };
   return (
     <div className="relative">
       <canvas
@@ -598,7 +602,7 @@ function Stage({
         <canvas
           ref={bubbleRef}
           data-testid="agent-label-preview-bubble"
-          data-bubble={bubble === BUBBLE_PERMISSION_SPRITE ? 'permission' : 'waiting'}
+          data-bubble={bubble === 'waiting' ? 'waiting' : 'permission'}
           className="absolute z-2 block"
           style={{
             left: Math.round((anchor.x - box.left) * zoom - cachedBubble.width / 2) / dpr,

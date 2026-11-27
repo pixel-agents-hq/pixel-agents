@@ -30,7 +30,7 @@ import {
 import type { OfficeState } from '../engine/officeState.js';
 import { overlayProjection } from '../projection.js';
 import { getCachedSprite } from '../sprites/spriteCache.js';
-import { BUBBLE_PERMISSION_SPRITE, BUBBLE_WAITING_SPRITE } from '../sprites/spriteData.js';
+import { speechBubbleSprite } from '../sprites/spriteData.js';
 import type { Character, ToolActivity } from '../types.js';
 import { CharacterState } from '../types.js';
 import { AgentLabel } from './AgentLabel.js';
@@ -309,10 +309,7 @@ export function ToolOverlay({
           // otherwise unchanged.
           speechBubbleShown(agentLabel, bubbleKind)
         ) {
-          const cachedBubble = getCachedSprite(
-            bubbleKind === 'waiting' ? BUBBLE_WAITING_SPRITE : BUBBLE_PERMISSION_SPRITE,
-            zoom,
-          );
+          const cachedBubble = getCachedSprite(speechBubbleSprite(bubbleKind), zoom);
           const alpha =
             bubbleKind === 'waiting' && ch.bubbleTimer < BUBBLE_FADE_DURATION_SEC
               ? ch.bubbleTimer / BUBBLE_FADE_DURATION_SEC
