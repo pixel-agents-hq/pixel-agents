@@ -21,7 +21,10 @@ import {
 } from '../src/constants.js';
 import { buildDynamicCatalog, getCatalogEntry } from '../src/office/layout/furnitureCatalog.js';
 import { Direction, type SpriteData, TILE_SIZE } from '../src/office/types.js';
-import { labelPreviewScene } from '../src/settings/pages/labelPreviewScene.js';
+import {
+  labelPreviewCharacter,
+  labelPreviewScene,
+} from '../src/settings/pages/labelPreviewScene.js';
 
 const ASSETS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../public/assets');
 
@@ -68,5 +71,29 @@ describe('labelPreviewScene', () => {
   test('without one of its pieces (assets not loaded, an external set without them) there is no workstation', () => {
     loadBundledCatalog((id) => id === LABEL_PREVIEW_PC_TYPE);
     assert.equal(labelPreviewScene(false, 0), null);
+  });
+});
+
+describe("the label preview's character", () => {
+  test('is any of the cast, by the draw: not always the first', () => {
+    const count = 6;
+    const drawn = new Set<number>();
+    for (let pick = 0; pick < 1; pick += 0.01) {
+      const character = labelPreviewCharacter(pick, count);
+      assert.ok(Number.isInteger(character) && character >= 0 && character < count);
+      drawn.add(character);
+    }
+    assert.equal(drawn.size, count);
+    assert.equal(labelPreviewCharacter(0, count), 0);
+    assert.equal(labelPreviewCharacter(0.999, count), count - 1);
+  });
+
+  test('stays inside a cast of one, and one that shrank', () => {
+    assert.equal(labelPreviewCharacter(0.7, 1), 0);
+    assert.equal(labelPreviewCharacter(0.7, 0), 0);
+    assert.equal(labelPreviewCharacter(1, 4), 3);
+    // The same draw in a smaller cast: still one of it.
+    assert.equal(labelPreviewCharacter(0.9, 28), 25);
+    assert.equal(labelPreviewCharacter(0.9, 3), 2);
   });
 });

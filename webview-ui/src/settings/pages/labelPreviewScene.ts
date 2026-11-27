@@ -96,3 +96,14 @@ export function labelPreviewPcFrames(): number {
   const on = getStateVariant(PC.type, WORKING_STATE);
   return (on && getAnimationFrames(on)?.length) || 1;
 }
+
+/**
+ * Which of the office's `count` characters the preview's samples wear, for a
+ * draw `pick` in [0, 1): any of them, not always the first. The draw is kept
+ * while the page is open, so a cast that grows or shrinks moves the pick only
+ * as far as it must.
+ */
+export function labelPreviewCharacter(pick: number, count: number): number {
+  if (count <= 0) return 0;
+  return Math.min(count - 1, Math.max(0, Math.floor(pick * count)));
+}

@@ -8,7 +8,8 @@
  * label component (`AgentLabel`), fed one fixed set of sample facts, so the
  * preview cannot drift from the office. The whole setting is passed through
  * untouched: the preview reads none of its fields. No office state and no
- * game loop: the characters are the cast's first profile at the workstation
+ * game loop: the characters are one of the cast, drawn at random each time
+ * the page opens (`labelPreviewCharacter`), at the workstation
  * of labelPreviewScene.ts, drawn from the office's sprites (and again when the
  * cast's sprites or the furniture catalogue are replaced); the only timers are
  * the Active sample's typing frames and, where it has any, its PC's.
@@ -55,10 +56,12 @@ import {
   BUBBLE_WAITING_SPRITE,
   getCharacterSprites,
   getCharacterTemplatesVersion,
+  getLoadedCharacterCount,
   subscribeCharacterTemplates,
 } from '../../office/sprites/spriteData.js';
 import { Direction, type SpriteData, TILE_SIZE } from '../../office/types.js';
 import {
+  labelPreviewCharacter,
   labelPreviewPcFrames,
   type LabelPreviewScene,
   labelPreviewScene,
@@ -103,9 +106,6 @@ const AT_REST: AgentLabelLook = {
   editing: false,
 };
 const HOVERED: AgentLabelLook = { ...AT_REST, hovered: true };
-
-/** The cast's first profile: what both samples wear. */
-const SAMPLE_PALETTE = 0;
 
 // The stage, in sprite px, as the office places a seated character: its
 // sprite's bottom CHARACTER_SITTING_OFFSET_PX below its anchor (the seat
@@ -244,10 +244,14 @@ function labelFoot(
 export function AgentLabelPreview({ setting }: { setting: AgentLabelSetting }) {
   const [status, setStatus] = useState<AgentLabelStatus>('active');
   const typing = status === 'active';
+  // Who both samples are: one of the office's characters, drawn once per
+  // opening of the page (the same one while it stays open).
+  const [pick] = useState(Math.random);
   // Redraw when the character sprites or the furniture are replaced (the cast
   // arrives or is edited; the assets load or reload).
   const sprites = useSyncExternalStore(subscribeCharacterTemplates, getCharacterTemplatesVersion);
   const catalog = useSyncExternalStore(subscribeCatalog, getCatalogVersion);
+  const palette = labelPreviewCharacter(pick, getLoadedCharacterCount());
   const frame = useFrame(typing, TYPE_FRAME_DURATION_SEC, 2);
   const pcFrame = useFrame(typing, FURNITURE_ANIM_INTERVAL_SEC, labelPreviewPcFrames());
   // The office's PC is on while its agent works at it: the Active sample's.
@@ -307,7 +311,7 @@ export function AgentLabelPreview({ setting }: { setting: AgentLabelSetting }) {
     LABEL_PREVIEW_NOTE_MAX_WIDTH_PX,
   );
 
-  const drawing = { scene, typing, frame, zoom, dpr, redraw: `${sprites}/${catalog}` };
+  const drawing = { scene, palette, typing, frame, zoom, dpr, redraw: `${sprites}/${catalog}` };
   return (
     <div
       data-testid="agent-label-preview"
@@ -394,6 +398,8 @@ function useFrame(on: boolean, intervalSec: number, count: number): number {
 
 interface Drawing {
   scene: LabelPreviewScene | null;
+  /** The character both samples wear: its place in the cast. */
+  palette: number;
   typing: boolean;
   frame: number;
   zoom: number;
@@ -487,6 +493,7 @@ function Stage({
   bubble,
   box,
   scene,
+  palette,
   typing,
   frame,
   zoom,
@@ -512,7 +519,7 @@ function Stage({
 
     const dir = scene?.seat.dir ?? Direction.DOWN;
     const anchor = scene?.seat ?? { x: CHARACTER_W / 2, y: 0 };
-    const set = getCharacterSprites(SAMPLE_PALETTE);
+    const set = getCharacterSprites(palette);
     const pose = typing ? set.typing[dir][frame % 2] : set.seated[dir];
     const sprite = getCachedSprite(pose, zoom);
     const x = Math.round(px(anchor.x) - sprite.width / 2);
@@ -553,7 +560,7 @@ function Stage({
 
     // `redraw` names what the sprites were read from; the effect reads them through the caches.
     void redraw;
-  }, [form, box, scene, typing, frame, zoom, redraw]);
+  }, [form, box, scene, palette, typing, frame, zoom, redraw]);
 
   // The bubble, over the label as the office stacks it, its foot one sprite
   // pixel above the sitter's bubble anchor; on a canvas of its own.
