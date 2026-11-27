@@ -364,7 +364,7 @@ describe('sweeping our own uploads folder', () => {
     sent('old.png', 8);
     sent('week.png', 6.9);
     sent('new.png', 0);
-    expect(await sweepUploads(dir, NOW, limits)).toBe(1);
+    expect(await sweepUploads(dir, NOW, { limits })).toBe(1);
     expect(left()).toEqual(['new.png', 'week.png']);
   });
 
@@ -372,7 +372,7 @@ describe('sweeping our own uploads folder', () => {
     sent('a.bin', 3, 60);
     sent('b.bin', 2, 60);
     sent('c.bin', 1, 30);
-    expect(await sweepUploads(dir, NOW, limits)).toBe(1);
+    expect(await sweepUploads(dir, NOW, { limits })).toBe(1);
     expect(left()).toEqual(['b.bin', 'c.bin']);
   });
 
@@ -380,11 +380,11 @@ describe('sweeping our own uploads folder', () => {
     const kept = sent('huge.bin', 0, 500);
     fs.mkdirSync(path.join(dir, 'folder'));
     sent('other.bin', 1, 10);
-    await sweepUploads(dir, NOW, limits, kept);
+    await sweepUploads(dir, NOW, { limits, keep: kept });
     expect(left()).toEqual(['folder', 'huge.bin']);
   });
 
   it('a folder that does not exist yet is nothing to sweep', async () => {
-    expect(await sweepUploads(path.join(dir, 'nope'), NOW, limits)).toBe(0);
+    expect(await sweepUploads(path.join(dir, 'nope'), NOW, { limits })).toBe(0);
   });
 });

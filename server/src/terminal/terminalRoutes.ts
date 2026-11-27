@@ -295,7 +295,7 @@ function registerFileUploadRoute(
           // Our own folder is kept under its size limit as it fills, not only
           // by the daily sweep: a run of large files must not fill the disk.
           if (directory === defaultUploadDirectory()) {
-            void sweepUploads(directory, Date.now(), undefined, filePath);
+            void sweepUploads(directory, Date.now(), { keep: filePath });
           }
           return await reply.send({
             path: filePath,

@@ -206,12 +206,12 @@ export interface UploadSweepLimits {
 export async function sweepUploads(
   directory: string,
   now: number,
-  limits: UploadSweepLimits = {
+  opts: { limits?: UploadSweepLimits; keep?: string } = {},
+): Promise<number> {
+  const limits = opts.limits ?? {
     maxAgeMs: UPLOAD_MAX_AGE_MS,
     maxTotalBytes: UPLOADS_MAX_TOTAL_BYTES,
-  },
-  keep?: string,
-): Promise<number> {
+  };
   let names: string[];
   try {
     names = await fs.promises.readdir(directory);
@@ -234,7 +234,7 @@ export async function sweepUploads(
   let removed = 0;
   for (const file of files) {
     const expired = now - file.sentAt > limits.maxAgeMs;
-    if ((!expired && total <= limits.maxTotalBytes) || file.filePath === keep) continue;
+    if ((!expired && total <= limits.maxTotalBytes) || file.filePath === opts.keep) continue;
     try {
       await fs.promises.rm(file.filePath);
       total -= file.size;
