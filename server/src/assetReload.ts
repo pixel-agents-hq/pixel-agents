@@ -17,12 +17,10 @@ import type { OfficeAssets } from './externalAssets.js';
  */
 export async function buildAssetCache(distRoot: string, assets: OfficeAssets): Promise<AssetCache> {
   return {
-    characters: assets.characters,
-    pets: assets.pets,
+    ...assets,
     floorTiles: await loadFloorTiles(distRoot).then((t) => t?.sprites ?? null),
     wallTiles: await loadWallTiles(distRoot).then((t) => t?.sets ?? null),
     carpetTiles: await loadCarpetTiles(distRoot).then((t) => t?.sets ?? null),
-    furniture: assets.furniture,
     defaultLayout: loadDefaultLayout(distRoot),
   };
 }

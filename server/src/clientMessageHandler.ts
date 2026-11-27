@@ -9,7 +9,6 @@ import { setAgentLabel, storedAgentLabel } from './agentLabels.js';
 import { existingAgentNicknames, existingAgentWorktrees } from './agentMessages.js';
 import type { AgentRuntime } from './agentRuntime.js';
 import type { AgentStateStore } from './agentStateStore.js';
-import type { LoadedAssets, LoadedCharacterSprites, LoadedPetSprites } from './assetLoader.js';
 import {
   characterSpritesMessage,
   furnitureAssetsMessage,
@@ -47,7 +46,7 @@ import {
   shownHostDirectories,
 } from './directories.js';
 import { collectDirectorySuggestions } from './directorySuggestions.js';
-import type { ExternalAssets } from './externalAssets.js';
+import type { ExternalAssets, OfficeAssets } from './externalAssets.js';
 import { hostDirectory } from './hostDirectory.js';
 import { readLayoutFromFile, writeLayoutToFile } from './layoutPersistence.js';
 import type { OfficeMcpFeature } from './mcp/composeOfficeMcp.js';
@@ -95,13 +94,10 @@ export type SetHooksEnabledSideEffect = (
 ) => Promise<void> | void;
 
 /** Cached assets loaded at server startup. Sent to each WebSocket client on webviewReady. */
-export interface AssetCache {
-  characters: LoadedCharacterSprites;
-  pets: LoadedPetSprites | null;
+export interface AssetCache extends OfficeAssets {
   floorTiles: string[][][] | null;
   wallTiles: string[][][][] | null;
   carpetTiles: string[][][][] | null;
-  furniture: LoadedAssets | null;
   defaultLayout: Record<string, unknown> | null;
 }
 
