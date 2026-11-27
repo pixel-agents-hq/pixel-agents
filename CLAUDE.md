@@ -194,6 +194,7 @@ webview-ui/                          React 19 + Canvas UI (depends only on core/
       IntroDialog.tsx, IntroChoices.tsx, IntroSignIn.tsx  The Intro (the greeter's dialog box), its choices step and its sign-in step
       IntroOptions.tsx, introOptionsSlot.ts  The Intro's menu pieces: the options (stacked, or inline in the dialog box), a panel
       introDialogRules.ts, introSpeech.ts  The dialog's steps, titles, lines, messages and camera target (pure); a menu's lines for the greeter (`useSay`)
+      useIntroCamera.ts              The Intro's camera tick (greeter spot, office width, greeter ready)
       LoadingScene.tsx + loadingScene*.ts  The loading screen (dev preview: /loading.html)
       ui/                            Button, Switch, ReadMore, pixelIcons (8×8), pixelGrid, PixelSvg, PixelIcon, PixelText, pixelFont
       AgentCard.tsx, PcShellCard.tsx One card per agent / PC shell

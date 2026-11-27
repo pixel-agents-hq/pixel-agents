@@ -13,7 +13,6 @@ import {
   CLAUDE_CODE_INSTALL_COMMAND,
   CLAUDE_CODE_URL,
   INTRO_DIALOG_BOTTOM_PX,
-  INTRO_DIALOG_CAMERA_BOX_PX,
   INTRO_DIALOG_EDGE_MARGIN_PX,
   INTRO_DIALOG_MAX_WIDTH_PX,
   INTRO_DIALOG_MENU_GAP_PX,
@@ -35,7 +34,6 @@ import {
   currentStep,
   dialogLetterBudget,
   dialogMessages,
-  introCameraTarget,
   introSteps,
   stepBefore as stepBeforeOf,
   type StepId,
@@ -47,6 +45,7 @@ import { IntroBelowSlot, IntroOptionsSlot } from './introOptionsSlot.js';
 import { IntroSignIn } from './IntroSignIn.js';
 import { Button } from './ui/Button.js';
 import { PixelIcon } from './ui/PixelIcon.js';
+import { useIntroCamera } from './useIntroCamera.js';
 
 interface IntroDialogProps {
   officeState: OfficeState;
@@ -192,10 +191,6 @@ export function IntroDialog({
   const [optionsSlot, setOptionsSlot] = useState<HTMLDivElement | null>(null);
   // Under the dialog box: where a step's error is said.
   const [belowSlot, setBelowSlot] = useState<HTMLDivElement | null>(null);
-  // The office's width (the messages are cut to the box's) and whether the
-  // greeter has finished appearing, both read off the frame tick below.
-  const [officeWidth, setOfficeWidth] = useState(0);
-  const [greeterReady, setGreeterReady] = useState(false);
   const [chosenStep, setStep] = useState<StepId>(hooksAsk ? 'welcome' : 'choices');
 
   // The usage bridge's install state (usageBridgeStatus), undefined until the
@@ -351,42 +346,10 @@ export function IntroDialog({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [onClose, escapeSuppressed, closable, startUnderWay]);
 
-  // Per-frame tick: feed the camera target. It is one fixed point (the spot
-  // the greeter appears on, over the dialog box at its plain height), so the
-  // camera is there before the greeter shows and never moves with a menu or
-  // with the greeter's walk to a seat; ignored after a manual pan
-  // (cancelGreeterCamera).
-  useEffect(() => {
-    let rafId = 0;
-    const tick = () => {
-      const ch = officeState.greeterAnchor();
-      const container = containerRef.current;
-      if (container) {
-        const rect = container.getBoundingClientRect();
-        setOfficeWidth(rect.width);
-        const home = officeState.greeterHome;
-        if (ch && home) {
-          officeState.setGreeterCameraTarget(
-            introCameraTarget({
-              layout: officeState.getLayout(),
-              containerRect: rect,
-              zoom,
-              pan: panRef.current,
-              dpr: window.devicePixelRatio || 1,
-              greeter: home,
-              coveredHeight:
-                INTRO_DIALOG_BOTTOM_PX + INTRO_DIALOG_CAMERA_BOX_PX + INTRO_SPEAKER_HEIGHT_PX,
-            }),
-          );
-        }
-      }
-      // Let the materialization effect finish before the greeter "speaks".
-      setGreeterReady(!ch || ch.matrixEffect !== 'spawn');
-      rafId = requestAnimationFrame(tick);
-    };
-    rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
-  }, [officeState, zoom, containerRef, panRef]);
+  // The camera on the greeter's spot, and what the frame tick reads off the
+  // office: its width (the messages are cut to the box's) and whether the
+  // greeter has finished appearing.
+  const { officeWidth, greeterReady } = useIntroCamera(officeState, containerRef, zoom, panRef);
 
   // Every answer settled: on to the closing step — unless the usage bars were
   // asked for and didn't install, so the step stays to say why.
