@@ -1,3 +1,4 @@
+import { sectionKindAt } from '../../../../core/src/layout/sections.js';
 import { GHOST_BORDER_NO_HOVER_TILE } from '../../constants.js';
 import { getColorizedSprite } from '../colorize.js';
 import type { EditorRenderState, GhostSprite } from '../engine/editorOverlay.js';
@@ -7,7 +8,6 @@ import { EditTool } from '../types.js';
 import { canPlaceFurniture, getWallPlacementRow, planFurnitureMove } from './editorActions.js';
 import type { EditorState } from './editorState.js';
 import { sectionKindOf } from './editorState.js';
-import { sectionKindAt } from './tileSections.js';
 
 /** A block of tiles: a footprint, or a box round several. */
 type TileRect = { col: number; row: number; w: number; h: number };

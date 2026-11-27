@@ -1,3 +1,5 @@
+import type { SectionKind } from '../../../../core/src/layout/sections.js';
+import { sectionAt, sectionKindAt } from '../../../../core/src/layout/sections.js';
 import type { ColorValue } from '../../components/ui/types.js';
 import {
   CARPET_DEFAULT_ACCENT_COLOR,
@@ -9,8 +11,6 @@ import {
 import type { OfficeLayout, TileType as TileTypeVal } from '../types.js';
 import { EditTool, TileType } from '../types.js';
 import { furnitureInBox } from './editorActions.js';
-import type { SectionKind } from './tileSections.js';
-import { sectionAt, sectionKindAt } from './tileSections.js';
 
 /**
  * The sections a Select tool has picked: the tiles clicked (`anchors`) and

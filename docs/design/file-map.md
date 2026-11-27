@@ -306,7 +306,6 @@ webview-ui/                          React 19 + Canvas UI (depends only on core/
       editor/
         editorActions.ts             core's layout/editOps.ts, the catalogue-taking ops bound to the webview's catalogue
         editorState.ts               Imperative state (tools, ghost, selection, undo/redo + undo session, drag, placing, picked sections)
-        tileSections.ts              Re-exports core's layout/sections.ts: touching tiles of one material — sectionAt (flood fill), restyleSection (one edit), sectionStyleAt
         editorRenderState.ts         buildEditorRenderState: ghosts + selection for the renderer (pure)
         EditorToolbar.tsx
         LayoutFileMenu.tsx           The tool row's More button and the menu it opens upward: Export Layout (the layout on screen: a download in the browser, `exportLayout.layout` to VS Code's save dialog) and Import Layout (the browser's file picker, its input outliving the menu, else `importLayout`)
