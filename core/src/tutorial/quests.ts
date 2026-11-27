@@ -12,8 +12,17 @@
  *  knows the Guide's launch by it. */
 export const TUTORIAL_NICKNAME = 'Guide';
 
+/** Every quest's id: the server's sightings name quests by these. */
+export const TUTORIAL_QUEST_IDS = [
+  'create-character',
+  'add-directory',
+  'launch-agent',
+  'edit-layout',
+] as const;
+export type TutorialQuestId = (typeof TUTORIAL_QUEST_IDS)[number];
+
 export interface TutorialQuest {
-  id: string;
+  id: TutorialQuestId;
   /** A few words, as the checklist lists it. */
   title: string;
   /** What the user does, in one line that stands on its own. */
@@ -55,4 +64,11 @@ export const TUTORIAL_QUESTS: readonly TutorialQuest[] = [
 
 export function tutorialQuest(id: string): TutorialQuest | undefined {
   return TUTORIAL_QUESTS.find((q) => q.id === id);
+}
+
+/** The quest a typed id names; every id names one. */
+export function questById(id: TutorialQuestId): TutorialQuest {
+  const quest = tutorialQuest(id);
+  if (!quest) throw new Error(`No tutorial quest "${id}"`);
+  return quest;
 }

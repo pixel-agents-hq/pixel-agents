@@ -19,7 +19,7 @@
 
 import type { ServerMessage, TutorialStatus } from '../../../core/src/messages.js';
 import type { SkillPackaging } from '../../../core/src/provider.js';
-import { tutorialQuest } from '../../../core/src/tutorial/quests.js';
+import { questById } from '../../../core/src/tutorial/quests.js';
 import type { AgentStateStore } from '../agentStateStore.js';
 import type { AgentMcpAccess } from '../mcp/officeMcp.js';
 import type { AgentLaunchOutcome } from '../mcp/officeOperations.js';
@@ -285,14 +285,8 @@ export class Tutorial {
       ...(you && opts.brief ? { brief: tutorialBrief(this.name) } : {}),
       finished: isTutorialFinished(run),
       quests: run.quests.map(({ id, state }) => {
-        const quest = tutorialQuest(id);
-        return {
-          id,
-          title: quest?.title ?? id,
-          goal: quest?.goal ?? '',
-          state,
-          forGuide: quest?.forGuide ?? '',
-        };
+        const { title, goal, forGuide } = questById(id);
+        return { id, title, goal, state, forGuide };
       }),
     };
   }

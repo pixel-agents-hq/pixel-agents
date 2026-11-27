@@ -6,6 +6,8 @@
  * layout change counts, in whatever order the user does them.
  */
 
+import type { TutorialQuestId } from '../../../core/src/tutorial/quests.js';
+
 /** The office's facts a quest is judged on. */
 export interface TutorialFacts {
   /** Every character's permanent id (the cast). */
@@ -20,8 +22,12 @@ export interface TutorialFacts {
 
 /** The quests `now` shows done, seen against the run's start (`from`);
  *  `guideId` is the Guide, whose own launch never counts. */
-export function questsSeen(from: TutorialFacts, now: TutorialFacts, guideId?: number): string[] {
-  const seen: string[] = [];
+export function questsSeen(
+  from: TutorialFacts,
+  now: TutorialFacts,
+  guideId?: number,
+): TutorialQuestId[] {
+  const seen: TutorialQuestId[] = [];
   const had = <T>(list: readonly T[]) => new Set(list);
 
   const characters = had(from.characterIds);

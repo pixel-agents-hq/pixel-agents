@@ -5,12 +5,12 @@
  */
 
 import type { TutorialQuestState } from '../../../core/src/messages.js';
-import { TUTORIAL_QUESTS } from '../../../core/src/tutorial/quests.js';
+import { TUTORIAL_QUESTS, type TutorialQuestId } from '../../../core/src/tutorial/quests.js';
 
 export interface TutorialRunState {
   /** The agent running it (the Guide). */
   agentId: number;
-  quests: ReadonlyArray<{ id: string; state: TutorialQuestState }>;
+  quests: ReadonlyArray<{ id: TutorialQuestId; state: TutorialQuestState }>;
 }
 
 /** No run: the tutorial is off (never started, quit, or its agent left). */
