@@ -104,31 +104,43 @@ export function buildDirectoryUnion(
   userDirectories: UserDirectory[],
   hostDirectories: HostDirectoryEntry[],
 ): Directory[] {
-  const byPath = new Map<string, Directory>();
+  // Insertion order is irrelevant here: the result is sorted below.
+  const rows = [...unionByPath(userDirectories, hostDirectories).values()];
+  return rows
+    .map((d) => ({ ...d, ...repoFacts(d.path) }))
+    .sort((a, b) => {
+      if (a.source !== b.source) return a.source === 'host' ? -1 : 1;
+      return a.name.localeCompare(b.name);
+    });
+}
+
+/** A stored user-defined Directory as the office sees it. */
+function userDirectory(user: UserDirectory): Directory {
+  return { ...user, source: 'user', ...repoFacts(user.path) };
+}
+
+/** The union's rule, without the repo facts: deduped by normalized path,
+ *  host rows first and a user entry overwriting a host one at the same path;
+ *  insertion order kept. */
+function unionByPath(
+  userDirectories: UserDirectory[],
+  hostDirectories: HostDirectoryEntry[],
+): Map<string, Omit<Directory, 'isRepo' | 'hasOrigin'>> {
+  const byPath = new Map<string, Omit<Directory, 'isRepo' | 'hasOrigin'>>();
   for (const host of hostDirectories) {
     // A host row has no settings of its own: its Worktrees take the defaults.
     byPath.set(normalizeDirectoryPath(host.path), {
       name: host.name,
       path: host.path,
       source: 'host',
-      ...repoFacts(host.path),
     });
   }
   // User entries are applied second, so they overwrite a host entry at the same
-  // path. Insertion order is irrelevant: the result is sorted below.
+  // path.
   for (const user of userDirectories) {
-    byPath.set(normalizeDirectoryPath(user.path), userDirectory(user));
+    byPath.set(normalizeDirectoryPath(user.path), { ...user, source: 'user' });
   }
-
-  return [...byPath.values()].sort((a, b) => {
-    if (a.source !== b.source) return a.source === 'host' ? -1 : 1;
-    return a.name.localeCompare(b.name);
-  });
-}
-
-/** A stored user-defined Directory as the office sees it. */
-function userDirectory(user: UserDirectory): Directory {
-  return { ...user, source: 'user', ...repoFacts(user.path) };
+  return byPath;
 }
 
 /** What the office needs to know about a Directory's repo: whether it is
@@ -150,14 +162,10 @@ export function listDirectories(hostDirectories: HostDirectoryEntry[]): Director
 export function listDirectoryLocations(
   hostDirectories: HostDirectoryEntry[],
 ): Array<{ name: string; path: string }> {
-  const byPath = new Map<string, { name: string; path: string }>();
-  for (const host of hostDirectories) {
-    byPath.set(normalizeDirectoryPath(host.path), { name: host.name, path: host.path });
-  }
-  for (const user of readConfig().directories) {
-    byPath.set(normalizeDirectoryPath(user.path), { name: user.name, path: user.path });
-  }
-  return [...byPath.values()];
+  return [...unionByPath(readConfig().directories, hostDirectories).values()].map((d) => ({
+    name: d.name,
+    path: d.path,
+  }));
 }
 
 /**
