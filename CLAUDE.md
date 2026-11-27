@@ -226,6 +226,7 @@ webview-ui/                          React 19 + Canvas UI (depends only on core/
       useUsageBarsShown.ts           Whether the bars are drawn: bridge on, account has plan limits
     signIn/                          The CLI sign-in in the office: signInStore, useCliSignIn
     conversations/                   ConversationList, sidebar, phone panel, search
+    worktrees/                       Worktrees in the office: worktreesStore, decision + list rules (pure), the new-worktree ask
     music/                           The office radio: composer (pure, seeded), moods, song codes, musicEngine, player UI
     mobile/                          The phone shell: MobileShell, MobileMenu, useMobileShell, edgeSwipe, keyboardViewport
     touch/                           touchPrimitives (findTouch, withinTapSlop), trackpad

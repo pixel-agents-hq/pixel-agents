@@ -82,6 +82,11 @@ import { UsageBars } from './usage/UsageBars.js';
 import { useUsageBarsShown } from './usage/useUsageBarsShown.js';
 import { useUsageBridge } from './usage/useUsageBridge.js';
 import { useNewWorktree } from './worktrees/useNewWorktree.js';
+import {
+  clearAgentCloseQuestion,
+  dismissWorktreeRejection,
+  useWorktrees,
+} from './worktrees/worktreesStore.js';
 
 // Game state lives outside React — updated imperatively by message handlers
 const officeStateRef = { current: null as OfficeState | null };
@@ -142,13 +147,6 @@ function App() {
     directoryRejection,
     directorySaved,
     directorySuggestions,
-    worktreeRejection,
-    dismissWorktreeRejection,
-    worktreesByDirectory,
-    worktreesCliName,
-    worktreeDecisionError,
-    agentCloseQuestion,
-    clearAgentCloseQuestion,
     agentDirectoryNames,
     lastSeenVersion,
     extensionVersion,
@@ -182,13 +180,14 @@ function App() {
   // The Layout editor's panel, kept on screen while it rolls shut.
   const editorPanel = usePresence(editor.isEditMode);
   const sidebar = useConversationSidebar(terminalAvailable, officeReadOnly);
+  const worktrees = useWorktrees();
   const worktreesListing = useMemo<WorktreesListing>(
     () => ({
-      byDirectory: worktreesByDirectory,
-      cliName: worktreesCliName,
-      error: worktreeDecisionError,
+      byDirectory: worktrees.byDirectory,
+      cliName: worktrees.cliName,
+      error: worktrees.decisionError,
     }),
-    [worktreesByDirectory, worktreesCliName, worktreeDecisionError],
+    [worktrees.byDirectory, worktrees.cliName, worktrees.decisionError],
   );
   const { hasSidebar } = sidebar;
   // The phone menu (recent conversations + Settings).
@@ -1052,21 +1051,21 @@ function App() {
         onSubmit={newWorktree.submit}
         onClose={newWorktree.close}
       />
-      <WorktreeRejectedModal rejection={worktreeRejection} onClose={dismissWorktreeRejection} />
+      <WorktreeRejectedModal rejection={worktrees.rejection} onClose={dismissWorktreeRejection} />
       {/* A Worktree its agent left with uncommitted changes: asked in every
           privileged office, both shells (read-only offices are never sent
           any, and the server refuses their answers). */}
       {!officeReadOnly && (
         <WorktreeDecisionDialog
-          worktreesByDirectory={worktreesByDirectory}
+          worktreesByDirectory={worktrees.byDirectory}
           directories={directories}
-          error={worktreeDecisionError}
+          error={worktrees.decisionError}
         />
       )}
       {/* This office's × on an agent with uncommitted Worktree files: asked
           before the agent is stopped. */}
       <CloseAgentQuestionDialog
-        question={agentCloseQuestion}
+        question={worktrees.closeQuestion}
         directories={directories}
         onDone={clearAgentCloseQuestion}
       />

@@ -1,4 +1,4 @@
-import type { WorktreeRejection } from '../hooks/useExtensionMessages.js';
+import type { WorktreeRejection } from '../worktrees/worktreesStore.js';
 import { Button } from './ui/Button.js';
 import { Modal } from './ui/Modal.js';
 
