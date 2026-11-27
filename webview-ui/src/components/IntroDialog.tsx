@@ -103,10 +103,11 @@ interface IntroDialogProps {
     rejected: { reason: string; seq: number } | null;
     onStart: (palette: number) => void;
   };
-  /** Settings → Replay the Intro: what is on now, the choices' boxes as they
-   *  start (a first run starts them all off). The usage bars box is offered
-   *  whether or not the bars are on, and unticking it turns them off. */
-  replay?: Record<IntroChoiceId, boolean>;
+  /** The choices' boxes as they start: what was on as the tour's asks
+   *  arrived (a first run: all off; Settings → Replay the Intro: the
+   *  machine's settings). The usage bars box is offered whether or not the
+   *  bars are on, and unticking it turns them off. */
+  startChoices?: Record<IntroChoiceId, boolean>;
   /** This tour was asked for (Settings → Replay the Intro), not the first
    *  run: it can be closed at any time (the x beside the greeter's name, Escape),
    *  and its greeter is one of the cast drawn at random. */
@@ -183,7 +184,7 @@ export function IntroDialog({
   onClose,
   escapeSuppressed,
   tutorial,
-  replay,
+  startChoices,
   replayed,
 }: IntroDialogProps) {
   const stackRef = useRef<HTMLDivElement>(null);
@@ -267,13 +268,13 @@ export function IntroDialog({
       : []),
   ].map((o) => ({ ...o, label: CHOICE_LABELS[o.id] }));
   const [choices, setChoices] = useState<Record<IntroChoiceId, boolean>>(
-    replay ?? { usage: false, hooks: false, mcp: false },
+    startChoices ?? { usage: false, hooks: false, mcp: false },
   );
   // Continue was pressed and its answers have not all settled: the step holds.
   const [applying, setApplying] = useState(false);
   // The usage bars this tour turned on (a revision turns only those back off).
   // (A replay owns the bars that were on: unticking them there means off.)
-  const usageByTour = useRef(replay?.usage === true);
+  const usageByTour = useRef(startChoices?.usage === true);
   const applyChoices = (): void => {
     setApplying(true);
     if (hooksAsk) onChoice(choices.hooks ? 'install' : 'never');

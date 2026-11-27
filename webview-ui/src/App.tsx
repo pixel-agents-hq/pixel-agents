@@ -337,7 +337,7 @@ function App() {
   const [introReplayed, setIntroReplayed] = useState(false);
   // What was on as the Intro's asks arrived (first run, Settings → Replay the
   // Intro): the choices' boxes start there.
-  const [introReplay, setIntroReplay] = useState<{
+  const [introStartChoices, setIntroStartChoices] = useState<{
     usage: boolean;
     hooks: boolean;
     mcp: boolean;
@@ -364,7 +364,7 @@ function App() {
     handleIntroClose();
     dismissOfficeMcpAsk();
     setIntroReplayed(false);
-    setIntroReplay(null);
+    setIntroStartChoices(null);
   }, [handleIntroClose, dismissOfficeMcpAsk]);
 
   // One provider today: the Intro's hooks box starts from the Claude row of
@@ -374,8 +374,8 @@ function App() {
   // a replay's: the machine's settings), so its Continue never turns off what
   // was on without being unticked. Set as its ask arrives, before the dialog
   // mounts (it reads them once).
-  if (introReplay === null && (consentRequest !== null || officeMcp.ask !== null)) {
-    setIntroReplay({
+  if (introStartChoices === null && (consentRequest !== null || officeMcp.ask !== null)) {
+    setIntroStartChoices({
       usage: usage.status?.installed === true,
       hooks: claudeHooksInstalled,
       mcp: officeMcp.status?.consent === 'granted',
@@ -926,7 +926,7 @@ function App() {
           onChoice={handleConsentChoice}
           onClose={handleTourClose}
           tutorial={tutorialSteps}
-          replay={introReplay ?? undefined}
+          startChoices={introStartChoices ?? undefined}
           replayed={introReplayed}
           escapeSuppressed={
             isSettingsOpen ||
