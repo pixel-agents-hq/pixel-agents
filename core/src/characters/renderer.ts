@@ -9,10 +9,11 @@
  * DOM-free: works on RGBA buffers, so it runs in tests and on the server as it does in the webview.
  */
 
+import { luminance } from '../assets/colorUtils.js';
 import { CHAR_FRAME_H } from '../assets/constants.js';
 import type { CharacterColor, CharacterPixelEdits } from '../characterProfiles.js';
 import { DEFAULT_COLORS } from './art/artColors.js';
-import { colorKey, hexLum, hexToRgb, lum, rgbHex, rgbToHsl, tintPixels } from './color.js';
+import { colorKey, hexLum, hexToRgb, rgbHex, rgbToHsl01, tintPixels } from './color.js';
 import { CLOTHES_COLOR_KEYS } from './repeatClothes.js';
 import { cellAt, isOpaque, SHEET_H, SHEET_W } from './sheet.js';
 import {
@@ -159,13 +160,13 @@ export class CharacterRenderer {
    * stop short of pushing highlights to white.
    */
   swatchValue(art: Art | null, hex: string, key: ColorKey): CharacterColor {
-    const [h, s, tl] = rgbToHsl(...hexToRgb(hex));
+    const [h, s, tl] = rgbToHsl01(...hexToRgb(hex));
     const src = this.source(art);
     const ls: number[] = [];
     if (src) {
       for (let i = 0; i < src.length; i += 4) {
         if (!isOpaque(src[i + 3])) continue;
-        const v = lum(src[i], src[i + 1], src[i + 2]);
+        const v = luminance(src[i], src[i + 1], src[i + 2]);
         if (v < SWATCH_FIT.glint) ls.push(v);
       }
     }
@@ -216,7 +217,7 @@ export class CharacterRenderer {
    * over its whole range, then hue and saturation nudged. Whole steps can miss by a shade.
    */
   hexValue(art: Art | null, hex: string, c: number): CharacterColor {
-    const [h0, s0] = rgbToHsl(...hexToRgb(hex));
+    const [h0, s0] = rgbToHsl01(...hexToRgb(hex));
     let best: CharacterColor = {
       h: Math.round(h0 * 360) % 360,
       s: Math.round(s0 * 100),
@@ -258,7 +259,7 @@ export class CharacterRenderer {
     const px = cv ? this.tint(art.path, src, cv, art.path) : src;
     let dark = 1;
     for (let i = 0; i < px.length; i += 4) {
-      if (isOpaque(px[i + 3])) dark = Math.min(dark, lum(px[i], px[i + 1], px[i + 2]));
+      if (isOpaque(px[i + 3])) dark = Math.min(dark, luminance(px[i], px[i + 1], px[i + 2]));
     }
     let r = 0;
     let g = 0;
@@ -266,7 +267,7 @@ export class CharacterRenderer {
     let k = 0;
     for (let i = 0; i < px.length; i += 4) {
       if (!isOpaque(px[i + 3])) continue;
-      const l = lum(px[i], px[i + 1], px[i + 2]);
+      const l = luminance(px[i], px[i + 1], px[i + 2]);
       if (l > dark && l < SWATCH_FIT.glint) {
         r += px[i];
         g += px[i + 1];
