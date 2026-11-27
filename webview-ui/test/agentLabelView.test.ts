@@ -15,6 +15,7 @@ import {
   agentLabelView,
   speechBubbleKind,
   speechBubbleShown,
+  waitsForInput,
 } from '../src/office/agentLabelView.js';
 
 const ALL_STATUSES: AgentLabelStatus[] = ['active', 'permissionRequest', 'waitingForInput', 'done'];
@@ -373,6 +374,15 @@ describe('agentLabelView: size and opacity', () => {
     expect(
       agentLabelView(DEFAULT_AGENT_LABEL, { ...SUB, characterName: 'Byte' }, HOVERED)?.parts,
     ).toEqual(['activity', 'branch']);
+  });
+});
+
+describe('waitsForInput: the glossary\'s Waiting for input', () => {
+  it('holds while the agent is idle on a question, never once a new turn starts', () => {
+    expect(waitsForInput({ isActive: false, waitingAwaitingInput: true })).toBe(true);
+    expect(waitsForInput({ isActive: true, waitingAwaitingInput: true })).toBe(false);
+    expect(waitsForInput({ isActive: false, waitingAwaitingInput: false })).toBe(false);
+    expect(waitsForInput({ isActive: false })).toBe(false);
   });
 });
 

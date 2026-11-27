@@ -15,6 +15,7 @@ import {
   PET_HIT_HEIGHT,
   WAITING_BUBBLE_DURATION_SEC,
 } from '../../constants.js';
+import { waitsForInput } from '../agentLabelView.js';
 import { contextUsedShare } from '../contextGauge.js';
 import {
   getAnimationFrames,
@@ -1276,7 +1277,7 @@ export class OfficeState {
   dismissBubble(id: number): void {
     const ch = this.characters.get(id);
     if (!ch) return;
-    if (ch.waitingAwaitingInput && !ch.isActive) ch.inputBubbleDismissed = true;
+    if (waitsForInput(ch)) ch.inputBubbleDismissed = true;
     if (!ch.bubbleType) return;
     if (ch.bubbleType === 'permission') {
       ch.bubbleType = null;
