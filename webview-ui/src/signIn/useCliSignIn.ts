@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState, useSyncExternalStore } from 'react';
 
 import type { CliSignInStatus } from '../../../core/src/messages.js';
+import { awaitingAnswer } from '../awaitingAnswer.js';
 import { isBrowserRuntime } from '../runtime.js';
 import { transport } from '../transport/index.js';
 import { isLoopbackHost, signInEntry, subscribeSignIn } from './signInStore.js';
@@ -59,7 +60,7 @@ export function useCliSignIn(providerId: string | undefined): CliSignInControls 
 
   return {
     status: entry.status,
-    pending: sentAtSeq !== null && entry.seq === sentAtSeq,
+    pending: awaitingAnswer(entry, sentAtSeq),
     onHost,
     check,
     start,

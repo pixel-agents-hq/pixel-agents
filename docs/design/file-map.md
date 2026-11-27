@@ -144,6 +144,7 @@ webview-ui/                          React 19 + Canvas UI (depends only on core/
       onReconnect.ts                 Every `connected` after the first (the reconnect resync's trigger)
       types.ts                       Re-exports MessageTransport from core
     runtime.ts                       isBrowserRuntime detection
+    awaitingAnswer.ts                awaitingAnswer: a store request not yet answered (usage, sign-in)
     browserMock.ts                   Standalone-browser asset fetch + message injection
     testHooks.ts                     window globals exposed for e2e (officeState, helpers)
     main.tsx                         React entry (StrictMode + createRoot)
