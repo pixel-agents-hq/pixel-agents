@@ -1,6 +1,8 @@
+import { pieceState } from '../../../core/src/furniture/pieceRules.js';
 import type { PcShell } from '../../../core/src/messages.js';
 import { pcShellName } from '../../../core/src/pcShells.js';
-import { MUGSHOT_CROP_SIDE_PX, MUGSHOT_RENDER_ZOOM, PC_SHELL_CARD_STATE } from '../constants.js';
+import { MUGSHOT_CROP_SIDE_PX, MUGSHOT_RENDER_ZOOM } from '../constants.js';
+import { getCatalogEntry } from '../office/layout/furnitureCatalog.js';
 import type { CardVariant, CloseMode } from './cardBar.js';
 import { CARD_VARIANT, CLOSE_MODE } from './cardStyles.js';
 import { PieceSprite } from './PieceSprite.js';
@@ -31,6 +33,12 @@ export function PcShellCard({
   onClose,
 }: PcShellCardProps) {
   const name = pcShellName(shell);
+  // The furniture as its own state rules draw it with this shell open (a PC: on).
+  const state = pieceState(getCatalogEntry(shell.furnitureType)?.interactive, {
+    agentAtWork: null,
+    agentSeated: null,
+    panelInUse: { name },
+  });
   const side = MUGSHOT_CROP_SIDE_PX * MUGSHOT_RENDER_ZOOM;
   return (
     <div
@@ -49,7 +57,7 @@ export function PcShellCard({
         >
           {name}
         </span>
-        <PieceSprite type={shell.furnitureType} state={PC_SHELL_CARD_STATE} />
+        <PieceSprite type={shell.furnitureType} state={state ?? undefined} />
       </span>
       <div className="flex flex-col items-center shrink-0">
         <Button
