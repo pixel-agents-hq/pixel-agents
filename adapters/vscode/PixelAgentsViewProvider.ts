@@ -12,6 +12,10 @@ import type { HookProvider } from '../../core/src/provider.js';
 import {
   type AdapterSettingEffects,
   handleAdapterSettingMessage,
+  KEY_GHOST_HEADLESS_AGENTS,
+  KEY_LAST_SEEN_VERSION,
+  KEY_SHOW_AREAS,
+  KEY_WATCH_ALL_SESSIONS,
   permissionModeOf,
   settingsSnapshot,
 } from '../../server/src/adapterSettings.js';
@@ -50,6 +54,7 @@ import {
   directoryAt,
   handleDirectoryClientMessage,
   type HostDirectoryEntry,
+  KEY_SHOW_HOST_DIRECTORIES,
   listDirectories,
   listDirectoryLocations,
 } from '../../server/src/directories.js';
@@ -101,11 +106,6 @@ import {
 import {
   CONFIG_KEY_AUTO_SHOW_PANEL,
   CONFIG_KEY_AUTO_SPAWN_AGENT,
-  GLOBAL_KEY_GHOST_HEADLESS_AGENTS,
-  GLOBAL_KEY_LAST_SEEN_VERSION,
-  GLOBAL_KEY_SHOW_AREAS,
-  GLOBAL_KEY_SHOW_HOST_DIRECTORIES,
-  GLOBAL_KEY_WATCH_ALL_SESSIONS,
   LAYOUT_REVISION_KEY,
 } from './constants.js';
 import { workspaceDirectories } from './hostDirectories.js';
@@ -441,7 +441,7 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
    *  -- launches still name agents from every workspace folder, so their labels
    *  and Area mappings don't depend on the setting. */
   private shownHostDirectories(): HostDirectoryEntry[] {
-    return this.adapter.getSetting<boolean>(GLOBAL_KEY_SHOW_HOST_DIRECTORIES, false)
+    return this.adapter.getSetting<boolean>(KEY_SHOW_HOST_DIRECTORIES, false)
       ? this.hostDirectories()
       : [];
   }
@@ -798,9 +798,9 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
         // An editor save over an agent's edit takes away what its undo would restore.
         this.mcp.layoutSaved();
       } else if (message.type === 'setLastSeenVersion') {
-        this.adapter.setSetting(GLOBAL_KEY_LAST_SEEN_VERSION, message.version as string);
+        this.adapter.setSetting(KEY_LAST_SEEN_VERSION, message.version as string);
       } else if (message.type === 'setGhostHeadlessAgents') {
-        this.adapter.setSetting(GLOBAL_KEY_GHOST_HEADLESS_AGENTS, message.enabled);
+        this.adapter.setSetting(KEY_GHOST_HEADLESS_AGENTS, message.enabled);
       } else if (message.type === 'setHooksEnabled') {
         // The provider id is echoed by the webview, never originated; an
         // unknown id names nothing to install into, so it is dropped like a
@@ -835,7 +835,7 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
         replayIntroAsks(hookProviders, this.mcp, (m) => this.sendOrBuffer(m));
       } else if (message.type === 'setShowAreas') {
         const enabled = message.enabled as boolean;
-        this.adapter.setSetting(GLOBAL_KEY_SHOW_AREAS, enabled);
+        this.adapter.setSetting(KEY_SHOW_AREAS, enabled);
       } else if (
         message.type === 'saveDirectory' ||
         message.type === 'removeDirectory' ||
@@ -855,7 +855,7 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
         });
       } else if (message.type === 'setShowHostDirectories') {
         if (typeof message.enabled === 'boolean') {
-          this.adapter.setSetting(GLOBAL_KEY_SHOW_HOST_DIRECTORIES, message.enabled);
+          this.adapter.setSetting(KEY_SHOW_HOST_DIRECTORIES, message.enabled);
           this.sendDirectories();
         }
       } else if (message.type === 'saveAreaMappings') {
@@ -867,7 +867,7 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
         this.mcp.layoutSaved();
       } else if (message.type === 'setWatchAllSessions') {
         const enabled = message.enabled as boolean;
-        this.adapter.setSetting(GLOBAL_KEY_WATCH_ALL_SESSIONS, enabled);
+        this.adapter.setSetting(KEY_WATCH_ALL_SESSIONS, enabled);
         this.runtime.watchAllSessions.current = enabled;
         if (enabled) {
           // Clear only toggle-specific dismissals so global agents can be re-adopted
