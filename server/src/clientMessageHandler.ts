@@ -3,10 +3,8 @@ import type { Directory } from '../../core/src/messages.js';
 import { rosterPick } from '../../core/src/paletteUtils.js';
 import type { HookProvider } from '../../core/src/provider.js';
 import {
+  type AdapterSettingEffects,
   handleAdapterSettingMessage,
-  KEY_GHOST_HEADLESS_AGENTS,
-  KEY_LAST_SEEN_VERSION,
-  KEY_SHOW_AREAS,
   KEY_UPLOAD_DIRECTORY,
   KEY_WATCH_ALL_SESSIONS,
   settingsSnapshot,
@@ -253,6 +251,15 @@ export function handleClientMessage(
     return;
   }
 
+  // The settings messages, shared with the VS Code provider (adapterSettings.ts).
+  // Every office shows (and, for the Permission mode, launches with) what is
+  // stored, so every office hears of a change; a refusal's answer is the sender's.
+  const settingEffects: AdapterSettingEffects = {
+    broadcast: (m) => store.broadcast({ ...m }),
+    reply: (m) => send({ ...m }),
+  };
+  if (handleAdapterSettingMessage(msg, adapter, settingEffects)) return;
+
   switch (msg.type) {
     case 'webviewReady':
       handleWebviewReady(send, ctx);
@@ -457,27 +464,6 @@ export function handleClientMessage(
       }
       break;
 
-    case 'setSoundEnabled':
-    case 'setSound':
-    case 'setAgentLabel':
-    case 'setPermissionMode':
-      // Shared with the VS Code provider (adapterSettings.ts). Every office
-      // shows (and, for the Permission mode, launches with) what is stored, so
-      // every office hears of a change; a refusal's answer is the sender's.
-      handleAdapterSettingMessage(msg, adapter, {
-        broadcast: (m) => store.broadcast({ ...m }),
-        reply: (m) => send({ ...m }),
-      });
-      break;
-
-    case 'setLastSeenVersion':
-      adapter?.setSetting(KEY_LAST_SEEN_VERSION, msg.version as string);
-      break;
-
-    case 'setGhostHeadlessAgents':
-      adapter?.setSetting(KEY_GHOST_HEADLESS_AGENTS, msg.enabled);
-      break;
-
     case 'setWatchAllSessions': {
       const enabled = msg.enabled as boolean;
       adapter?.setSetting(KEY_WATCH_ALL_SESSIONS, enabled);
@@ -563,12 +549,6 @@ export function handleClientMessage(
       writeConfig(cfg);
       // Mappings an agent's edit wrote, changed by hand: its undo no longer applies.
       ctx.officeMcp?.layoutSaved();
-      break;
-    }
-
-    case 'setShowAreas': {
-      const enabled = msg.enabled as boolean;
-      adapter?.setSetting(KEY_SHOW_AREAS, enabled);
       break;
     }
 
