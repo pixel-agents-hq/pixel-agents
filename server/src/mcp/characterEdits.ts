@@ -50,6 +50,7 @@ import {
   type CharacterOp,
   type EditDirectory,
   type EditedCharacter,
+  sameIndices,
 } from './characterEditOps.js';
 
 export interface CharacterEditsDeps {
@@ -187,7 +188,7 @@ export function createCharacterEdits(deps: CharacterEditsDeps): CharacterEdits {
     const changes: DirectoryDefaultsChange[] = [];
     for (const [path, now] of after) {
       const was = before.get(path)?.characters ?? [];
-      if (!sameList(was, now.characters)) {
+      if (!sameIndices(was, now.characters)) {
         changes.push({ path, name: now.name, before: was, after: now.characters });
       }
     }
@@ -219,7 +220,7 @@ export function createCharacterEdits(deps: CharacterEditsDeps): CharacterEdits {
     const now = defaultsByPath();
     for (const d of top.directories) {
       const current = now.get(d.path);
-      if (!current || !sameList(current.characters, d.after)) return null;
+      if (!current || !sameIndices(current.characters, d.after)) return null;
     }
     return top;
   }
@@ -432,8 +433,4 @@ function editSummary(
 /** Two rosters hold the same characters, field for field (key order aside). */
 function sameRoster(a: readonly CharacterProfile[], b: readonly CharacterProfile[]): boolean {
   return a === b || canonicalJson(a) === canonicalJson(b);
-}
-
-function sameList(a: readonly number[], b: readonly number[]): boolean {
-  return a.length === b.length && a.every((v, i) => v === b[i]);
 }
