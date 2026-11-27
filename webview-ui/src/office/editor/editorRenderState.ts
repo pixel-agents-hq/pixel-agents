@@ -1,6 +1,6 @@
 import { GHOST_BORDER_NO_HOVER_TILE } from '../../constants.js';
 import { getColorizedSprite } from '../colorize.js';
-import type { EditorRenderState, GhostSprite } from '../engine/renderer.js';
+import type { EditorRenderState, GhostSprite } from '../engine/editorOverlay.js';
 import { getCatalogEntry, isRotatable } from '../layout/furnitureCatalog.js';
 import type { OfficeLayout, PlacedFurniture, SpriteData } from '../types.js';
 import { EditTool } from '../types.js';
