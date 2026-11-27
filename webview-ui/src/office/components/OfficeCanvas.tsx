@@ -691,10 +691,8 @@ export function OfficeCanvas({
       });
       if (piece) {
         if (piece.click) onPieceClick?.(piece.click, piece.uid);
-        officeState.selectedAgentId = null;
-        officeState.cameraFollowId = null;
         // The camera centres on it, as it does on a clicked character.
-        officeState.cameraPieceUid = piece.uid;
+        officeState.followPiece(piece.uid);
         return;
       }
 
