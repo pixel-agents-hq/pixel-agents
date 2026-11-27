@@ -423,21 +423,21 @@ export function processTranscriptLine(
               agent.activeToolIds.delete(completedToolId);
               agent.activeToolStatuses.delete(completedToolId);
               agent.activeToolNames.delete(completedToolId);
-              // Send agentToolDone when hooks are off, or for Task/Agent tools
-              // (which always use JSONL path for consistent sub-agent lifecycle).
-              const isCompletedAgentTool =
-                completedToolName === 'Task' || completedToolName === 'Agent';
-              const useJsonlToolEvents = agent.hookDelivered && hasInlineTeammates(agentId, agents);
-              if (!agent.hookDelivered || useJsonlToolEvents || isCompletedAgentTool) {
-                const toolId = completedToolId;
-                setTimeout(() => {
-                  agents.broadcast({
-                    type: 'agentToolDone',
-                    id: agentId,
-                    toolId,
-                  });
-                }, TOOL_DONE_DELAY_MS);
-              }
+              // Always announced, hooks flowing or not. Hooks announce a tool
+              // under an id of their own, but an office that connected while
+              // the tool ran was replayed it under THIS id (the only one the
+              // server keeps, `resendAgentActivity`) and hears of its end
+              // only here: skipped, the tool stayed live there for the rest
+              // of the turn, and amber where it was a permission wait. An
+              // office that never held this id ignores the message.
+              const toolId = completedToolId;
+              setTimeout(() => {
+                agents.broadcast({
+                  type: 'agentToolDone',
+                  id: agentId,
+                  toolId,
+                });
+              }, TOOL_DONE_DELAY_MS);
             }
           }
           // All tools completed — allow text-idle timer as fallback
