@@ -1589,15 +1589,15 @@ test.describe('Hooks ON / lifecycle', () => {
     // Read whatever the fixture default is, then flip it. The persistence
     // assertion is about the FLIPPED state surviving a reload, not about the
     // initial default value.
-    const initial = await getSettingChecked(frame, 'Done');
+    const initial = await getSettingChecked(frame, 'Turn Is Done');
     const initialGhost = await getSettingChecked(frame, 'Display Headless as Ghosts');
-    narrator.step('flipping the "Done" label switch + "Display Headless as Ghosts" in Settings');
+    narrator.step('flipping the "Turn Is Done" label switch + "Display Headless as Ghosts" in Settings');
     await setSettings(frame, {
       // The seeded baseline rests in every status: flip Done alone.
       labelsAtRest: initial ? ['Active', 'Permission Request', 'Waiting for Input'] : true,
       ghostHeadlessAgents: !initialGhost,
     });
-    expect(await getSettingChecked(frame, 'Done')).toBe(!initial);
+    expect(await getSettingChecked(frame, 'Turn Is Done')).toBe(!initial);
     expect(await getSettingChecked(frame, 'Display Headless as Ghosts')).toBe(!initialGhost);
     narrator.check('both toggles are now flipped');
 
@@ -1610,7 +1610,7 @@ test.describe('Hooks ON / lifecycle', () => {
 
     // After settingsLoaded re-hydrates, the toggle must still be in the
     // flipped state — not back to the fixture default.
-    expect(await getSettingChecked(frame, 'Done')).toBe(!initial);
+    expect(await getSettingChecked(frame, 'Turn Is Done')).toBe(!initial);
     expect(await getSettingChecked(frame, 'Display Headless as Ghosts')).toBe(!initialGhost);
     narrator.check('flipped state survives the reload — persisted through config.json');
   });

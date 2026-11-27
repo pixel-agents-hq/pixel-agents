@@ -30,7 +30,7 @@ export interface WebviewSettings {
   labelSize?: 'Small' | 'Normal' | 'Large';
   /** Settings → Agents → Labels: Resting Opacity. */
   restingOpacity?: '50%' | '75%' | '100%';
-  /** Settings → Agents → Labels: Permission Bubble (the "…" speech bubble). */
+  /** Settings → Agents → Labels: Show Permission Bubble (the "…" speech bubble). */
   permissionBubble?: boolean;
   ghostHeadlessAgents?: boolean;
   debugView?: boolean;
@@ -56,8 +56,8 @@ export const PERMISSION_MODE_OPTION: Readonly<Record<PermissionModeSetting, stri
 /** Settings row name of standalone's host-Directory switch. */
 export const SHOW_START_DIRECTORY_LABEL = 'Show Start Directory';
 
-/** The Agent Labels page's switches: the statuses an agent's resting label
- *  stays up in, by row name. */
+/** The statuses an agent's resting label can stay up in, as the Agent Labels
+ *  page's Preview Status names them. */
 export const LABEL_STATUS_ROWS = [
   'Active',
   'Permission Request',
@@ -65,6 +65,17 @@ export const LABEL_STATUS_ROWS = [
   'Done',
 ] as const;
 export type LabelStatusRow = (typeof LABEL_STATUS_ROWS)[number];
+
+/** Each status's switch under "Show agent labels when:", by row name. */
+export const LABEL_STATUS_ROW_NAME: Readonly<Record<LabelStatusRow, string>> = {
+  Active: 'Agent Is Working',
+  'Permission Request': 'Waiting for Permission',
+  'Waiting for Input': 'Waiting for Input',
+  Done: 'Turn Is Done',
+};
+
+/** Settings row name of the permission request's speech bubble switch. */
+export const PERMISSION_BUBBLE_LABEL = 'Show Permission Bubble';
 
 /** The Agent Labels page's part checkboxes, by name (each form's row has all seven). */
 export const LABEL_PART_NAMES = [
@@ -633,9 +644,10 @@ export const SETTING_CATEGORY: Readonly<Record<string, SettingsCategoryId>> = {
   'Sound Notifications': 'sound',
   'Chime Volume': 'sound',
   'Turn Done': 'sound',
-  // 'Waiting for Input' and 'Permission Request' name both a sound moment's
-  // switch (Sound) and an agent label status's (Agents → Labels): listed once,
-  // under Labels; specs reach the sound moments' switches on the Sound page itself.
+  // 'Waiting for Input' names both a sound moment's switch (Sound) and an
+  // agent label status's (Agents → Labels): listed once, under Labels; specs
+  // reach the sound moments' switches on the Sound page itself.
+  'Permission Request': 'sound',
   'Music Player': 'sound',
   'Show Areas': 'general',
   'Watch All Sessions': 'general',
@@ -644,11 +656,11 @@ export const SETTING_CATEGORY: Readonly<Record<string, SettingsCategoryId>> = {
   [SHOW_START_DIRECTORY_LABEL]: 'general',
   'Show Workspace Folders': 'general',
   'Save Sent Files To': 'agents',
-  Active: 'agent-labels',
-  'Permission Request': 'agent-labels',
+  'Agent Is Working': 'agent-labels',
+  'Waiting for Permission': 'agent-labels',
   'Waiting for Input': 'agent-labels',
-  Done: 'agent-labels',
-  'Permission Bubble': 'agent-labels',
+  'Turn Is Done': 'agent-labels',
+  [PERMISSION_BUBBLE_LABEL]: 'agent-labels',
   'Resting Parts': 'agent-labels',
   'Hovered Parts': 'agent-labels',
   'Label Size': 'agent-labels',
@@ -913,7 +925,7 @@ export async function setSettings(frame: WebviewSurface, settings: WebviewSettin
     for (const row of LABEL_STATUS_ROWS) {
       await setSwitch(
         window,
-        row,
+        LABEL_STATUS_ROW_NAME[row],
         shown === true || (shown !== false && shown.includes(row)),
         'agent-labels',
       );
@@ -928,7 +940,7 @@ export async function setSettings(frame: WebviewSurface, settings: WebviewSettin
   if (settings.labelSize) await setChoice(window, 'Label Size', settings.labelSize);
   if (settings.restingOpacity) await setChoice(window, 'Resting Opacity', settings.restingOpacity);
   if (settings.permissionBubble !== undefined) {
-    await setSwitch(window, 'Permission Bubble', settings.permissionBubble);
+    await setSwitch(window, PERMISSION_BUBBLE_LABEL, settings.permissionBubble);
   }
   if (settings.ghostHeadlessAgents !== undefined) {
     await setSwitch(window, 'Display Headless as Ghosts', settings.ghostHeadlessAgents);

@@ -4,9 +4,12 @@ import { expect, test } from '../../fixtures/standalone';
 import {
   isSwitchOn,
   LABEL_PART_NAMES,
+  LABEL_STATUS_ROW_NAME,
   LABEL_STATUS_ROWS,
+  type LabelStatusRow,
   openSettings,
   openSettingsCategory,
+  PERMISSION_BUBBLE_LABEL,
   setSettings,
   settingsRow,
   settingsSwitch,
@@ -21,8 +24,8 @@ import {
  */
 
 /** Switch the resting label on or off in a status, on the open Agent Labels page. */
-async function restIn(page: Locator, status: string, on: boolean): Promise<void> {
-  const toggle = settingsSwitch(page, status);
+async function restIn(page: Locator, status: LabelStatusRow, on: boolean): Promise<void> {
+  const toggle = settingsSwitch(page, LABEL_STATUS_ROW_NAME[status]);
   if ((await isSwitchOn(toggle)) !== on) await toggle.click();
   await expect(toggle).toHaveAttribute('aria-checked', String(on));
 }
@@ -42,8 +45,8 @@ const PHONE = { width: 390, height: 844 };
 
 /** Every row of the Agent Labels page, top to bottom. */
 const LABEL_ROWS = [
-  ...LABEL_STATUS_ROWS,
-  'Permission Bubble',
+  ...LABEL_STATUS_ROWS.map((status) => LABEL_STATUS_ROW_NAME[status]),
+  PERMISSION_BUBBLE_LABEL,
   'Resting Parts',
   'Hovered Parts',
   'Label Size',
@@ -62,6 +65,28 @@ test.describe('Standalone / Agent Labels page', () => {
     await expect(labels.getByRole('heading', { name: 'Agent Labels', exact: true })).toBeVisible();
     await expect(labels.getByTestId('agent-label-preview')).toHaveCount(1);
     for (const name of LABEL_ROWS) await expect(settingsRow(labels, name)).toHaveCount(1);
+
+    // The four statuses are the cases of one line, set in under it: a name
+    // and a switch each, nothing more.
+    const statuses = labels.getByRole('group', { name: 'Show agent labels when:', exact: true });
+    await expect(statuses).toBeVisible();
+    const cases = LABEL_STATUS_ROWS.map((status) => LABEL_STATUS_ROW_NAME[status]);
+    expect(
+      await statuses
+        .locator('[data-testid="settings-row"]')
+        .evaluateAll((rows) => rows.map((row) => row.getAttribute('data-name'))),
+    ).toEqual(cases);
+    for (const name of cases) {
+      const row = settingsRow(statuses, name);
+      await expect(row).toHaveText(name);
+      const inset = await row.evaluate(
+        (el, page) => el.getBoundingClientRect().left - page!.getBoundingClientRect().left,
+        await labels.elementHandle(),
+      );
+      expect(inset).toBeGreaterThan(0);
+    }
+    // The bubble's switch follows the group, at the page's edge.
+    await expect(statuses.locator(`[data-name="${PERMISSION_BUBBLE_LABEL}"]`)).toHaveCount(0);
 
     const agents = await openSettingsCategory(window, 'agents');
     await expect(settingsRow(agents, 'Permission Mode')).toBeVisible();
@@ -136,7 +161,7 @@ test.describe('Standalone / agent label preview', () => {
     const labels = await openSettings(page, 'agent-labels');
     const resting = sample(labels, 'resting');
     const hovered = sample(labels, 'hovered');
-    for (const status of ['Active', 'Permission Request', 'Done']) {
+    for (const status of ['Active', 'Permission Request', 'Done'] as const) {
       await restIn(labels, status, true);
     }
 
@@ -178,7 +203,7 @@ test.describe('Standalone / agent label preview', () => {
 });
 
 test.describe('Standalone / agent label preview, permission bubble', () => {
-  test('in a Permission request the samples show the "…" speech bubble only while Permission Bubble is on @area:standalone', async ({
+  test('in a Permission request the samples show the "…" speech bubble only while Show Permission Bubble is on @area:standalone', async ({
     page,
     standalone,
   }) => {
@@ -189,7 +214,7 @@ test.describe('Standalone / agent label preview, permission bubble', () => {
     const bubbles = labels.locator(
       '[data-testid="agent-label-preview-bubble"][data-bubble="permission"]',
     );
-    const toggle = settingsSwitch(labels, 'Permission Bubble');
+    const toggle = settingsSwitch(labels, PERMISSION_BUBBLE_LABEL);
     await expect(toggle).toHaveAttribute('aria-checked', 'true');
     await expect(bubbles).toHaveCount(2);
 
@@ -337,7 +362,7 @@ async function expectFixedSize(labels: Locator): Promise<void> {
     await chooseSize(labels, size);
     await same(`size ${size}`);
   }
-  const bubble = settingsSwitch(labels, 'Permission Bubble');
+  const bubble = settingsSwitch(labels, PERMISSION_BUBBLE_LABEL);
   await bubble.click();
   await expect(bubble).toHaveAttribute('aria-checked', 'false');
   await same('the permission bubble off');

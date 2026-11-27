@@ -15,7 +15,7 @@ import {
   DEFAULT_AGENT_LABEL,
 } from '../../../../core/src/agentLabelSetting.js';
 import { Checkbox } from '../../components/ui/Checkbox.js';
-import { ActionRow, ChoiceRow, SettingRow, SwitchRow } from '../rows.js';
+import { ActionRow, ChoiceRow, SettingRow, SubRows, SwitchRow } from '../rows.js';
 import type { SettingsPageProps } from '../settingsEnv.js';
 import { AgentLabelPreview } from './AgentLabelPreview.js';
 
@@ -26,15 +26,16 @@ export interface AgentLabelEnv {
   change: (next: AgentLabelSetting) => void;
 }
 
-/** Each status's switch: its row name and what it means. */
-const STATUS_ROWS: Record<AgentLabelStatus, { name: string; description: string }> = {
-  active: { name: 'Active', description: 'While it works on its turn.' },
-  permissionRequest: {
-    name: 'Permission Request',
-    description: 'While it waits for you to approve a tool.',
-  },
-  waitingForInput: { name: 'Waiting for Input', description: 'While it waits for your reply.' },
-  done: { name: 'Done', description: 'Once its turn is over, and before its first one.' },
+/** The line the statuses' switches sit under, each a case of it. */
+const STATUS_ROWS_TITLE = 'Show agent labels when:';
+
+/** Each status's switch, named as a case of `STATUS_ROWS_TITLE` (done is
+ *  also an agent that has not had a turn yet). */
+const STATUS_ROWS: Record<AgentLabelStatus, string> = {
+  active: 'Agent Is Working',
+  permissionRequest: 'Waiting for Permission',
+  waitingForInput: 'Waiting for Input',
+  done: 'Turn Is Done',
 };
 
 /** Each part's checkbox label, in `AGENT_LABEL_PARTS` order. */
@@ -65,9 +66,9 @@ function toggled<T>(order: readonly T[], values: readonly T[], value: T, on: boo
 
 /**
  * Agents → Labels, the Agent Labels page: in which statuses an agent's short
- * resting label stays over its character (all off: no label until the
- * character is hovered or selected), whether the permission request's speech
- * bubble shows, the parts of each form, the size and how faint a resting
+ * resting label stays over its character (the switches under "Show agent
+ * labels when:"; all off: no label until the character is hovered or
+ * selected), whether the permission request's speech bubble shows, the parts of each form, the size and how faint a resting
  * label is. A hovered or selected label is always opaque.
  */
 export function AgentLabelsPage({ env }: SettingsPageProps) {
@@ -85,21 +86,18 @@ export function AgentLabelsPage({ env }: SettingsPageProps) {
   return (
     <>
       <AgentLabelPreview setting={label.setting} />
-      <p className="m-0 px-12 pt-8 pb-4 text-sm text-text-muted leading-tight">
-        The label over each character. At rest it shows in the statuses switched on, faint; hovered
-        or selected, it shows in full. Sub-agents&apos; labels follow only the size.
-      </p>
-      {AGENT_LABEL_STATUSES.map((status) => (
-        <SwitchRow
-          key={status}
-          name={STATUS_ROWS[status].name}
-          description={STATUS_ROWS[status].description}
-          checked={statuses.includes(status)}
-          onChange={(on) => setShown(status, on)}
-        />
-      ))}
+      <SubRows title={STATUS_ROWS_TITLE}>
+        {AGENT_LABEL_STATUSES.map((status) => (
+          <SwitchRow
+            key={status}
+            name={STATUS_ROWS[status]}
+            checked={statuses.includes(status)}
+            onChange={(on) => setShown(status, on)}
+          />
+        ))}
+      </SubRows>
       <SwitchRow
-        name="Permission Bubble"
+        name="Show Permission Bubble"
         description="The “…” speech bubble over an agent that asks for permission."
         checked={setting.permissionBubble}
         onChange={(permissionBubble) => label.change({ ...setting, permissionBubble })}
