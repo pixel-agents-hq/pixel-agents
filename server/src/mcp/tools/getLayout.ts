@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import {
+  areaLabelsText,
   findArea,
   FURNITURE_CATEGORY_IDS,
   furnitureItems,
@@ -55,7 +56,7 @@ export const getLayout = defineTool({
     if (area !== undefined) {
       const found = findArea(snapshot.layout, area);
       if (!found) {
-        const known = (snapshot.layout.areas ?? []).map((a) => `"${a.label}"`).join(', ');
+        const known = areaLabelsText(snapshot.layout);
         return refuse(
           `No Area "${area}". ${known ? `Areas: ${known}.` : 'The layout has no Areas.'}`,
         );

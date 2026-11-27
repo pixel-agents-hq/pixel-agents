@@ -40,6 +40,11 @@ export const FURNITURE_CATEGORY_IDS = FURNITURE_CATEGORIES.map((c) => c.id) as [
 /** The highest floor pattern a tile can hold (TileType FLOOR_1..FLOOR_9). */
 export const MAX_FLOOR_PATTERN = TileType.FLOOR_9;
 
+/** How many floor patterns edit_layout and list_catalog offer: the loaded ones, at most MAX_FLOOR_PATTERN. */
+export function floorPatternCount(loaded: number): number {
+  return Math.min(loaded, MAX_FLOOR_PATTERN);
+}
+
 // ── Map characters ───────────────────────────────────────────
 
 const WALL_CHAR = '#';
@@ -103,6 +108,11 @@ export function colorName(hex: string): string | null {
 export function findArea(layout: OfficeLayout, label: string): string | null {
   const wanted = label.trim().toLowerCase();
   return (layout.areas ?? []).find((a) => a.label.toLowerCase() === wanted)?.label ?? null;
+}
+
+/** The layout's Area labels, quoted and comma-separated ('' when it has none). */
+export function areaLabelsText(layout: OfficeLayout): string {
+  return (layout.areas ?? []).map((a) => `"${a.label}"`).join(', ');
 }
 
 /** The tiles labelled with an Area, as their bounding box and count (null box when none). */
@@ -201,7 +211,7 @@ function intersection(a: TileRect, b: TileRect): TileRect | null {
 // ── Furniture ────────────────────────────────────────────────
 
 /** A placed item's on/off state, when its type has an on/off counterpart. */
-function stateOf(catalog: FurnitureCatalog, type: string): 'on' | 'off' | null {
+export function furnitureState(catalog: FurnitureCatalog, type: string): 'on' | 'off' | null {
   if (catalog.offToOn.has(type)) return 'off';
   if (catalog.stateGroups.has(type)) return 'on';
   return null;
@@ -274,7 +284,7 @@ export function furnitureItems(
       row: item.row,
       footprint,
       orientation: catalog && entry ? orientationOf(catalog, entry) : null,
-      state: catalog ? stateOf(catalog, item.type) : null,
+      state: catalog ? furnitureState(catalog, item.type) : null,
       color: item.color ?? null,
       area,
       ...(entry ? {} : { unknown_type: true }),
@@ -401,7 +411,7 @@ export function catalogListing(
         .filter((e) => category === undefined || e.category === category)
         .map((e) => catalogGroup(catalog, e))
     : [];
-  const floorPatterns = Math.min(assets.floorPatterns, MAX_FLOOR_PATTERN);
+  const floorPatterns = floorPatternCount(assets.floorPatterns);
   return {
     furniture,
     categories: catalog
