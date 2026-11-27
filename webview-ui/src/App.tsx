@@ -1167,6 +1167,14 @@ function App() {
               ghostHeadlessAgents: officeRunsTerminals(terminalAvailable)
                 ? { on: ghostHeadlessAgents, toggle: handleToggleGhostHeadlessAgents }
                 : null,
+              showHostDirectories: {
+                on: showHostDirectories,
+                toggle: () => {
+                  const newVal = !showHostDirectories;
+                  setShowHostDirectories(newVal);
+                  transport.send({ type: 'setShowHostDirectories', enabled: newVal });
+                },
+              },
             },
             agents: {
               permissionMode: {
@@ -1175,14 +1183,6 @@ function App() {
                 choose: (mode) => {
                   setPermissionMode(mode);
                   transport.send({ type: 'setPermissionMode', mode });
-                },
-              },
-              showHostDirectories: {
-                on: showHostDirectories,
-                toggle: () => {
-                  const newVal = !showHostDirectories;
-                  setShowHostDirectories(newVal);
-                  transport.send({ type: 'setShowHostDirectories', enabled: newVal });
                 },
               },
               uploadDirectory: terminalAvailable ? uploadDirectory : null,

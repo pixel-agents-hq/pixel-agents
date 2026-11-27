@@ -302,10 +302,10 @@ This section is auto-generated. Do not edit between the markers; CI fails on dri
 - `e2e/standalone/pc-shells.spec.ts:114` — hover, the Directory selector, a shell that echoes, its card and lit PC, and × (Standalone / PC shells)
 - `e2e/standalone/pc-shells.spec.ts:212` — deleting a PC closes its idle shell with no question (Standalone / PC shells)
 - `e2e/standalone/settings.spec.ts:87` — each category opens its page; Settings opens on General, then on the category left open (Standalone / Settings window)
-- `e2e/standalone/settings.spec.ts:155` — a switch changed in the window takes effect in the office at once (Standalone / Settings window)
-- `e2e/standalone/settings.spec.ts:178` — the chime has a volume and a switch per moment, shown only while Sound Notifications is on, kept across a reload (Standalone / Settings window)
-- `e2e/standalone/settings.spec.ts:240` — a switch that grants something turns on at once, its terms behind Read more, and moves only when the server says (Standalone / Settings window)
-- `e2e/standalone/settings.spec.ts:280` — Usage Bars turns on at once, its terms behind Read more (Standalone / Settings window)
+- `e2e/standalone/settings.spec.ts:164` — a switch changed in the window takes effect in the office at once (Standalone / Settings window)
+- `e2e/standalone/settings.spec.ts:187` — the chime has a volume and a switch per moment, shown only while Sound Notifications is on, kept across a reload (Standalone / Settings window)
+- `e2e/standalone/settings.spec.ts:249` — a switch that grants something turns on at once, its terms behind Read more, and moves only when the server says (Standalone / Settings window)
+- `e2e/standalone/settings.spec.ts:289` — Usage Bars turns on at once, its terms behind Read more (Standalone / Settings window)
 - `e2e/standalone/sign-in.spec.ts:18` — a signed-out Claude Code holds the Intro until a code signs it in (Standalone / sign-in)
 - `e2e/standalone/sign-in.spec.ts:55` — a reload after signing in skips the step (Standalone / sign-in)
 - `e2e/standalone/terminal.spec.ts:58` — browser-launched agent gets a PTY terminal, hooks route to its character, close cleans up (Standalone / terminal)
@@ -395,7 +395,7 @@ This section is auto-generated. Do not edit between the markers; CI fails on dri
 - `e2e/standalone/mobile.spec.ts:502` — a trackpad drag from the pad to either screen edge sweeps a full line (Standalone / mobile shell)
 - `e2e/standalone/mobile.spec.ts:562` — the arrow on the + card toggles the roster: a tap launches as that character, a hold edits it (Standalone / mobile shell)
 - `e2e/standalone/pc-shells.spec.ts:255` — the first tap shows the label, the second opens the selector, and the shell slides in (Standalone / PC shells › on a phone)
-- `e2e/standalone/settings.spec.ts:320` — Settings fills the screen with the category list; a tap opens a page, Back returns to the list (Standalone / Settings window on a phone)
+- `e2e/standalone/settings.spec.ts:329` — Settings fills the screen with the category list; a tap opens a page, Back returns to the list (Standalone / Settings window on a phone)
 
 ### `@area:pets` (3 tests)
 
