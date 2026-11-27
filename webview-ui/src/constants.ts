@@ -272,6 +272,13 @@ export const AGENT_LABEL_FONT_PX = {
   normal: { teamRole: 18, activity: 22, subagentActivity: 20, origin: 16 },
   large: { teamRole: 22, activity: 26, subagentActivity: 24, origin: 20 },
 } as const;
+/** An agent label's activity texts that say a status rather than a tool:
+ *  the office's labels and the Settings preview's samples say the same. */
+export const AGENT_ACTIVITY_TEXT = {
+  needsApproval: 'Needs approval',
+  waitingForInput: 'Waiting for input',
+  idle: 'Idle',
+} as const;
 
 // ── Greeter + Intro bubble ──────────────────────────────────
 /** Reserved character id for the Intro's greeter. Far outside both real agent
