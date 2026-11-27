@@ -25,7 +25,7 @@ export const BUBBLE_PERMISSION_SPRITE: SpriteData = resolveBubbleSprite(bubblePe
 export const BUBBLE_WAITING_SPRITE: SpriteData = resolveBubbleSprite(bubbleWaitingData);
 
 /** The sprite of a speech bubble the office draws over a character: the
- *  checkmark for a turn just done, the "…" for the rest. */
+ *  checkmark for a turn just done, the "…" for a permission request. */
 export function speechBubbleSprite(kind: SpeechBubbleKind): SpriteData {
   return kind === 'waiting' ? BUBBLE_WAITING_SPRITE : BUBBLE_PERMISSION_SPRITE;
 }

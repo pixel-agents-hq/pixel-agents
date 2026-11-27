@@ -203,7 +203,7 @@ test.describe('Standalone / agent label preview', () => {
 });
 
 test.describe('Standalone / agent label preview, permission bubble', () => {
-  test('in a Permission request, and waiting for input, the samples show the "…" speech bubble only while Show Permission Bubble is on @area:standalone', async ({
+  test('in a Permission request the samples show the "…" speech bubble only while Show Permission Bubble is on; waiting for input shows none @area:standalone', async ({
     page,
     standalone,
   }) => {
@@ -228,16 +228,13 @@ test.describe('Standalone / agent label preview, permission bubble', () => {
     await toggle.click();
     await expect(bubbles).toHaveCount(2);
 
-    // Waiting for input wears the same bubble, under the same switch; an
-    // agent at work or done wears none.
+    // Only a permission request wears it: an agent waiting for input (the
+    // idle notice after any turn left unanswered) or at work wears none.
+    const anyBubble = labels.locator('[data-testid="agent-label-preview-bubble"]');
     await previewStatus(labels, 'Waiting for Input').click();
-    await expect(bubbles).toHaveCount(2);
-    await toggle.click();
-    await expect(bubbles).toHaveCount(0);
-    await toggle.click();
-    await expect(bubbles).toHaveCount(2);
+    await expect(anyBubble).toHaveCount(0);
     await previewStatus(labels, 'Active').click();
-    await expect(bubbles).toHaveCount(0);
+    await expect(anyBubble).toHaveCount(0);
   });
 });
 

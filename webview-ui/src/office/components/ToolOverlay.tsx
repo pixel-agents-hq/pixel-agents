@@ -263,13 +263,11 @@ export function ToolOverlay({
         // Speech bubble (permission dots / done checkmark) — rendered here in
         // the DOM, above the label panels (OVERLAY_BUBBLE_Z_INDEX over the label panels), for every
         // character regardless of label visibility. Mirrors the geometry the
-        // canvas renderer used. An agent waiting for input wears the
-        // permission request's "…" for as long as it waits (its status lasts
-        // until its next turn), unless clicked away; never while it leaves.
+        // canvas renderer used. Waiting for input speaks through its label,
+        // not a bubble (`speechBubbleKind` says why).
         const bubbleKind = speechBubbleKind({
           bubbleType: ch.bubbleType,
-          waitingForInput: waitsForInput(ch) && ch.matrixEffect !== 'despawn',
-          dismissed: ch.inputBubbleDismissed === true,
+          waitingForInput: waitsForInput(ch),
         });
         let bubbleNode = null;
         // Screen y of the bubble's top edge, when one shows: the label stacks above it.
@@ -305,8 +303,7 @@ export function ToolOverlay({
         } else if (
           bubbleKind &&
           // The permission bubble switch (Settings → Agents → Labels): off,
-          // no "…" and no room kept for it; the request, or the wait, is
-          // otherwise unchanged.
+          // no "…" and no room kept for it; the request is otherwise unchanged.
           speechBubbleShown(agentLabel, bubbleKind)
         ) {
           const cachedBubble = getCachedSprite(speechBubbleSprite(bubbleKind), zoom);
