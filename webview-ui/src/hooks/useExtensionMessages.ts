@@ -25,7 +25,6 @@ import {
   staleAgentIds,
 } from '../office/engine/existingAgents.js';
 import type { OfficeState } from '../office/engine/officeState.js';
-import { setGhostHeadlessAgents as setRendererGhostHeadlessAgents } from '../office/engine/renderer.js';
 import { setFloorSprites } from '../office/floorTiles.js';
 import { buildDynamicCatalog } from '../office/layout/furnitureCatalog.js';
 import { migrateLayoutColors } from '../office/layout/layoutSerializer.js';
@@ -172,10 +171,6 @@ interface ExtensionMessageState {
   agentDirectoryNames: string[];
   lastSeenVersion: string;
   extensionVersion: string;
-  watchAllSessions: boolean;
-  setWatchAllSessions: (v: boolean) => void;
-  ghostHeadlessAgents: boolean;
-  setGhostHeadlessAgents: (v: boolean) => void;
   hooksEnabled: boolean;
   setHooksEnabled: (v: boolean) => void;
   /** Actual install state per provider (hooksStatus messages) — absent/false
@@ -197,15 +192,6 @@ interface ExtensionMessageState {
   // Areas
   areaMappings: Record<string, string[]>;
   setAreaMappings: (m: Record<string, string[]>) => void;
-  showAreas: boolean;
-  setShowAreas: (v: boolean) => void;
-  /** Whether the host lists its own Directories (workspace folders / start directory). */
-  showHostDirectories: boolean;
-  setShowHostDirectories: (v: boolean) => void;
-  /** Where the host saves files sent to a terminal (null: it never said, so
-   *  it has no such thing). A new object on every answer, so a refused change
-   *  still tells the Settings field to show the folder that stands. */
-  uploadDirectory: { path: string } | null;
   /** A read-only office (standalone without the server token): every change it
    *  sends is refused, so the UI hides the controls that would send one. */
   officeReadOnly: boolean;
@@ -279,8 +265,6 @@ export function useExtensionMessages(
   const [agentDirectoryNames, setAgentDirectoryNames] = useState<string[]>([]);
   const [lastSeenVersion, setLastSeenVersion] = useState('');
   const [extensionVersion, setExtensionVersion] = useState('');
-  const [watchAllSessions, setWatchAllSessions] = useState(false);
-  const [ghostHeadlessAgents, setGhostHeadlessAgentsState] = useState(false);
   const [hooksEnabled, setHooksEnabled] = useState(true);
   const [hooksInstalled, setHooksInstalled] = useState<Record<string, boolean>>({});
   const [hooksStatusSeq, setHooksStatusSeq] = useState<Record<string, number>>({});
@@ -293,9 +277,6 @@ export function useExtensionMessages(
   const [consentQueue, setConsentQueue] = useState<HooksConsentRequest[]>([]);
   const consentRequest = consentQueue[0] ?? null;
   const [areaMappings, setAreaMappings] = useState<Record<string, string[]>>({});
-  const [showAreas, setShowAreas] = useState(false);
-  const [showHostDirectories, setShowHostDirectories] = useState(false);
-  const [uploadDirectory, setUploadDirectory] = useState<{ path: string } | null>(null);
   // Never sent under VS Code, so it stays false there.
   const [officeReadOnly, setOfficeReadOnly] = useState(false);
   // Terminal control plane (standalone only; the server never sends these in
@@ -330,14 +311,6 @@ export function useExtensionMessages(
   const saveCardOrder = useCallback((order: number[]) => {
     setCardOrder(order);
     transport.send({ type: 'saveCardOrder', order });
-  }, []);
-
-  // The renderer keeps its own module-level copy (read every rAF frame), so both
-  // sources of truth move together — the persisted value on settingsLoaded and
-  // the user's click in Settings.
-  const applyGhostHeadlessAgents = useCallback((enabled: boolean) => {
-    setGhostHeadlessAgentsState(enabled);
-    setRendererGhostHeadlessAgents(enabled);
   }, []);
 
   // Track whether initial layout has been loaded (ref to avoid re-render)
@@ -950,23 +923,8 @@ export function useExtensionMessages(
           seq: (prev?.seq ?? 0) + 1,
         }));
       } else if (msg.type === 'settingsLoaded') {
-        if (typeof msg.watchAllSessions === 'boolean') {
-          setWatchAllSessions(msg.watchAllSessions as boolean);
-        }
-        if (typeof msg.ghostHeadlessAgents === 'boolean') {
-          applyGhostHeadlessAgents(msg.ghostHeadlessAgents as boolean);
-        }
         if (typeof msg.hooksEnabled === 'boolean') {
           setHooksEnabled(msg.hooksEnabled as boolean);
-        }
-        if (typeof msg.showAreas === 'boolean') {
-          setShowAreas(msg.showAreas as boolean);
-        }
-        if (typeof msg.showHostDirectories === 'boolean') {
-          setShowHostDirectories(msg.showHostDirectories as boolean);
-        }
-        if (typeof msg.uploadDirectory === 'string') {
-          setUploadDirectory({ path: msg.uploadDirectory });
         }
         if (typeof msg.lastSeenVersion === 'string') {
           setLastSeenVersion(msg.lastSeenVersion as string);
@@ -1122,10 +1080,6 @@ export function useExtensionMessages(
     agentDirectoryNames,
     lastSeenVersion,
     extensionVersion,
-    watchAllSessions,
-    setWatchAllSessions,
-    ghostHeadlessAgents,
-    setGhostHeadlessAgents: applyGhostHeadlessAgents,
     hooksEnabled,
     hooksInstalled,
     hooksStatusSeq,
@@ -1145,11 +1099,6 @@ export function useExtensionMessages(
     ),
     areaMappings,
     setAreaMappings,
-    showAreas,
-    setShowAreas,
-    showHostDirectories,
-    setShowHostDirectories,
-    uploadDirectory,
     officeReadOnly,
     terminalAvailable,
     terminalUnavailableReason,

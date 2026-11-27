@@ -51,6 +51,7 @@ import {
   VOID_TILE_DASH_PATTERN,
   VOID_TILE_OUTLINE_COLOR,
 } from '../../constants.js';
+import { officeSettings } from '../../settings/settingsStore.js';
 import type { SelectionButton } from '../editor/editorState.js';
 import { getColorizedFloorSprite, hasFloorSprites, WALL_COLOR } from '../floorTiles.js';
 import { mapOffset } from '../projection.js';
@@ -89,26 +90,6 @@ import type {
   RotateButtonBounds,
 } from './selectionButtons.js';
 import { buttonGeometry, placeSelectionButtons, restingBounds } from './selectionButtons.js';
-
-// ── Settings ────────────────────────────────────────────────────
-
-/**
- * "Display headless as ghosts" — whether headless agents render translucent.
- * Module state rather than a render param: the rAF loop reads it every frame,
- * so a toggle takes effect on the next one without threading a 21st argument
- * through renderFrame. Same shape as setProviderCapabilities / setSoundEnabled.
- * Mirrors the server default (off) — the cue is opt-in, so an office looks the
- * same as it did before the setting existed until someone turns it on.
- */
-let ghostHeadlessAgents = false;
-
-export function setGhostHeadlessAgents(enabled: boolean): void {
-  ghostHeadlessAgents = enabled;
-}
-
-export function isGhostHeadlessAgentsEnabled(): boolean {
-  return ghostHeadlessAgents;
-}
 
 // ── Render functions ────────────────────────────────────────────
 
@@ -454,8 +435,10 @@ export function renderScene(
     const charZY = ch.y + TILE_SIZE / 2 + CHARACTER_Z_SORT_OFFSET;
 
     // Headless agents (adopted, no terminal to focus) render translucent while
-    // the "Display headless as ghosts" setting is on.
-    const alpha = ch.isHeadless && ghostHeadlessAgents ? HEADLESS_CHARACTER_ALPHA : 1;
+    // the "Display headless as ghosts" setting is on (read from the settings
+    // store every frame, so a toggle shows on the next one).
+    const alpha =
+      ch.isHeadless && officeSettings().ghostHeadlessAgents ? HEADLESS_CHARACTER_ALPHA : 1;
 
     // Matrix spawn/despawn effect — skip outline, use per-pixel rendering
     if (ch.matrixEffect) {

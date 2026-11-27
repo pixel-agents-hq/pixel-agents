@@ -3,22 +3,25 @@ import { useEffect, useState } from 'react';
 import { transport } from '../../transport/index.js';
 import { TextFieldRow } from '../rows.js';
 import type { SettingsPageProps } from '../settingsEnv.js';
+import { useSettings } from '../useSettings.js';
 import { PermissionModeRow } from './PermissionModeRow.js';
 
 /** Agents' part of the office. */
 export interface AgentsEnv {
-  /** Where the host saves files sent to a terminal; null leaves the row out
-   *  (no terminal here to send files to). */
-  uploadDirectory: { path: string } | null;
+  /** Whether the office has a terminal to send files to (else the Save Sent
+   *  Files To row is left out). */
+  terminalAvailable: boolean;
 }
 
 /** Agents: how agents launch, where their files go (their labels: Agents → Labels). */
 export function AgentsPage({ env }: SettingsPageProps) {
-  const a = env.agents;
+  const { uploadDirectory } = useSettings();
   return (
     <>
       <PermissionModeRow />
-      {a.uploadDirectory && <UploadDirectoryRow stored={a.uploadDirectory} />}
+      {env.agents.terminalAvailable && uploadDirectory && (
+        <UploadDirectoryRow stored={uploadDirectory} />
+      )}
     </>
   );
 }

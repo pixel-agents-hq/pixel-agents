@@ -210,7 +210,7 @@ webview-ui/                          React 19 + Canvas UI (depends only on core/
       SettingsWindow.tsx             Frame: category list + page, side panel or full-screen list-then-page by width
       settingsCategories.ts          SETTINGS_CATEGORIES: the categories as data (id, title, exists, parent, Page)
       settingsEnv.ts                 What each page needs from App, one part per page
-      settingsStore.ts, useSettings.ts  Per-adapter settings (sound, agent labels, Permission mode): store, hook, changes
+      settingsStore.ts, useSettings.ts  Per-adapter settings (sound, agent labels, Permission mode, General's switches, upload folder): store, hook, changes
       externalAssetsStore.ts         The external assets list, for its page
       rows.tsx                       SettingRow + the primitives: SwitchRow, ChoiceRow (on ChoiceButtons), TextFieldRow, ActionRow, ConfirmLine; SubRows
       pages/                         One file per category: General, Sound, Agents, Provider, OfficeMcp, ExternalAssets, Help

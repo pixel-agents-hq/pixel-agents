@@ -45,6 +45,11 @@ test('the defaults before any snapshot', () => {
   assert.deepEqual(s.agentLabel, DEFAULT_AGENT_LABEL);
   assert.equal(s.permissionMode, DEFAULT_PERMISSION_MODE);
   assert.deepEqual(s.offeredPermissionModes, []);
+  assert.equal(s.watchAllSessions, false);
+  assert.equal(s.ghostHeadlessAgents, false);
+  assert.equal(s.showAreas, false);
+  assert.equal(s.showHostDirectories, false);
+  assert.equal(s.uploadDirectory, null);
 });
 
 test('settingsLoaded is read for these settings and left to the rest of the office', () => {
@@ -64,6 +69,42 @@ test('settingsLoaded is read for these settings and left to the rest of the offi
   assert.deepEqual(s.agentLabel, label);
   assert.equal(s.permissionMode, 'ask');
   assert.deepEqual(s.offeredPermissionModes, ['ask', 'auto', 'skip']);
+});
+
+test("settingsLoaded sets General's switches and the upload folder; a junk value keeps the held one", () => {
+  handleSettingsMessage({
+    type: 'settingsLoaded',
+    watchAllSessions: true,
+    ghostHeadlessAgents: true,
+    showAreas: true,
+    showHostDirectories: true,
+    uploadDirectory: '/tmp/up',
+  });
+  const first = officeSettings();
+  assert.equal(first.watchAllSessions, true);
+  assert.equal(first.ghostHeadlessAgents, true);
+  assert.equal(first.showAreas, true);
+  assert.equal(first.showHostDirectories, true);
+  assert.deepEqual(first.uploadDirectory, { path: '/tmp/up' });
+
+  handleSettingsMessage({
+    type: 'settingsLoaded',
+    watchAllSessions: 'yes',
+    ghostHeadlessAgents: 1,
+    showAreas: null,
+    uploadDirectory: 7,
+  });
+  const kept = officeSettings();
+  assert.equal(kept.watchAllSessions, true);
+  assert.equal(kept.ghostHeadlessAgents, true);
+  assert.equal(kept.showAreas, true);
+  assert.equal(kept.showHostDirectories, true);
+  assert.equal(kept.uploadDirectory, first.uploadDirectory);
+
+  // The same folder again is a new object, so the Settings field snaps back.
+  handleSettingsMessage({ type: 'settingsLoaded', uploadDirectory: '/tmp/up' });
+  assert.notEqual(officeSettings().uploadDirectory, first.uploadDirectory);
+  assert.deepEqual(officeSettings().uploadDirectory, { path: '/tmp/up' });
 });
 
 test("each broadcast is the store's and sets its own setting", () => {
