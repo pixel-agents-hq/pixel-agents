@@ -1034,8 +1034,9 @@ components:
         `restingOpacity`: how opaque a resting label is, in percent; a hovered
         or selected one is always opaque. `permissionBubble`: whether the "…"
         speech bubble shows over an agent (or sub-agent) in a permission
-        request; off, nothing else about the request changes, and a label
-        stands where it would with no bubble. Each status and part at most once.
+        request and over an agent waiting for input; off, nothing else about
+        the request or the wait changes, and a label stands where it would
+        with no bubble. Each status and part at most once.
       type: object
       additionalProperties: false
       required: [resting, hovered, size, restingOpacity, permissionBubble]

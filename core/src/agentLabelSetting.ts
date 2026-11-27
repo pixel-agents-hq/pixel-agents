@@ -52,8 +52,8 @@ export const AGENT_LABEL_OPACITIES: readonly AgentLabelOpacity[] = [50, 75, 100]
 
 /** The default: no resting label in any status (none until a character is
  *  hovered or selected, as before the setting existed), every part in both
- *  forms, the normal size, resting labels at 75%, the permission request's
- *  speech bubble shown. */
+ *  forms, the normal size, resting labels at 75%, the "…" speech bubble (a
+ *  permission request's, and an agent's that waits for input) shown. */
 export const DEFAULT_AGENT_LABEL: AgentLabelSetting = {
   resting: { statuses: [], parts: [...AGENT_LABEL_PARTS] },
   hovered: { parts: [...AGENT_LABEL_PARTS] },

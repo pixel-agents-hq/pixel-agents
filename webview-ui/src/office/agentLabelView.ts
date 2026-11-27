@@ -138,17 +138,37 @@ export function agentLabelView(
   return { ...drawn, parts, close: look.selected && !facts.isSubagent };
 }
 
+/** The speech bubbles the office draws over a character: the "…" of a
+ *  permission request, the same "…" while it waits for the user's input, and
+ *  the checkmark of a turn just done (`waiting`, the office's name for it). */
+export type SpeechBubbleKind = 'permission' | 'waitingForInput' | 'waiting';
+
+/**
+ * The speech bubble over a character, if any: the "…" while it is in a
+ * permission request, and for as long as it waits for the user's input
+ * (until its next turn, unless `dismissed` by a click on it); else the
+ * checkmark while the office shows it.
+ */
+export function speechBubbleKind(character: {
+  bubbleType: 'permission' | 'waiting' | null;
+  /** The glossary's status waiting for input: its turn ended on a question. */
+  waitingForInput: boolean;
+  dismissed: boolean;
+}): SpeechBubbleKind | null {
+  if (character.bubbleType === 'permission') return 'permission';
+  if (character.waitingForInput) return character.dismissed ? null : 'waitingForInput';
+  return character.bubbleType;
+}
+
 /**
  * Whether a character's speech bubble of `kind` is drawn under `setting`: the
- * permission request's "…" only while the permission bubble switch is on (over
- * agents and sub-agents alike); the Done checkmark always. A bubble not drawn
- * takes no room: the label stands where it would with none.
+ * "…" (a permission request's, and an agent's that waits for input) only
+ * while the permission bubble switch is on, over agents and sub-agents alike;
+ * the Done checkmark always. A bubble not drawn takes no room: the label
+ * stands where it would with none.
  */
-export function speechBubbleShown(
-  setting: AgentLabelSetting,
-  kind: 'permission' | 'waiting',
-): boolean {
-  return kind !== 'permission' || setting.permissionBubble;
+export function speechBubbleShown(setting: AgentLabelSetting, kind: SpeechBubbleKind): boolean {
+  return kind === 'waiting' || setting.permissionBubble;
 }
 
 /** Whether `view`'s label draws its box: a part that lives in it is shown,

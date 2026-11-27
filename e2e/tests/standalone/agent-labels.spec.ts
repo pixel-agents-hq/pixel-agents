@@ -3,7 +3,7 @@ import path from 'node:path';
 import type { Page } from '@playwright/test';
 
 import { expect, test } from '../../fixtures/standalone';
-import { sendHookEvent, sessionStartStartup } from '../../helpers/hooks';
+import { idlePrompt, sendHookEvent, sessionStartStartup } from '../../helpers/hooks';
 import {
   expectOverlayCount,
   expectOverlayVisible,
@@ -222,5 +222,54 @@ test.describe('Standalone / the permission bubble switch', () => {
     await setSettings(page, { permissionBubble: true });
     await expect(permissionBubbles(page)).toHaveCount(1);
     await expectOverlayVisible(page, 'Needs approval');
+  });
+});
+
+/** Longer than the Done checkmark stays up (2 s) before it has faded. */
+const CHECKMARK_GONE_MS = 2_500;
+
+/** The "…" speech bubble over an agent that waits for input. */
+function inputBubbles(page: Page) {
+  return page.locator('[data-testid="agent-speech-bubble"][data-bubble="waitingForInput"]');
+}
+
+test.describe('Standalone / the "…" over an agent waiting for input', () => {
+  test('an agent waiting for input wears the "…" until its next turn, only while Show Permission Bubble is on @area:standalone', async ({
+    page,
+    standalone,
+  }) => {
+    await setSettings(page, { watchAllSessions: true });
+
+    const sessionId = 'standalone-input-bubble';
+    const hooks = standalone.hookServerConfig;
+    const working = {
+      session_id: sessionId,
+      hook_event_name: 'PreToolUse',
+      tool_name: 'Bash',
+      tool_input: { command: 'npm test' },
+    };
+    await sendHookEvent(hooks, sessionStartStartup(sessionId, standalone.workspaceDir));
+    await sendHookEvent(hooks, working);
+    await expect.poll(() => agentCount(page), { timeout: 10_000 }).toBe(1);
+    // At work: no bubble.
+    await expect(inputBubbles(page)).toHaveCount(0);
+
+    // It stops to wait for the user: the "…", and it stays (the Done
+    // checkmark would have faded by now).
+    await sendHookEvent(hooks, idlePrompt(sessionId));
+    await expect(inputBubbles(page)).toHaveCount(1, { timeout: 10_000 });
+    await page.waitForTimeout(CHECKMARK_GONE_MS);
+    await expect(inputBubbles(page)).toHaveCount(1);
+    await expect(permissionBubbles(page)).toHaveCount(0);
+
+    // The switch governs it as it does a permission request's.
+    await setSettings(page, { permissionBubble: false });
+    await expect(inputBubbles(page)).toHaveCount(0);
+    await setSettings(page, { permissionBubble: true });
+    await expect(inputBubbles(page)).toHaveCount(1);
+
+    // Its next turn ends the wait, and the bubble with it.
+    await sendHookEvent(hooks, working);
+    await expect(inputBubbles(page)).toHaveCount(0, { timeout: 10_000 });
   });
 });

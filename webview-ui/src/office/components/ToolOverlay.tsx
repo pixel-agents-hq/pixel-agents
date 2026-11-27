@@ -19,7 +19,12 @@ import {
 } from '../../constants.js';
 import type { SubagentCharacter } from '../../hooks/useExtensionMessages.js';
 import { useFrameTick } from '../../hooks/useFrameTick.js';
-import { type AgentLabelFacts, agentLabelView, speechBubbleShown } from '../agentLabelView.js';
+import {
+  type AgentLabelFacts,
+  agentLabelView,
+  speechBubbleKind,
+  speechBubbleShown,
+} from '../agentLabelView.js';
 import type { OfficeState } from '../engine/officeState.js';
 import { overlayProjection } from '../projection.js';
 import { getCachedSprite } from '../sprites/spriteCache.js';
@@ -28,10 +33,10 @@ import type { Character, ToolActivity } from '../types.js';
 import { CharacterState } from '../types.js';
 import { AgentLabel } from './AgentLabel.js';
 
-// Both turn-end states show the green checkmark bubble. A finished turn (Stop)
-// shows ONLY the checkmark (the label falls through to its normal idle text);
-// going idle waiting on the user (Notification(idle_prompt)) additionally
-// surfaces this label. Driven by Character.waitingAwaitingInput.
+// A finished turn (Stop) shows ONLY the checkmark bubble (the label falls
+// through to its normal idle text); going idle waiting on the user
+// (Notification(idle_prompt)) surfaces this label and the "…" bubble.
+// Driven by Character.waitingAwaitingInput.
 const WAITING_INPUT_ACTIVITY_TEXT = 'Waiting for input';
 
 interface ToolOverlayProps {
@@ -262,8 +267,15 @@ export function ToolOverlay({
         // Speech bubble (permission dots / done checkmark) — rendered here in
         // the DOM, above the label panels (OVERLAY_BUBBLE_Z_INDEX over the label panels), for every
         // character regardless of label visibility. Mirrors the geometry the
-        // canvas renderer used. The idle "Waiting for input" state speaks
-        // through its label, not a bubble.
+        // canvas renderer used. An agent waiting for input wears the
+        // permission request's "…" for as long as it waits (its status lasts
+        // until its next turn), unless clicked away; never while it leaves.
+        const bubbleKind = speechBubbleKind({
+          bubbleType: ch.bubbleType,
+          waitingForInput:
+            !ch.isActive && ch.waitingAwaitingInput === true && ch.matrixEffect !== 'despawn',
+          dismissed: ch.inputBubbleDismissed === true,
+        });
         let bubbleNode = null;
         // Screen y of the bubble's top edge, when one shows: the label stacks above it.
         let bubbleTop: number | null = null;
@@ -296,18 +308,18 @@ export function ToolOverlay({
             </div>
           );
         } else if (
-          ch.bubbleType &&
-          !(ch.bubbleType === 'waiting' && ch.waitingAwaitingInput) &&
+          bubbleKind &&
           // The permission bubble switch (Settings → Agents → Labels): off,
-          // no "…" and no room kept for it; the request is otherwise unchanged.
-          speechBubbleShown(agentLabel, ch.bubbleType)
+          // no "…" and no room kept for it; the request, or the wait, is
+          // otherwise unchanged.
+          speechBubbleShown(agentLabel, bubbleKind)
         ) {
           const cachedBubble = getCachedSprite(
-            ch.bubbleType === 'permission' ? BUBBLE_PERMISSION_SPRITE : BUBBLE_WAITING_SPRITE,
+            bubbleKind === 'waiting' ? BUBBLE_WAITING_SPRITE : BUBBLE_PERMISSION_SPRITE,
             zoom,
           );
           const alpha =
-            ch.bubbleType === 'waiting' && ch.bubbleTimer < BUBBLE_FADE_DURATION_SEC
+            bubbleKind === 'waiting' && ch.bubbleTimer < BUBBLE_FADE_DURATION_SEC
               ? ch.bubbleTimer / BUBBLE_FADE_DURATION_SEC
               : 1;
           bubbleTop = bubbleAnchorY - (cachedBubble.height + zoom) / dpr;
@@ -324,7 +336,7 @@ export function ToolOverlay({
                 zIndex: OVERLAY_BUBBLE_Z_INDEX,
               }}
               data-testid="agent-speech-bubble"
-              data-bubble={ch.bubbleType}
+              data-bubble={bubbleKind}
               data-agent-id={id}
             >
               <OverlayBubble cached={cachedBubble} dpr={dpr} />
