@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef } from 'react';
 
 import type { SoundSetting } from '../../../../core/src/messages.js';
 import { SOUND_VOLUME_MAX, type SoundMoment } from '../../../../core/src/soundSetting.js';
@@ -62,14 +62,14 @@ function VolumeRow({
   const preview = useRef(onPreview);
   preview.current = onPreview;
   /** Save the pending move, playing the chime at it unless the row is leaving. */
-  const [settle] = useState(() => (chime: boolean) => {
+  const settle = useCallback((chime: boolean) => {
     const move = pending.current;
     if (!move) return;
     if (move.timer) clearTimeout(move.timer);
     pending.current = null;
     save.current(move.volume);
     if (chime) preview.current(move.volume);
-  });
+  }, []);
   useEffect(() => {
     // The pointer lets go wherever it is by then, so the window hears it.
     const release = () => {
