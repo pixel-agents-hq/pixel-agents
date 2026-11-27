@@ -192,15 +192,6 @@ export function IntroDialog({
   const usageBridge = usage.status;
   const usagePending = usage.pending;
 
-  // The usage bars box, decided ONCE from the first usageBridgeStatus: offered
-  // when the bridge can be installed and isn't yet, and then kept for the whole
-  // tour (installing it from the step must not make the box vanish under Back).
-  // The status can land after the tour mounts (VS Code sends it after the hooks
-  // ask); the user is still on an earlier step then.
-  const [offerUsage, setOfferUsage] = useState<boolean | null>(null);
-  useEffect(() => {
-    if (offerUsage === null && usageBridge) setOfferUsage(!usageBridge.installed || !!replay);
-  }, [offerUsage, usageBridge, replay]);
   // The tutorial, offered on the closing step while the server can start one —
   // and kept once its start is sent (the start makes it unavailable).
   const [tutorialStartSent, setTutorialStartSent] = useState(false);
@@ -251,7 +242,7 @@ export function IntroDialog({
   // The choices step's boxes (all off to start; kept across Back, so a revision starts from them).
   const options: IntroChoiceOption[] = [
     // Not for an account with no plan limits (an API account): its bars would stay empty.
-    ...(hooksAsk && offerUsage && usageBridge && signIn.status?.planLimits !== false
+    ...(hooksAsk && usageBridge && signIn.status?.planLimits !== false
       ? [
           {
             id: 'usage' as const,
