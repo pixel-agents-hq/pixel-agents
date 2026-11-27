@@ -6,8 +6,13 @@
 
 import type { LayoutEdits } from './layoutEdits.js';
 import { type OfficeFacts, officeSnapshot } from './officeFacts.js';
-import type { LayoutOps, OfficeLayoutSnapshot } from './officeOperations.js';
+import type { LayoutOps, OfficeAssets, OfficeLayoutSnapshot } from './officeOperations.js';
 import { catalogOf } from './seatPlace.js';
+
+/** The office's loaded assets, as list_catalog describes them and edit_layout checks against. */
+export function officeAssets(facts: OfficeFacts): OfficeAssets {
+  return { catalog: catalogOf(facts.catalog()), ...facts.assets() };
+}
 
 export function createLayoutOps(facts: OfficeFacts, layoutEdits: LayoutEdits): LayoutOps {
   /** Area label → the Directories mapped to it. */
@@ -43,9 +48,7 @@ export function createLayoutOps(facts: OfficeFacts, layoutEdits: LayoutEdits): L
       };
     },
 
-    getAssets() {
-      return { catalog: catalogOf(facts.catalog()), ...facts.assets() };
-    },
+    getAssets: () => officeAssets(facts),
 
     editLayout: (agentId, ops) => layoutEdits.edit(agentId, ops),
 

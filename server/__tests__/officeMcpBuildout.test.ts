@@ -50,8 +50,13 @@ describe('layoutLoaded.buildout (agent edits only)', () => {
       writeLayout: (layout) => {
         saved = JSON.parse(JSON.stringify(layout)) as Json;
       },
-      catalog: () => null,
-      assets: () => ({ floorPatterns: 9, wallSets: 1, carpets: 1, pets: 1 }),
+      assets: () => ({
+        catalog: null,
+        floorPatterns: 9,
+        wallSets: 1,
+        carpets: 1,
+        pets: [{ id: 'p', name: 'P' }],
+      }),
       directories: () => ['proj'],
       readAreaMappings: () => mappings,
       writeAreaMappings: (m) => {

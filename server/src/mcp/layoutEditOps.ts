@@ -53,7 +53,8 @@ import {
   wallSetOf,
 } from '../../../core/src/layout/index.js';
 import type { ColorValue } from '../../../core/src/schemas.js';
-import { findArea, MAX_FLOOR_PATTERN } from './layoutView.js';
+import { areaLabelsText, findArea, floorPatternCount, furnitureState } from './layoutView.js';
+import type { OfficeAssets } from './officeOperations.js';
 
 // ── Input ────────────────────────────────────────────────────
 
@@ -228,12 +229,8 @@ export type AreaMappings = Record<string, string[]>;
 export interface LayoutEditStart {
   layout: OfficeLayout;
   mappings: AreaMappings;
-  catalog: FurnitureCatalog | null;
-  /** How many looks are loaded: floors 1..floorPatterns, wall sets and carpets 0..n-1, pets 0..n-1. */
-  floorPatterns: number;
-  wallSets: number;
-  carpets: number;
-  pets: number;
+  /** The office's loaded assets (list_catalog's): what each op's range checks read. */
+  assets: OfficeAssets;
   /** The office's Directory names (what map_directory accepts). */
   directories: readonly string[];
   /** Mints a pet's id (the layout keeps one per pet). */
@@ -414,7 +411,7 @@ function applyOp(
     case 'toggle_furniture': {
       const catalog = needCatalog(start);
       const item = needItem(layout, op.uid);
-      const state = stateOf(catalog, item.type);
+      const state = furnitureState(catalog, item.type);
       if (!state) refuse(`${op.uid} (${item.type}) has no on/off state`);
       if (op.state === state) {
         note(`already ${state}`);
@@ -440,9 +437,9 @@ function applyOp(
       const list = tileList(layout, op.tiles);
       const brush = wallBrush(layout);
       const set = op.wall_set ?? brush.set;
-      if (set >= Math.max(1, start.wallSets)) {
+      if (set >= Math.max(1, start.assets.wallSets)) {
         refuse(
-          `wall_set ${set} doesn't exist; list_catalog lists ${start.wallSets} wall sets (0..${start.wallSets - 1})`,
+          `wall_set ${set} doesn't exist; list_catalog lists ${start.assets.wallSets} wall sets (0..${start.assets.wallSets - 1})`,
         );
       }
       const color = op.color ? floorColor(op.color) : brush.color;
@@ -478,9 +475,9 @@ function applyOp(
       return { ...same, layout: next, at: list[0] };
     }
     case 'paint_carpet': {
-      if (op.variant >= start.carpets) {
+      if (op.variant >= start.assets.carpets) {
         refuse(
-          `carpet variant ${op.variant} doesn't exist; list_catalog lists ${start.carpets} (0..${start.carpets - 1})`,
+          `carpet variant ${op.variant} doesn't exist; list_catalog lists ${start.assets.carpets} (0..${start.assets.carpets - 1})`,
         );
       }
       const list = tileList(layout, op.tiles);
@@ -504,9 +501,10 @@ function applyOp(
 
     // ── Pets ──
     case 'place_pet': {
-      if (op.pet_type >= start.pets) {
+      const pets = start.assets.pets.length;
+      if (op.pet_type >= pets) {
         refuse(
-          `pet_type ${op.pet_type} doesn't exist; list_catalog lists ${start.pets} pets (0..${start.pets - 1})`,
+          `pet_type ${op.pet_type} doesn't exist; list_catalog lists ${pets} pets (0..${pets - 1})`,
         );
       }
       if (hasPet(layout, op.pet_type)) {
@@ -605,9 +603,7 @@ function applyOp(
       };
     }
     case 'unmap_directory': {
-      const directory =
-        Object.keys(mappings).find((d) => d === op.directory) ??
-        Object.keys(mappings).find((d) => d.toLowerCase() === op.directory.toLowerCase());
+      const directory = findName(Object.keys(mappings), op.directory);
       const current = directory ? mappings[directory] : [];
       const label = op.area === undefined ? null : (findArea(layout, op.area) ?? op.area);
       const kept = label === null ? [] : current.filter((l) => l !== label);
@@ -659,8 +655,8 @@ function applyOp(
 // ── Arguments ────────────────────────────────────────────────
 
 function needCatalog(start: LayoutEditStart): FurnitureCatalog {
-  if (!start.catalog) refuse('no furniture catalogue is loaded in this office');
-  return start.catalog;
+  if (!start.assets.catalog) refuse('no furniture catalogue is loaded in this office');
+  return start.assets.catalog;
 }
 
 function needItem(layout: OfficeLayout, id: string) {
@@ -672,16 +668,21 @@ function needItem(layout: OfficeLayout, id: string) {
 function needArea(layout: OfficeLayout, label: string): string {
   const found = findArea(layout, label);
   if (!found) {
-    const known = (layout.areas ?? []).map((a) => `"${a.label}"`).join(', ') || 'none';
+    const known = areaLabelsText(layout) || 'none';
     refuse(`no Area "${label}" (Areas: ${known})`);
   }
   return found;
 }
 
+/** `wanted` among `names`: the exact name, else one that matches without regard to case. */
+function findName(names: readonly string[], wanted: string): string | undefined {
+  return (
+    names.find((n) => n === wanted) ?? names.find((n) => n.toLowerCase() === wanted.toLowerCase())
+  );
+}
+
 function needDirectory(start: LayoutEditStart, name: string): string {
-  const found =
-    start.directories.find((d) => d === name) ??
-    start.directories.find((d) => d.toLowerCase() === name.toLowerCase());
+  const found = findName(start.directories, name);
   if (!found) {
     const known = start.directories.map((d) => `"${d}"`).join(', ') || 'none';
     refuse(`no Directory "${name}" (Directories: ${known})`);
@@ -690,7 +691,7 @@ function needDirectory(start: LayoutEditStart, name: string): string {
 }
 
 function needFloorPattern(start: LayoutEditStart, pattern: number): TileTypeVal {
-  const patterns = Math.min(start.floorPatterns, MAX_FLOOR_PATTERN);
+  const patterns = floorPatternCount(start.assets.floorPatterns);
   if (pattern < 1 || pattern > patterns) {
     refuse(`floor pattern ${pattern} doesn't exist; list_catalog lists patterns 1..${patterns}`);
   }
@@ -749,13 +750,6 @@ function firstAreaTile(layout: OfficeLayout, label: string): { col: number; row:
 }
 
 // ── Furniture helpers ────────────────────────────────────────
-
-/** A placed item's on/off state, when its type has an on/off counterpart. */
-function stateOf(catalog: FurnitureCatalog, type: string): 'on' | 'off' | null {
-  if (catalog.offToOn.has(type)) return 'off';
-  if (catalog.stateGroups.has(type)) return 'on';
-  return null;
-}
 
 /**
  * Turn an item (and its riders) step by step to `target`, the shorter way round

@@ -19,11 +19,7 @@
  *   what an undo would revert (`agentLayoutEditStatus`).
  */
 
-import {
-  type FurnitureCatalog,
-  layoutFromJson,
-  type OfficeLayout,
-} from '../../../core/src/layout/index.js';
+import { layoutFromJson, type OfficeLayout } from '../../../core/src/layout/index.js';
 import type {
   AgentLayoutEditStatus,
   AreaMappingsLoaded,
@@ -32,15 +28,16 @@ import type {
 import { LAYOUT_UNDO_DEPTH } from '../constants.js';
 import { canonicalJson } from './canonicalJson.js';
 import { applyLayoutOps, type AreaMappings, type LayoutOp, sameMappings } from './layoutEditOps.js';
+import type { OfficeAssets } from './officeOperations.js';
 
 export interface LayoutEditsDeps {
   /** The saved layout (or the default one), as JSON. */
   readLayout(): Record<string, unknown> | null;
   /** Save a layout (the office's layout persistence: atomic, watchers marked). */
   writeLayout(layout: Record<string, unknown>): void;
-  catalog(): FurnitureCatalog | null;
-  /** How many floor patterns, wall sets, carpets and pets are loaded. */
-  assets(): { floorPatterns: number; wallSets: number; carpets: number; pets: number };
+  /** The office's loaded assets: the catalogue and how many floor patterns, wall sets,
+   *  carpets and pets (list_catalog's OfficeAssets). */
+  assets(): OfficeAssets;
   /** The office's Directory names. */
   directories(): readonly string[];
   readAreaMappings(): AreaMappings;
@@ -117,7 +114,7 @@ export function createLayoutEdits(deps: LayoutEditsDeps): LayoutEdits {
   /** The office's current layout, canonical (migrated, keys sorted), or null. */
   function currentCanonical(): string | null {
     const layout = layoutFromJson(deps.readLayout());
-    return layout ? canonical(layout) : null;
+    return layout ? canonicalJson(layout) : null;
   }
 
   function undoable(): UndoEntry | null {
@@ -155,7 +152,7 @@ export function createLayoutEdits(deps: LayoutEditsDeps): LayoutEdits {
   ): boolean {
     const json = JSON.parse(JSON.stringify(layout)) as Record<string, unknown>;
     deps.writeLayout(json);
-    if (currentCanonical() !== canonical(layout)) return false;
+    if (currentCanonical() !== canonicalJson(layout)) return false;
     // An agent's edit builds into every open office (the Buildout); undo,
     // and an edit that names no tile, just appear. Either way a resize that
     // moved the tiles says so, for the characters standing on them.
@@ -180,14 +177,12 @@ export function createLayoutEdits(deps: LayoutEditsDeps): LayoutEdits {
       if (dirtyClients.size > 0) return { ok: false, reason: LAYOUT_EDITING_REASON };
       const start = layoutFromJson(deps.readLayout());
       if (!start) return { ok: false, reason: 'This office has no layout to edit.' };
-      const assets = deps.assets();
       const startMappings = deps.readAreaMappings();
       const result = applyLayoutOps(
         {
           layout: start,
           mappings: startMappings,
-          catalog: deps.catalog(),
-          ...assets,
+          assets: deps.assets(),
           directories: deps.directories(),
           newId: deps.newId,
         },
@@ -201,7 +196,7 @@ export function createLayoutEdits(deps: LayoutEditsDeps): LayoutEdits {
         return { ok: true, changed: false, grid, placed, notes };
       }
 
-      const previous = canonical(start);
+      const previous = canonicalJson(start);
       if (result.layoutChanged) {
         if (!saveAndShow(result.layout, { agentId, origin: result.origin }, result.shift)) {
           return {
@@ -215,7 +210,7 @@ export function createLayoutEdits(deps: LayoutEditsDeps): LayoutEdits {
       history.push({
         agentId,
         agentName: deps.agentName(agentId),
-        written: canonical(result.layout),
+        written: canonicalJson(result.layout),
         previous,
         shift: result.shift,
         ...(result.mappingsChanged
@@ -271,6 +266,3 @@ export function createLayoutEdits(deps: LayoutEditsDeps): LayoutEdits {
     },
   };
 }
-
-/** A layout as one comparable string. */
-const canonical = (layout: OfficeLayout): string => canonicalJson(layout);

@@ -15,12 +15,11 @@ import type { ServerMessage } from '../../../core/src/messages.js';
 import { agentLabel } from './agentLabel.js';
 import { createAgentsView } from './agentsView.js';
 import { createLayoutEdits } from './layoutEdits.js';
-import { createLayoutOps } from './layoutOps.js';
+import { createLayoutOps, officeAssets } from './layoutOps.js';
 import type { OfficeFacts } from './officeFacts.js';
 import { type AgentMcpAccess, OfficeMcp } from './officeMcp.js';
 import { handleOfficeMcpMessage } from './officeMcpMessages.js';
 import type { OfficeOperations } from './officeOperations.js';
-import { catalogOf } from './seatPlace.js';
 import type { OfficeTool } from './tool.js';
 
 /** What a surface brings to the Pixel Office MCP. */
@@ -76,11 +75,7 @@ export function composeOfficeMcp(surface: OfficeMcpSurface): OfficeMcpFeature {
   const layoutEdits = createLayoutEdits({
     readLayout: facts.layout,
     writeLayout: facts.writeLayout,
-    catalog: () => catalogOf(facts.catalog()),
-    assets: () => {
-      const { floorPatterns, wallSets, carpets, pets } = facts.assets();
-      return { floorPatterns, wallSets, carpets, pets: pets.length };
-    },
+    assets: () => officeAssets(facts),
     directories: () => facts.directories().map((d) => d.name),
     readAreaMappings: facts.readAreaMappings,
     writeAreaMappings: facts.writeAreaMappings,
