@@ -26,6 +26,7 @@ import {
   isRepo,
   type LinkedWorktree,
   listLinkedWorktrees,
+  porcelainPaths,
 } from './worktreeGit.js';
 import { folderSize } from './worktreeInspect.js';
 import {
@@ -120,14 +121,7 @@ async function uncommittedIn(folder: string): Promise<number> {
     '--untracked-files=all',
   ]);
   if (!status.ok) return 0;
-  let files = 0;
-  const fields = status.stdout.split('\0');
-  for (let i = 0; i < fields.length; i++) {
-    if (fields[i].length < 4) continue;
-    files++;
-    if (/[RC]/.test(fields[i].slice(0, 2))) i++;
-  }
-  return files;
+  return porcelainPaths(status.stdout).length;
 }
 
 /** Commits at `head` the main checkout's current commit lacks. */

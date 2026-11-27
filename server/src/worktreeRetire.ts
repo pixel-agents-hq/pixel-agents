@@ -29,6 +29,7 @@ import {
 } from './constants.js';
 import { exists } from './pathKey.js';
 import {
+  branchTip,
   git,
   gitIn,
   gitReason,
@@ -403,14 +404,9 @@ export function deleteParkedBranch(
       return { ok: false, reason: `${entry.branch} is not parked: its folder is still there.` };
     }
     const root = path.resolve(entry.directoryPath);
-    const tip = await git(root, [
-      'rev-parse',
-      '--verify',
-      '--quiet',
-      `refs/heads/${entry.branch}^{commit}`,
-    ]);
-    if (!tip.ok) return { ok: true, outcome: 'removed', entry: updateEntry(entry, null) };
-    const unmerged = await unmergedCommits(root, entry, tip.stdout.trim());
+    const tip = await branchTip(root, entry.branch);
+    if (tip === null) return { ok: true, outcome: 'removed', entry: updateEntry(entry, null) };
+    const unmerged = await unmergedCommits(root, entry, tip);
     if (unmerged > (options.confirmedCommits ?? 0)) {
       return {
         ok: false,

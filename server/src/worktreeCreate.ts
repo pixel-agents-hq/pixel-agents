@@ -23,9 +23,12 @@ import {
   branchPrefixProblem,
   git,
   gitReason,
+  hasCommits,
   isRepo,
   lockFolder,
   makeDirLink,
+  ORIGIN_DEFAULT_FALLBACKS,
+  originHeadBranch,
 } from './worktreeGit.js';
 import { worktreePathIn, worktreesExcludeLine, worktreesFolder } from './worktreeLocation.js';
 import { randomWorktreeName, worktreeNameProblem } from './worktreeNames.js';
@@ -95,7 +98,7 @@ async function createNow(
   if (!sameFolder(top.stdout.trim(), root)) {
     return { ok: false, reason: `${root} is inside a git repository, not its root.` };
   }
-  if (!(await git(root, ['rev-parse', '--verify', '--quiet', 'HEAD^{commit}'])).ok) {
+  if (!(await hasCommits(root))) {
     return { ok: false, reason: `${root} has no commits yet.` };
   }
 
@@ -257,15 +260,11 @@ async function freshBase(root: string, timeoutMs: number): Promise<WorktreeBaseR
   if (!(await git(root, ['remote', 'get-url', 'origin'])).ok) return null;
   const fetched = await git(root, ['fetch', '--quiet', '--no-tags', 'origin'], { timeoutMs });
   if (!fetched.ok) return null;
-  const candidates: string[] = [];
-  const originHead = await git(root, [
-    'symbolic-ref',
-    '--quiet',
-    '--short',
-    'refs/remotes/origin/HEAD',
-  ]);
-  if (originHead.ok && originHead.stdout.trim()) candidates.push(originHead.stdout.trim());
-  candidates.push('origin/main', 'origin/master');
+  const originHead = await originHeadBranch(root);
+  const candidates = [
+    ...(originHead ? [originHead] : []),
+    ...ORIGIN_DEFAULT_FALLBACKS.map((name) => `origin/${name}`),
+  ];
   for (const ref of candidates) {
     const commit = await git(root, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]);
     if (commit.ok) return { mode: 'fresh', ref, commit: commit.stdout.trim() };

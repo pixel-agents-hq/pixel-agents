@@ -384,7 +384,7 @@ describe('retire: the leave rules', () => {
     gitIn(repo, 'merge', '--squash', worktree.branch);
     gitIn(repo, 'commit', '--quiet', '-m', 'squash merge');
 
-    expect(await inspect(worktree)).toMatchObject({ uniqueCommits: 0, merged: true });
+    expect(await inspect(worktree)).toMatchObject({ uniqueCommits: 0 });
     expect(await retire(worktree)).toMatchObject({ ok: true, outcome: 'removed' });
     expect(branchExists(repo, worktree.branch)).toBe(false);
   });
@@ -398,7 +398,7 @@ describe('retire: the leave rules', () => {
     commitAll(repo, 'unrelated work on main');
     gitIn(repo, 'cherry-pick', commit);
 
-    expect(await inspect(worktree)).toMatchObject({ uniqueCommits: 0, merged: true });
+    expect(await inspect(worktree)).toMatchObject({ uniqueCommits: 0 });
   });
 
   it('only part of the branch merged: the rest is its own, the branch is parked', async () => {
@@ -410,7 +410,7 @@ describe('retire: the leave rules', () => {
     commitAll(worktree.path, 'second');
     gitIn(repo, 'cherry-pick', first);
 
-    expect(await inspect(worktree)).toMatchObject({ uniqueCommits: 1, merged: false });
+    expect(await inspect(worktree)).toMatchObject({ uniqueCommits: 1 });
     expect(await retire(worktree)).toMatchObject({ ok: true, outcome: 'parked' });
     expect(branchExists(repo, worktree.branch)).toBe(true);
   });

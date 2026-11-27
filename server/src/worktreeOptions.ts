@@ -11,7 +11,14 @@ import * as path from 'path';
 import type { Directory, WorktreeBranch, WorktreeOptions } from '../../core/src/messages.js';
 import { WORKTREE_OPTIONS_MAX_BRANCHES } from './constants.js';
 import { freeGeneratedName } from './worktreeCreate.js';
-import { git, gitReason, isRepo } from './worktreeGit.js';
+import {
+  git,
+  gitReason,
+  hasCommits,
+  isRepo,
+  ORIGIN_DEFAULT_FALLBACKS,
+  originHeadBranch,
+} from './worktreeGit.js';
 
 const LOCAL_PREFIX = 'refs/heads/';
 const ORIGIN_PREFIX = 'refs/remotes/origin/';
@@ -22,7 +29,7 @@ export async function worktreeOptionsFor(
 ): Promise<{ ok: true; message: WorktreeOptions } | { ok: false; reason: string }> {
   const root = path.resolve(directory.path);
   if (!isRepo(root)) return { ok: false, reason: `${root} is not a git repository.` };
-  if (!(await git(root, ['rev-parse', '--verify', '--quiet', 'HEAD^{commit}'])).ok) {
+  if (!(await hasCommits(root))) {
     return { ok: false, reason: `${root} has no commits yet.` };
   }
 
@@ -76,16 +83,10 @@ async function originDefault(
   root: string,
   branches: WorktreeBranch[],
 ): Promise<WorktreeBranch | undefined> {
-  const originHead = await git(root, [
-    'symbolic-ref',
-    '--quiet',
-    '--short',
-    'refs/remotes/origin/HEAD',
-  ]);
+  const originHead = await originHeadBranch(root);
   const candidates = [
-    ...(originHead.ok ? [originHead.stdout.trim().replace(/^origin\//, '')] : []),
-    'main',
-    'master',
+    ...(originHead ? [originHead.replace(/^origin\//, '')] : []),
+    ...ORIGIN_DEFAULT_FALLBACKS,
   ];
   for (const name of candidates) {
     const found = branches.find((b) => b.location === 'origin' && b.name === name);

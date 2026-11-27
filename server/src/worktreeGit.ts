@@ -116,6 +116,49 @@ export function gitReason(result: GitResult): string {
   return line ?? 'git failed';
 }
 
+/** The commit `branch` (a local branch) points at, or null when there is no
+ *  such branch. */
+export async function branchTip(root: string, branch: string): Promise<string | null> {
+  const tip = await git(root, [
+    'rev-parse',
+    '--verify',
+    '--quiet',
+    `refs/heads/${branch}^{commit}`,
+  ]);
+  return tip.ok ? tip.stdout.trim() : null;
+}
+
+/** Whether the repo at `root` has any commit (HEAD resolves). */
+export async function hasCommits(root: string): Promise<boolean> {
+  return (await git(root, ['rev-parse', '--verify', '--quiet', 'HEAD^{commit}'])).ok;
+}
+
+/** Origin's default branch names tried after origin/HEAD, in order. */
+export const ORIGIN_DEFAULT_FALLBACKS = ['main', 'master'] as const;
+
+/** What origin/HEAD points at as last fetched, as git prints it
+ *  (`origin/<branch>`), or null when it isn't set. */
+export async function originHeadBranch(root: string): Promise<string | null> {
+  const head = await git(root, ['symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD']);
+  return head.ok && head.stdout.trim() ? head.stdout.trim() : null;
+}
+
+/** The paths of a `git status --porcelain=v1 -z` output, one per record (a
+ *  rename's or copy's origin field skipped). */
+export function porcelainPaths(stdout: string): string[] {
+  const fields = stdout.split('\0');
+  const paths: string[] = [];
+  for (let i = 0; i < fields.length; i++) {
+    const record = fields[i];
+    if (record.length < 4) continue;
+    const xy = record.slice(0, 2);
+    paths.push(record.slice(3));
+    // A rename or copy carries its origin as the next field.
+    if (xy.includes('R') || xy.includes('C')) i++;
+  }
+  return paths;
+}
+
 /**
  * Whether a Directory is a git repo's root (its own checkout, main or linked):
  * the Directories the worktree button applies to. A filesystem check, not a
