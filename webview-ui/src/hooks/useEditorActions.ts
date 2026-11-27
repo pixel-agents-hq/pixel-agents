@@ -20,6 +20,7 @@ import {
   eraseCarpet,
   eraseTile,
   expandLayout,
+  firstWallLook,
   furnitureAt,
   isFloorTile,
   paintArea,
@@ -291,15 +292,10 @@ export function useEditorActions(
       editorState.isEditMode = next;
       if (next) {
         // Initialize the wall brush from an existing wall so new walls match
-        const os = getOfficeState();
-        const layout = os.getLayout();
-        if (layout.tileColors) {
-          for (let i = 0; i < layout.tiles.length; i++) {
-            if (layout.tiles[i] === TileType.WALL && layout.tileColors[i]) {
-              takeWallBrush(editorState, layout, i);
-              break;
-            }
-          }
+        const look = firstWallLook(getOfficeState().getLayout());
+        if (look) {
+          editorState.wallColor = { ...look.color };
+          editorState.selectedWallSet = look.set;
         }
       } else {
         editorState.clearSelection();

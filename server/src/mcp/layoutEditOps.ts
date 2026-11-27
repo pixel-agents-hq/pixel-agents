@@ -24,6 +24,7 @@ import {
   eraseTile,
   type ExpandDirection,
   expandLayout,
+  firstWallLook,
   freshFurnitureUid,
   type FurnitureCatalog,
   getPlacementBlockedTiles,
@@ -50,7 +51,6 @@ import {
   type TileType as TileTypeVal,
   toggleFurnitureState,
   updateAreaColor,
-  wallSetOf,
 } from '../../../core/src/layout/index.js';
 import type { ColorValue } from '../../../core/src/schemas.js';
 import { areaLabelsText, findArea, floorPatternCount, furnitureState } from './layoutView.js';
@@ -706,13 +706,10 @@ function floorColor(color: ColorValue): ColorValue {
 /** The wall brush edit_layout uses when an op names none: the first wall's set and colour, as
  *  the editor's wall tool starts from. */
 function wallBrush(layout: OfficeLayout): { set: number; color: ColorValue } {
-  for (let i = 0; i < layout.tiles.length; i++) {
-    const color = layout.tileColors?.[i];
-    if (layout.tiles[i] === TileType.WALL && color) {
-      return { set: wallSetOf(layout, i), color: floorColor(color) };
-    }
-  }
-  return { set: 0, color: { ...DEFAULT_WALL_COLOR } };
+  const look = firstWallLook(layout);
+  return look
+    ? { set: look.set, color: floorColor(look.color) }
+    : { set: 0, color: { ...DEFAULT_WALL_COLOR } };
 }
 
 /** The tiles an op lists (rectangles expanded), each once, in order. Any off the grid refuses. */

@@ -17,6 +17,7 @@ export {
   eraseCarpet,
   type ExpandDirection,
   expandLayout,
+  firstWallLook,
   freshFurnitureUid,
   type FurnitureMovePlan,
   isFloorTile,
