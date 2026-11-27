@@ -6,7 +6,9 @@ import type {
   OfficeMcpToolState,
 } from '../../../../core/src/messages.js';
 import { Button } from '../../components/ui/Button.js';
+import { PixelIcon } from '../../components/ui/PixelIcon.js';
 import { Switch } from '../../components/ui/Switch.js';
+import { SETTINGS_TOOLS_ARROW_SCALE } from '../../constants.js';
 import { type ChoiceOption, SettingRow } from '../rows.js';
 
 /** A tool group's three levels (docs/adr/0010). */
@@ -22,8 +24,8 @@ const CUSTOM_LABEL = 'Custom';
 /**
  * One tool group on the Pixel Office MCP page: its name and line, its level
  * (Off | Read-only | Full, as a `radiogroup` named by the group, the choice a
- * ChoiceRow makes), and a Tools button that opens the group to show each of
- * its tools, marked as reading or changing, with its own switch (named by the
+ * ChoiceRow makes), and on that line, at its right end, a Tools button (a
+ * small arrow after the word) that opens the group to show each of its tools, marked as reading or changing, with its own switch (named by the
  * tool's title). A group with a tool switched by hand reads Custom, a lit
  * option that is no choice: picking a level clears the hand switches (the
  * server does, in the same write). Everything follows the server's status,
@@ -46,44 +48,35 @@ export function OfficeMcpToolGroupRow({
       name={group.title}
       description={group.description}
       descriptionId={`${id}-description`}
-      control={
-        <Button
-          size="sm"
-          variant="ghost"
-          icon={open ? 'down' : 'next'}
-          aria-expanded={open}
-          aria-controls={`${id}-tools`}
-          onClick={() => setOpen(!open)}
-          className="shrink-0"
-        >
-          Tools
-        </Button>
-      }
       below={
         <>
-          <div
-            role="radiogroup"
-            aria-label={group.title}
-            aria-describedby={`${id}-description`}
-            className="flex flex-wrap gap-4"
-          >
-            {TOOL_LEVELS.map((option) => (
-              <Button
-                key={option.value}
-                role="radio"
-                aria-checked={option.value === group.level}
-                variant={option.value === group.level ? 'active' : 'default'}
-                size="sm"
-                onClick={() => onLevel(option.value)}
-              >
-                {option.label}
-              </Button>
-            ))}
-            {custom && (
-              <Button role="radio" aria-checked aria-disabled variant="active" size="sm">
-                {CUSTOM_LABEL}
-              </Button>
-            )}
+          {/* The levels, and at the line's right end the way into the group's tools. */}
+          <div className="flex items-center justify-between gap-8">
+            <div
+              role="radiogroup"
+              aria-label={group.title}
+              aria-describedby={`${id}-description`}
+              className="flex flex-wrap gap-4"
+            >
+              {TOOL_LEVELS.map((option) => (
+                <Button
+                  key={option.value}
+                  role="radio"
+                  aria-checked={option.value === group.level}
+                  variant={option.value === group.level ? 'active' : 'default'}
+                  size="sm"
+                  onClick={() => onLevel(option.value)}
+                >
+                  {option.label}
+                </Button>
+              ))}
+              {custom && (
+                <Button role="radio" aria-checked aria-disabled variant="active" size="sm">
+                  {CUSTOM_LABEL}
+                </Button>
+              )}
+            </div>
+            <ToolsButton open={open} controls={`${id}-tools`} onToggle={() => setOpen(!open)} />
           </div>
           {open && (
             <div
@@ -104,6 +97,34 @@ export function OfficeMcpToolGroupRow({
         </>
       }
     />
+  );
+}
+
+/** Opens and shuts a group's tools: "Tools" and, after it, a small arrow
+ *  (right while shut, down while open). */
+function ToolsButton({
+  open,
+  controls,
+  onToggle,
+}: {
+  open: boolean;
+  controls: string;
+  onToggle: () => void;
+}) {
+  return (
+    <Button
+      size="sm"
+      variant="ghost"
+      aria-expanded={open}
+      aria-controls={controls}
+      onClick={onToggle}
+      className="shrink-0 pr-0!"
+    >
+      <span className="inline-flex items-center gap-4 align-middle">
+        Tools
+        <PixelIcon name={open ? 'down' : 'next'} scale={SETTINGS_TOOLS_ARROW_SCALE} />
+      </span>
+    </Button>
   );
 }
 
