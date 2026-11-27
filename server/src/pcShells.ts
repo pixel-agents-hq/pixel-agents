@@ -81,8 +81,8 @@ export interface PcShellRegistryDeps {
 }
 
 export type PcShellOpen =
-  /** `existing`: the piece's live shell, not a new one. */
-  { ok: true; id: number; existing: boolean } | { ok: false; reason: string };
+  /** `shell`: the shell's record; `existing`: the piece's live shell, not a new one. */
+  { ok: true; shell: PersistedPcShell; existing: boolean } | { ok: false; reason: string };
 
 /** A piece of the layout that opens a PC shell, and where a new one may open. */
 export interface PcShellPc {
@@ -155,7 +155,7 @@ export class PcShellRegistry implements PcShellView {
     const live = [...this.shells.values()].find((shell) => shell.record.uid === uid);
     if (live) {
       live.terminal.show?.();
-      return { ok: true, id: live.record.id, existing: true };
+      return { ok: true, shell: live.record, existing: true };
     }
 
     const piece = pcShellPiece({ ...this.places(), uid });
@@ -175,10 +175,11 @@ export class PcShellRegistry implements PcShellView {
       return { ok: false, reason: `The shell could not start: ${String(err)}` };
     }
     this.nextId++;
-    this.adopt({ id, uid, furnitureType: piece.type, cwd, ...named }, terminal);
+    const record: PersistedPcShell = { id, uid, furnitureType: piece.type, cwd, ...named };
+    this.adopt(record, terminal);
     this.announce();
     console.log(`[Pixel Agents] PC shell ${id} - for piece ${uid} in ${cwd}`);
-    return { ok: true, id, existing: false };
+    return { ok: true, shell: record, existing: false };
   }
 
   /**
@@ -234,7 +235,7 @@ export class PcShellRegistry implements PcShellView {
   }
 
   /** Never hand a new shell `id` or below (a terminal still holds it). */
-  reserve(id: number): void {
+  protected reserve(id: number): void {
     if (id >= this.nextId) this.nextId = id + 1;
   }
 
@@ -242,14 +243,14 @@ export class PcShellRegistry implements PcShellView {
    * A live shell joins (a new one, or one a restore brought back): kept, and
    * forgotten when its terminal ends. Announce once the list is complete.
    */
-  adopt(record: PersistedPcShell, terminal: PcShellTerminal): void {
+  protected adopt(record: PersistedPcShell, terminal: PcShellTerminal): void {
     this.reserve(record.id);
     this.shells.set(record.id, { record, terminal });
     terminal.onEnd(() => this.forget(record.id));
   }
 
   /** The list changed: saved where the surface saves it, and every office told. */
-  announce(): void {
+  protected announce(): void {
     this.deps.changed?.(this.records());
     this.deps.broadcast(this.message());
     this.deps.broadcast(this.inUseMessage());
@@ -295,7 +296,7 @@ export function handlePcShellMessage(
       const opened = registry.open(uid, directory);
       send(
         opened.ok
-          ? { type: 'pcShellReady', id: opened.id }
+          ? { type: 'pcShellReady', id: opened.shell.id }
           : { type: 'pcShellRejected', uid, reason: opened.reason },
       );
       return true;
