@@ -658,6 +658,61 @@ export async function isSwitchOn(toggle: Locator): Promise<boolean> {
   return (await toggle.getAttribute('aria-checked')) === 'true';
 }
 
+/** Where a pointer holds a range input's thumb at a value, in page pixels. */
+export type RangeThumbAt = (value: number) => readonly [x: number, y: number];
+
+/**
+ * Measure a range input once it holds still, and map a value to where its
+ * thumb stands, for a pointer drag that presses on the thumb (pressing the
+ * track jumps the value first). The thumb's own width can't be read (its
+ * pseudo-element has no box), so a value's spot is its share of the input's
+ * inner width: exact at the middle, within half a thumb at the ends. The Settings window pops in (`modal-pop-in`), its
+ * rows sliding by up to 30 px for 320 ms: a box read while that runs puts
+ * the press beside the slider, and the drag never takes. So this waits for
+ * every animation on the input or around it to finish, then for its box to
+ * read the same two frames running.
+ */
+export async function rangeThumbAt(range: Locator): Promise<RangeThumbAt> {
+  await range.evaluate(async (el) => {
+    const around = el.ownerDocument.getAnimations().filter((a) => {
+      const effect = a.effect as KeyframeEffect | null;
+      const target = effect?.target;
+      // An endless one (a pulse) never finishes; only the ones that end move it.
+      if (effect?.getComputedTiming().iterations === Infinity) return false;
+      return target instanceof Element && target.contains(el);
+    });
+    await Promise.all(around.map((a) => a.finished.catch(() => undefined)));
+  });
+  await expect
+    .poll(() =>
+      range.evaluate(async (el) => {
+        const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+        const read = () => JSON.stringify(el.getBoundingClientRect());
+        const before = read();
+        await frame();
+        await frame();
+        return before === read();
+      }),
+    )
+    .toBe(true);
+  const geometry = await range.evaluate((el) => {
+    const input = el as HTMLInputElement;
+    // Offsets inside the input; its box (below) places them on the page, frames included.
+    return {
+      left: input.clientLeft,
+      inner: input.clientWidth,
+      midY: input.getBoundingClientRect().height / 2,
+      min: Number(input.min || 0),
+      max: Number(input.max || 100),
+    };
+  });
+  const box = (await range.boundingBox())!;
+  return (value) => {
+    const share = (value - geometry.min) / (geometry.max - geometry.min);
+    return [box.x + geometry.left + geometry.inner * share, box.y + geometry.midY] as const;
+  };
+}
+
 /**
  * Width the webview surface needs for the Settings window's side-panel form.
  * Narrower, the window fills the surface (list-then-page), which works too;

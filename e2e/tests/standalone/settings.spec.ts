@@ -10,6 +10,7 @@ import {
   isSwitchOn,
   openSettings,
   openSettingsCategory,
+  rangeThumbAt,
   settingsReadMore,
   settingsRow,
   settingsSwitch,
@@ -344,19 +345,19 @@ test.describe('Standalone / Settings window', () => {
     });
     await expect(volume).toHaveValue('50');
     await expect.poll(() => readStandaloneSound(standalone.tmpHome)).toMatchObject({ volume: 50 });
-    const box = (await volume.boundingBox())!;
-    const at = (share: number) => [box.x + box.width * share, box.y + box.height / 2] as const;
+    // Pressed on the thumb once the window has popped in, then dragged in small steps.
+    const at = await rangeThumbAt(volume);
 
     await clearPlayedSounds(page);
-    await page.mouse.move(...at(0.5));
+    await page.mouse.move(...at(50));
     await page.mouse.down();
-    await page.mouse.move(...at(0.7), { steps: 4 });
+    await page.mouse.move(...at(70), { steps: 10 });
     await expect.poll(async () => Number(await volume.inputValue())).toBeGreaterThan(60);
     // The hand rests mid-drag, well past the time a keyboard move settles in: no chime, nothing saved.
     await page.waitForTimeout(HELD_REST_MS);
     expect(await playedPreviews(page)).toBe(0);
     expect(readStandaloneSound(standalone.tmpHome)).toMatchObject({ volume: 50 });
-    await page.mouse.move(...at(0.9), { steps: 4 });
+    await page.mouse.move(...at(90), { steps: 10 });
     await page.waitForTimeout(HELD_REST_MS);
     expect(await playedPreviews(page)).toBe(0);
 
