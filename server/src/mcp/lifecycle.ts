@@ -13,7 +13,7 @@ import type { AgentTerminals } from '../terminal/agentTerminals.js';
 import type { AgentTurnStatus } from '../types.js';
 import { closeAgentAsking } from '../worktreeLeave.js';
 import { characterOf } from './agentsView.js';
-import { paletteOf } from './charactersView.js';
+import { paletteOf } from './characterVocabulary.js';
 import { type OfficeFacts, officeSnapshot } from './officeFacts.js';
 import type {
   AgentLaunch,

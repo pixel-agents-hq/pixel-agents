@@ -57,11 +57,12 @@ import {
   AS_DRAWN,
   type CharacterRef,
   COLOR_PIECES,
+  colorwaysOf,
   findCharacter,
   isUnderwear,
   PART_SLOTS,
   swatchesOf,
-} from './charactersView.js';
+} from './characterVocabulary.js';
 import { findDirectoryByRef } from './directoryOps.js';
 import { refuse, runOps } from './opBatch.js';
 
@@ -586,7 +587,7 @@ export function resolveColor(
     return { ...palette.row[i] };
   }
   if ('colorway' in spec) {
-    const ways = Object.keys(r.wardrobe.swaps.get(art.path) ?? {});
+    const ways = colorwaysOf(r, art.path);
     const way = ways.find((w) => w.toLowerCase() === spec.colorway.trim().toLowerCase());
     if (!way) {
       refuse(
@@ -603,7 +604,7 @@ export function resolveColor(
       : r.swatchValue(art, hex, key);
   }
   if (spec.palette !== undefined) {
-    const ways = Object.keys(r.wardrobe.swaps.get(art.path) ?? {});
+    const ways = colorwaysOf(r, art.path);
     if (!ways.includes(spec.palette)) {
       refuse(`the ${key} worn has no colourway ${spec.palette}`);
     }
