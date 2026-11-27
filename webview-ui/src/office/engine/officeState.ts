@@ -837,7 +837,6 @@ export class OfficeState {
     if (this.cameraFollowId === id) this.cameraFollowId = null;
   }
 
-  /** Find seat uid at a given tile position, or null */
   /** The seat paired with a workstation piece (the chair in front of a PC), or null. */
   seatOfPiece(pieceUid: string): string | null {
     for (const [seatId, piece] of this.seatWorkstations) {
@@ -846,6 +845,7 @@ export class OfficeState {
     return null;
   }
 
+  /** Find seat uid at a given tile position, or null */
   getSeatAtTile(col: number, row: number): string | null {
     for (const [uid, seat] of this.seats) {
       if (seat.seatCol === col && seat.seatRow === row) return uid;
