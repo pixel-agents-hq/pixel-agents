@@ -144,8 +144,7 @@ export function recordUsageReport(
   if (!moved && prev && now - prev.updatedAt < USAGE_UNCHANGED_REFRESH_MS) {
     // Nothing for the office, but the count of reports without a window is kept.
     if (!isDeepStrictEqual(prev.missed, next.missed)) {
-      const { missed: _counted, ...rest } = prev;
-      all[provider.id] = { ...rest, ...(next.missed ? { missed: next.missed } : {}) };
+      all[provider.id] = { ...next, updatedAt: prev.updatedAt };
       save(all);
     }
     return false;
