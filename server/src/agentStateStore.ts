@@ -147,7 +147,7 @@ export class AgentStateStore {
 
   /**
    * The ONE way an agent's turn status changes: recorded on the agent
-   * (`turnStatus`), told to every office (`agentStatus`), and announced to the
+   * (`turnStatus`, `isWaiting`, `turnActive`), told to every office (`agentStatus`), and announced to the
    * server's own followers (the `agentStatus` event: visits end on a turn).
    * Every signal — hooks, transcript heuristics, timers — reports through here.
    */
@@ -158,7 +158,11 @@ export class AgentStateStore {
         ? 'waiting for input'
         : 'done';
     const agent = this.agents.get(id);
-    if (agent) agent.turnStatus = status;
+    if (agent) {
+      agent.turnStatus = status;
+      agent.isWaiting = !report.active;
+      agent.turnActive = report.active;
+    }
     const message: AgentStatus = report.active
       ? { type: 'agentStatus', id, status: 'active' }
       : { type: 'agentStatus', id, status: 'waiting', awaitingInput: report.awaitingInput };

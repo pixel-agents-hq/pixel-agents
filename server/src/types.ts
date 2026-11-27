@@ -28,10 +28,14 @@ export interface AgentState {
   /** Live background spawns (they stay alive past their tool_result, until
    *  the completion queue-operation), see BackgroundSpawns. */
   backgroundSpawns: BackgroundSpawns;
+  /** The office was last told this agent's turn is over (agentStatus
+   *  'waiting'). Kept by AgentStateStore.setAgentStatus, and by the
+   *  turn_duration path even when hooks skip the report. */
   isWaiting: boolean;
   /** The office was last told this agent is active (agentStatus 'active', not
    *  yet 'waiting'), so a connecting client is told too: a turn between two
-   *  tools has no live tool to say so. Unset for an agent with no turn seen. */
+   *  tools has no live tool to say so. Unset for an agent with no turn seen.
+   *  Kept beside `isWaiting`, by the same writers. */
   turnActive?: boolean;
   /** Its turn as every office was last told it (`agentStatus`): the ONE
    *  record of it, kept by AgentStateStore.setAgentStatus and nowhere else.
