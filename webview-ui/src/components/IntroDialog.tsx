@@ -31,7 +31,17 @@ import { tutorialOffered } from '../tutorial/tutorialOffer.js';
 import { useUsageBridge } from '../usage/useUsageBridge.js';
 import { CharacterMugShot } from './CharacterMugShot.js';
 import { type IntroChoiceId, type IntroChoiceOption, IntroChoices } from './IntroChoices.js';
-import { dialogLetterBudget, dialogMessages, introCameraTarget } from './introDialogRules.js';
+import {
+  currentStep,
+  dialogLetterBudget,
+  dialogMessages,
+  introCameraTarget,
+  introSteps,
+  stepBefore as stepBeforeOf,
+  type StepId,
+  stepLines,
+  stepTitle,
+} from './introDialogRules.js';
 import { IntroDiscordOption, IntroOption, IntroOptions, IntroPanel } from './IntroOptions.js';
 import { IntroBelowSlot, IntroOptionsSlot } from './introOptionsSlot.js';
 import { IntroSignIn } from './IntroSignIn.js';
@@ -105,8 +115,6 @@ interface IntroDialogProps {
 
 /** What has the keyboard for itself: a key typed there is not the tour's. */
 const KEYBOARD_OWNERS = 'input, textarea, select, [contenteditable], .xterm';
-
-type StepId = 'welcome' | 'claudeCode' | 'signIn' | 'choices' | 'closing';
 
 /** Each box's name in the choices step (the server writes the line and the terms). */
 const CHOICE_LABELS: Record<IntroChoiceId, string> = {
@@ -229,18 +237,14 @@ export function IntroDialog({
     hooksAsk !== null && signIn.status?.signedIn === false && !signIn.status.cliMissing;
   // Continue was pressed on the install step and its fresh answer has not come.
   const [leavingInstall, setLeavingInstall] = useState(false);
-  const signInShownRef = useRef(false);
-  if (signedOut) signInShownRef.current = true;
-  const signInShown = signInShownRef.current;
-  const steps: StepId[] = hooksAsk
-    ? [
-        'welcome',
-        ...(hooksAsk.cliInstalled ? [] : (['claudeCode'] as const)),
-        ...(signInShown ? (['signIn'] as const) : []),
-        'choices',
-        'closing',
-      ]
-    : ['choices', 'closing'];
+  // Latched in the very render `signedOut` turns true, and kept.
+  const [signInLatched, setSignInLatched] = useState(false);
+  if (signedOut && !signInLatched) setSignInLatched(true);
+  const steps = introSteps({
+    hooksAsk: hooksAsk !== null,
+    cliInstalled: hooksAsk?.cliInstalled === true,
+    signInShown: signedOut || signInLatched,
+  });
 
   // The choices step's boxes (all off to start; kept across Back, so a revision starts from them).
   const options: IntroChoiceOption[] = [
@@ -284,11 +288,13 @@ export function IntroDialog({
       }
     }
   };
-  // A step the tour no longer has (an ask mooted under it) falls back to the first.
-  const wanted = steps.includes(chosenStep) ? chosenStep : steps[0];
-  // The choices never open over a CLI that reports no login: back to the sign-in.
-  const step = signedOut && steps.indexOf(wanted) > steps.indexOf('signIn') ? 'signIn' : wanted;
+  // A step the tour no longer has (an ask mooted under it) falls back to the
+  // first; the choices never open over a CLI that reports no login.
+  const step = currentStep(steps, chosenStep, signedOut);
   const stepIndex = steps.indexOf(step);
+  // Where Back goes from a step's first message (see `back`): a sign-in step
+  // that has nothing left to ask is passed over.
+  const stepBefore = stepBeforeOf(steps, stepIndex, signIn.status?.signedIn === true);
 
   // Leaving for the choices waits for the server's word on the sign-in: its
   // first answer, and a fresh one after the install step (the CLI may be
@@ -401,39 +407,8 @@ export function IntroDialog({
   // The closing step's second part: the invite read, the tutorial's ask up.
   const asking = step === 'closing' && invited && offerTutorial && !!tutorial.status;
 
-  const titles: Record<StepId, string> = {
-    welcome: 'Welcome to Pixel Agents!',
-    claudeCode: 'First, get Claude Code',
-    signIn: 'Sign in to Claude Code',
-    choices: 'Pick what to turn on',
-    closing: installFailed ? "Hooks couldn't be installed" : "You're all set!",
-  };
   // The greeter's lines for the step, each cut to the box below.
-  const lines: readonly string[] = farewell
-    ? ['Enjoy your new office!']
-    : step === 'welcome'
-      ? [
-          `Hi, I'm ${greeterName}. Welcome to Pixel Agents!`,
-          'In this office, your AI agents become tiny pixel characters.',
-          "They type at their desks while they work, wander off when they're done, and speak up when they need you.",
-        ]
-      : step === 'claudeCode'
-        ? [
-            "We currently only support Claude Code, and I couldn't find it installed on this computer. Install it with this command, then press Continue.",
-          ]
-        : step === 'choices'
-          ? ['Pick what to turn on. You can change any of these later in Settings.']
-          : step === 'closing' && !asking
-            ? [
-                ...(installFailed
-                  ? [
-                      "I'm sorry, for some reason hooks couldn't be installed.",
-                      'The office will watch your sessions the slower way instead. Everything still works, and you can retry any time from Settings!',
-                    ]
-                  : ["You're all set!"]),
-                'Questions, ideas, or pixel art to show off? Come hang out in our Discord.',
-              ]
-            : spoken;
+  const lines = stepLines(step, { farewell, asking, installFailed, greeterName, spoken });
 
   const boxWidth = Math.max(
     0,
@@ -480,11 +455,6 @@ export function IntroDialog({
   // whole; from a step's first, the step before, on its last (where its menu
   // is). A sign-in step that has nothing left to ask is passed over. Not
   // offered while something sent is still settling.
-  const before = stepIndex - 1;
-  const stepBefore =
-    steps[
-      before === steps.indexOf('signIn') && signIn.status?.signedIn === true ? before - 1 : before
-    ];
   const canGoBack =
     (page > 0 || asking || stepBefore !== undefined) &&
     !applying &&
@@ -559,7 +529,7 @@ export function IntroDialog({
     <div
       ref={stackRef}
       role="dialog"
-      aria-label={titles[step]}
+      aria-label={stepTitle(step, installFailed)}
       // Nothing in the Intro is selected by a press (a click on the box goes on,
       // and double clicks would select the words); the install command keeps
       // its select-all, and fields their own selection.
