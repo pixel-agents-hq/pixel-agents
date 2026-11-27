@@ -55,7 +55,7 @@ import {
   listDirectoryLocations,
 } from '../../server/src/directories.js';
 import { collectDirectorySuggestions } from '../../server/src/directorySuggestions.js';
-import { ExternalAssets } from '../../server/src/externalAssets.js';
+import { ExternalAssets, type OfficeAssets } from '../../server/src/externalAssets.js';
 import { setDirectoryNameResolver, setTerminalAdapter } from '../../server/src/fileWatcher.js';
 import type { JsonFileWatcher } from '../../server/src/jsonFileWatcher.js';
 import {
@@ -262,11 +262,7 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
       pick: () => pickExternalAsset(),
       // Through the store: the panel and the embedded server's /ws clients alike.
       broadcast: (m) => this.store.broadcast({ ...m }),
-      changed: (assets) => {
-        if (!this.officeAssets) return;
-        this.officeAssets.catalog = assets.furniture?.catalog ?? [];
-        this.officeAssets.pets = assets.pets?.manifests ?? [];
-      },
+      changed: (assets) => this.syncOfficeAssets(assets),
     });
 
     const terminalAdapter = new VscodeTerminalAdapter();
@@ -364,6 +360,14 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
     this.runtime = new AgentRuntime(this.store, claudeProvider);
 
     this.initServer();
+  }
+
+  /** What the Pixel Office MCP's tools describe of the loaded art (its
+   *  catalogue and pets), once the office has opened. */
+  private syncOfficeAssets(assets: OfficeAssets): void {
+    if (!this.officeAssets) return;
+    this.officeAssets.catalog = assets.furniture?.catalog ?? [];
+    this.officeAssets.pets = assets.pets?.manifests ?? [];
   }
 
   /** End an agent as its card's × does: its terminal disposed, or, with no
@@ -1195,12 +1199,13 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
             this.webview?.postMessage(this.externalAssets.message());
             // What the Pixel Office MCP's tools describe (list_catalog, get_layout, edit_layout).
             this.officeAssets = {
-              catalog: assets?.catalog ?? [],
+              catalog: [],
               floorPatterns: floorTiles?.sprites.length ?? 0,
               wallSets: wallTiles?.sets.length ?? 0,
               carpets: carpetTiles?.sets.length ?? 0,
-              pets: petSprites?.manifests ?? [],
+              pets: [],
             };
+            this.syncOfficeAssets(loaded);
           } catch (err) {
             console.error('[Extension] ❌ Error loading assets:', err);
           }
