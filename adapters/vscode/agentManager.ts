@@ -15,7 +15,7 @@ import {
 } from '../../server/src/agentPersistence.js';
 import { createAgentState } from '../../server/src/agentState.js';
 import { AgentStateStore } from '../../server/src/agentStateStore.js';
-import { JSONL_POLL_INTERVAL_MS } from '../../server/src/constants.js';
+import { JSONL_POLL_INTERVAL_MS, RESUME_FALLBACK_POLLS } from '../../server/src/constants.js';
 import { clearContextUsage } from '../../server/src/contextUsage.js';
 import {
   ensureProjectScan,
@@ -261,8 +261,8 @@ export async function launchNewTerminal(
           permissionTimers,
         );
         readNewLines(id, agents, waitingTimers, permissionTimers);
-      } else if (pollCount === 10) {
-        // After 10s of polling, warn with path details to help diagnose path encoding mismatches
+      } else if (pollCount === RESUME_FALLBACK_POLLS) {
+        // After RESUME_FALLBACK_POLLS polls, warn with path details to help diagnose path encoding mismatches
         const dirExists = fs.existsSync(projectDir);
         let dirContents = '';
         if (dirExists) {
@@ -279,10 +279,10 @@ export async function launchNewTerminal(
           dirContents = 'Dir does not exist';
         }
         console.warn(
-          `[Pixel Agents] Terminal: Agent ${id} - JSONL file not found after 10s. ` +
+          `[Pixel Agents] Terminal: Agent ${id} - JSONL file not found after ${(RESUME_FALLBACK_POLLS * JSONL_POLL_INTERVAL_MS) / 1000}s. ` +
             `Expected: ${agent.jsonlFile}. ${dirContents}`,
         );
-      } else if (pollCount > 10) {
+      } else if (pollCount > RESUME_FALLBACK_POLLS) {
         // Possible /resume: terminal started a different session than expected.
         // Check every tick for a file modified after the agent was created.
         try {

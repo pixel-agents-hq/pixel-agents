@@ -358,7 +358,7 @@ function startJsonlPoll(deps: LaunchStandaloneAgentDeps, id: number, agent: Agen
       if (!fs.existsSync(agent.jsonlFile)) {
         if (pollCount === RESUME_FALLBACK_POLLS) {
           console.warn(
-            `[Pixel Agents] Terminal: Agent ${id} - JSONL not found after 10s. Expected: ${agent.jsonlFile}`,
+            `[Pixel Agents] Terminal: Agent ${id} - JSONL not found after ${(RESUME_FALLBACK_POLLS * JSONL_POLL_INTERVAL_MS) / 1000}s. Expected: ${agent.jsonlFile}`,
           );
         } else if (pollCount > RESUME_FALLBACK_POLLS && store.has(id)) {
           adoptResumedTranscript({
