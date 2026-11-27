@@ -158,13 +158,17 @@ export function withLevels(
   return { levels, byHand };
 }
 
-/** Whether any of `tools` in `group` is switched by hand (Settings' Custom). */
-export function isCustom(
+/** The level the status shows for `group`: Custom while any of
+ *  `groupTools` (the group's tools this office serves) is switched by hand,
+ *  else its level. */
+export function groupStatusLevel(
   settings: ToolSettings,
   group: ToolGroup,
-  tools: readonly GroupedTool[],
-): boolean {
-  return tools.some((tool) => tool.group === group && settings.byHand[tool.name] !== undefined);
+  groupTools: readonly GroupedTool[],
+): ToolLevel | 'custom' {
+  return groupTools.some((tool) => settings.byHand[tool.name] !== undefined)
+    ? 'custom'
+    : levelOf(settings, group);
 }
 
 /** What a call to a tool that is off answers: why, and where the user changes it. */
