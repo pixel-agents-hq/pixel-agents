@@ -132,10 +132,10 @@ export function buildEditorRenderState(
   if (editorState.isDragMoving && editorState.dragUid && hovering) {
     const plan = planFurnitureMove(
       layout,
-      editorState.dragUid,
+      editorState.dragGroup(),
       editorState.ghostCol - editorState.dragOffsetCol,
       editorState.ghostRow - editorState.dragOffsetRow,
-      { duplicate: editorState.dragDuplicate, with: editorState.dragCompanions() },
+      { duplicate: editorState.dragDuplicate },
     );
     // A group whose anchor lands left of the map isn't previewed at all.
     if (plan && plan.items[0].col >= 0) {

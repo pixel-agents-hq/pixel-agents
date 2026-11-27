@@ -334,14 +334,15 @@ export class EditorState {
   }
 
   /**
-   * The selected items a drag of `dragUid` carries along: the rest of the
-   * selection when the dragged item is part of it, none otherwise.
+   * What a drag of `dragUid` moves, the dragged item first: the whole
+   * selection when the dragged item is part of it, else the item alone (none
+   * without a drag).
    */
-  dragCompanions(): string[] {
+  dragGroup(): string[] {
+    const dragUid = this.dragUid;
+    if (!dragUid) return [];
     const uids = this.selectedUids;
-    return this.dragUid && uids.includes(this.dragUid)
-      ? uids.filter((u) => u !== this.dragUid)
-      : [];
+    return uids.includes(dragUid) ? [dragUid, ...uids.filter((u) => u !== dragUid)] : [dragUid];
   }
 
   /**
