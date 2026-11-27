@@ -9,6 +9,8 @@
  * the contract, hence the @public tags.
  */
 
+import type { ColorValue } from './layout/types.js';
+
 // ── Agent State ──────────────────────────────────────────────
 
 /** Persisted agent data (survives F5 reload / restart) */
@@ -67,35 +69,17 @@ export interface AgentMeta {
 
 // ── Layout ───────────────────────────────────────────────────
 
-/** HSBC color value used for colorizing sprites, floor tiles, walls, and furniture. */
-export interface ColorValue {
-  /** Hue: 0-360 in colorize mode, -180 to +180 in adjust mode */
-  h: number;
-  /** Saturation: 0-100 in colorize mode, -100 to +100 in adjust mode */
-  s: number;
-  /** Brightness -100 to 100 */
-  b: number;
-  /** Contrast -100 to 100 */
-  c: number;
-  /** When true, use Photoshop-style Colorize (grayscale → fixed HSL). Default: adjust mode. */
-  colorize?: boolean;
-}
-
-/** The layout model itself lives in layout/types.ts (the editor's and the server's one).
+/** The layout model itself, its colour value included, lives in layout/types.ts (the editor's
+ * and the server's one).
  *
  * @public
  */
-export type { OfficeLayout, PlacedFurniture } from './layout/types.js';
+export type { ColorValue, OfficeLayout, PlacedFurniture } from './layout/types.js';
 
 /** Floor color for a specific tile */
-export interface FloorColor {
+export interface FloorColor extends ColorValue {
   tileIndex: number;
   pattern: number;
-  h: number;
-  s: number;
-  b: number;
-  c: number;
-  colorize?: boolean;
 }
 
 // ── Sprites & Assets ─────────────────────────────────────────
