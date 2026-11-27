@@ -8,7 +8,7 @@
  * colourway was tuned against (characterRenderer.test.ts pins it pixel for pixel).
  */
 
-import { luminance, rgbToHsl as rgbToHslDegrees } from '../assets/colorUtils.js';
+import { luminance, rgbToHsl } from '../assets/colorUtils.js';
 import type { CharacterColor } from '../characterProfiles.js';
 import { isOpaque } from './sheet.js';
 
@@ -22,13 +22,12 @@ export function hexToRgb(hex: string): Rgb {
 const hex2 = (v: number) => v.toString(16).padStart(2, '0');
 export const rgbHex = (r: number, g: number, b: number) => '#' + hex2(r) + hex2(g) + hex2(b);
 
-/** Perceived luminance, 0-1. */
-export const lum = luminance;
-export const hexLum = (hex: string) => lum(...hexToRgb(hex));
+/** Perceived luminance of a hex colour, 0-1. */
+export const hexLum = (hex: string) => luminance(...hexToRgb(hex));
 
-/** RGB 0-255 → HSL, each 0-1. */
-export function rgbToHsl(r: number, g: number, b: number): [number, number, number] {
-  const [h, s, l] = rgbToHslDegrees(r, g, b);
+/** RGB 0-255 → HSL, each 0-1 (assets/colorUtils.ts' rgbToHsl gives hue in degrees). */
+export function rgbToHsl01(r: number, g: number, b: number): [number, number, number] {
+  const [h, s, l] = rgbToHsl(r, g, b);
   return [h / 360, s, l];
 }
 
@@ -106,9 +105,9 @@ export function tintPixels(
     if (cv.colorize) {
       h = cv.h / 360;
       s = cv.s / 100;
-      l = lum(r0, g0, b0);
+      l = luminance(r0, g0, b0);
     } else {
-      const [oh, os, ol] = rgbToHslDegrees(r0, g0, b0);
+      const [oh, os, ol] = rgbToHsl(r0, g0, b0);
       h = wrapHue(oh + cv.h) / 360;
       s = Math.max(0, Math.min(1, os + cv.s / 100));
       l = ol;
