@@ -12,14 +12,13 @@ import * as path from 'path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import {
-  downloadsDirectory,
   parseUploadDirectory,
   resolveUploadDirectory,
   sweepUploads,
   terminalPathText,
   uploadFileName,
-  xdgDownloadDirectory,
 } from '../src/terminal/fileUploads.js';
+import { downloadsDirectory, xdgDownloadDirectory } from '../src/terminal/localFile.js';
 import { registerTerminalRoutes } from '../src/terminal/terminalRoutes.js';
 import type { TerminalSessions } from '../src/terminal/terminalSessions.js';
 

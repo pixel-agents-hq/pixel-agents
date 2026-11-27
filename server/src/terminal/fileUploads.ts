@@ -18,7 +18,6 @@ import * as path from 'path';
 import type { Readable } from 'stream';
 
 import {
-  DOWNLOADS_DIRECTORY_NAME,
   PIXEL_AGENTS_DIR,
   UPLOAD_FALLBACK_FILE_NAME,
   UPLOAD_FILE_NAME_MAX_LENGTH,
@@ -27,7 +26,6 @@ import {
   UPLOAD_SWEEP_INTERVAL_MS,
   UPLOADS_DIRECTORY_NAME,
   UPLOADS_MAX_TOTAL_BYTES,
-  XDG_USER_DIRS_FILE_NAME,
 } from '../constants.js';
 
 /** A path under the home directory, written with `~` (either separator, so
@@ -47,43 +45,6 @@ export function parseUploadDirectory(raw: unknown): string | null {
   const value = raw.trim();
   if (value === '' || underHome(value) !== null || path.isAbsolute(value)) return value;
   return null;
-}
-
-/**
- * Linux keeps the Downloads folder's place in `user-dirs.dirs` (it is named
- * in the desktop's language: `Descargas`, `Téléchargements`): the
- * `XDG_DOWNLOAD_DIR` line of that file's text, absolute or under `$HOME`.
- * Null when the file doesn't say, or says the home directory itself (how
- * xdg-user-dirs writes "no such folder").
- */
-export function xdgDownloadDirectory(userDirs: string, home: string): string | null {
-  const match = /^\s*XDG_DOWNLOAD_DIR\s*=\s*"([^"]*)"\s*$/m.exec(userDirs);
-  if (!match) return null;
-  const value = match[1];
-  const resolved = value.startsWith('$HOME/')
-    ? path.join(home, value.slice('$HOME/'.length))
-    : path.isAbsolute(value)
-      ? path.normalize(value)
-      : null;
-  if (resolved === null || path.relative(resolved, home) === '') return null;
-  return resolved;
-}
-
-/** This machine's Downloads folder: `Downloads` under the home directory
- *  (macOS, Windows, and Linux unless its desktop says otherwise). */
-export function downloadsDirectory(): string {
-  const home = os.homedir();
-  if (process.platform === 'linux') {
-    const configHome = process.env.XDG_CONFIG_HOME || path.join(home, '.config');
-    try {
-      const userDirs = fs.readFileSync(path.join(configHome, XDG_USER_DIRS_FILE_NAME), 'utf-8');
-      const fromDesktop = xdgDownloadDirectory(userDirs, home);
-      if (fromDesktop) return fromDesktop;
-    } catch {
-      // No such file (a server without a desktop): the conventional name.
-    }
-  }
-  return path.join(home, DOWNLOADS_DIRECTORY_NAME);
 }
 
 /** Our own uploads folder: where files land unless the user chose a folder,

@@ -13,11 +13,16 @@
  */
 
 import { execFile } from 'child_process';
+import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-import { LOCAL_FILE_MTIME_TOLERANCE_MS, LOCAL_FILE_SEARCH_TIMEOUT_MS } from '../constants.js';
-import { downloadsDirectory } from './fileUploads.js';
+import {
+  DOWNLOADS_DIRECTORY_NAME,
+  LOCAL_FILE_MTIME_TOLERANCE_MS,
+  LOCAL_FILE_SEARCH_TIMEOUT_MS,
+  XDG_USER_DIRS_FILE_NAME,
+} from '../constants.js';
 
 /** What a browser knows of a file it was handed. */
 export interface SentFileIdentity {
@@ -37,6 +42,43 @@ export function parseSentFileIdentity(raw: unknown): SentFileIdentity | null {
   if (typeof size !== 'number' || !Number.isSafeInteger(size) || size < 0) return null;
   if (typeof lastModified !== 'number' || !Number.isFinite(lastModified)) return null;
   return { name, size, lastModified };
+}
+
+/**
+ * Linux keeps the Downloads folder's place in `user-dirs.dirs` (it is named
+ * in the desktop's language: `Descargas`, `Téléchargements`): the
+ * `XDG_DOWNLOAD_DIR` line of that file's text, absolute or under `$HOME`.
+ * Null when the file doesn't say, or says the home directory itself (how
+ * xdg-user-dirs writes "no such folder").
+ */
+export function xdgDownloadDirectory(userDirs: string, home: string): string | null {
+  const match = /^\s*XDG_DOWNLOAD_DIR\s*=\s*"([^"]*)"\s*$/m.exec(userDirs);
+  if (!match) return null;
+  const value = match[1];
+  const resolved = value.startsWith('$HOME/')
+    ? path.join(home, value.slice('$HOME/'.length))
+    : path.isAbsolute(value)
+      ? path.normalize(value)
+      : null;
+  if (resolved === null || path.relative(resolved, home) === '') return null;
+  return resolved;
+}
+
+/** This machine's Downloads folder: `Downloads` under the home directory
+ *  (macOS, Windows, and Linux unless its desktop says otherwise). */
+export function downloadsDirectory(): string {
+  const home = os.homedir();
+  if (process.platform === 'linux') {
+    const configHome = process.env.XDG_CONFIG_HOME || path.join(home, '.config');
+    try {
+      const userDirs = fs.readFileSync(path.join(configHome, XDG_USER_DIRS_FILE_NAME), 'utf-8');
+      const fromDesktop = xdgDownloadDirectory(userDirs, home);
+      if (fromDesktop) return fromDesktop;
+    } catch {
+      // No such file (a server without a desktop): the conventional name.
+    }
+  }
+  return path.join(home, DOWNLOADS_DIRECTORY_NAME);
 }
 
 /** The folders a file is usually dragged from, on every OS: the home
