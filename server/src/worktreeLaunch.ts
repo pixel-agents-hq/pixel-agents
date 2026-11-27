@@ -1,13 +1,13 @@
 /**
- * A launch into a new Worktree, for either surface, in three steps the
- * surface runs itself:
+ * A launch into a new Worktree, for either surface: `launchIntoNewWorktree`,
+ * given the surface's one ordinary launch, runs three steps:
  *   1. `prepareWorktreeLaunch` makes the Worktree (from the Directory's own
  *      base and prefix; a host Directory takes the defaults) and says where to
  *      run: its folder, the Worktree the agent wears, the session it was made
  *      for;
- *   2. the surface's one ordinary launch, with that `where` — the agent still
- *      an agent of its Directory (its name, default characters and Areas are
- *      the Directory's, never the folder's);
+ *   2. the surface's launch, with that `where` — the agent still an agent of
+ *      its Directory (its name, default characters and Areas are the
+ *      Directory's, never the folder's);
  *   3. `retireUnlaunched` when that launch started no terminal: no agent will
  *      ever run in it, so its Worktree goes through the leave rules at once (a
  *      new one is clean: it goes entirely).
@@ -73,6 +73,24 @@ export async function prepareWorktreeLaunch(request: {
     ok: true,
     where: { cwd: worktreePath, worktree: { name, path: worktreePath, branch }, sessionId },
   };
+}
+
+/**
+ * Make a new Worktree and launch into it with the surface's `launch` (the id
+ * of the agent it started, or null when no terminal started: the Worktree is
+ * retired at once). The reason, when it is refused or its terminal never
+ * started. `launch` must not throw: a surface whose launch can catches it.
+ */
+export async function launchIntoNewWorktree(
+  store: AgentStateStore,
+  request: Parameters<typeof prepareWorktreeLaunch>[0],
+  launch: (where: WorktreeTerminalLaunch) => Promise<number | null> | number | null,
+): Promise<{ ok: true; id: number } | { ok: false; reason: string }> {
+  const prepared = await prepareWorktreeLaunch(request);
+  if (!prepared.ok) return { ok: false, reason: prepared.reason };
+  const id = await launch(prepared.where);
+  if (id === null) return { ok: false, reason: retireUnlaunched(store, prepared.where) };
+  return { ok: true, id };
 }
 
 /** The prepared launch's terminal never started: its Worktree goes through
