@@ -62,6 +62,23 @@ export interface AgentMcpAccess {
   revoke(agentId: number): void;
 }
 
+/** A launch's MCP-related CLI options: `tools` pre-approved under our server's
+ *  name only when the launch is given the MCP (`mcpConfig`), and the plugin
+ *  folder (the tutorial's skill) when there is one. */
+export function officeMcpLaunchExtras(
+  mcpConfig: string | undefined,
+  tools: readonly string[] | undefined,
+  pluginDir: string | undefined,
+): {
+  preapprovedMcpTools?: { server: string; tools: readonly string[] };
+  pluginDirs?: readonly string[];
+} {
+  return {
+    preapprovedMcpTools: mcpConfig && tools ? { server: OFFICE_MCP_SERVER_NAME, tools } : undefined,
+    pluginDirs: pluginDir ? [pluginDir] : undefined,
+  };
+}
+
 export interface OfficeMcpOptions {
   office: OfficeOperations;
   /** The CLI the office launches: it writes an agent's config file in its own

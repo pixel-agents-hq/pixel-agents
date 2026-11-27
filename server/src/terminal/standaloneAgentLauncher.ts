@@ -22,11 +22,11 @@ import { restoredAgentInit } from '../agentPersistence.js';
 import type { AgentRuntime } from '../agentRuntime.js';
 import { createAgentState } from '../agentState.js';
 import type { AgentStateStore } from '../agentStateStore.js';
-import { JSONL_POLL_INTERVAL_MS, OFFICE_MCP_SERVER_NAME } from '../constants.js';
+import { JSONL_POLL_INTERVAL_MS } from '../constants.js';
 import { clearContextUsage } from '../contextUsage.js';
 import { startFileWatching } from '../fileWatcher.js';
 import { directoryNameFor } from '../hostDirectory.js';
-import type { AgentMcpAccess } from '../mcp/officeMcp.js';
+import { type AgentMcpAccess, officeMcpLaunchExtras } from '../mcp/officeMcp.js';
 import { assignPaletteIfNeeded } from '../paletteAssigner.js';
 import type { AgentState } from '../types.js';
 import { retireWorktreesLeftBy } from '../worktreeLeave.js';
@@ -126,11 +126,7 @@ export function launchStandaloneAgent(
     permissionMode: options.asks?.permissionMode,
     model: options.asks?.model,
     prompt: options.asks?.firstMessage,
-    preapprovedMcpTools:
-      mcpConfig && options.preapprovedMcpTools
-        ? { server: OFFICE_MCP_SERVER_NAME, tools: options.preapprovedMcpTools }
-        : undefined,
-    pluginDirs: options.pluginDir ? [options.pluginDir] : undefined,
+    ...officeMcpLaunchExtras(mcpConfig, options.preapprovedMcpTools, options.pluginDir),
   });
 
   const agent = createAgentState({
