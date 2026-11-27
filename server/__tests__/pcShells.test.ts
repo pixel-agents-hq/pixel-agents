@@ -426,8 +426,8 @@ describe('PC shells whose terminal has no pid yet (a PTY host spawn in flight)',
       },
     });
     const opened = registry.open(FRONT_PC);
-    expect(opened.ok).toBe(true);
-    const id = (opened as { id: number }).id;
+    if (!opened.ok) throw new Error(opened.reason);
+    const id = opened.shell.id;
 
     expect(await registry.close(id, false)).toEqual({ closed: false, question: {} });
     expect(registry.has(id)).toBe(true);

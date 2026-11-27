@@ -38,8 +38,6 @@ export function noShellReason(id: number): string {
 }
 
 export function createPcShellOps(shells: McpPcShells): PcShellOps {
-  const recordOf = (id: number) => shells.records().find((r) => r.id === id);
-
   return {
     async listPcShells() {
       const pcs = shells.pcs();
@@ -71,12 +69,11 @@ export function createPcShellOps(shells: McpPcShells): PcShellOps {
     openPcShell(uid, directory) {
       const opened = shells.open(uid, directory);
       if (!opened.ok) return opened;
-      const record = recordOf(opened.id);
       return {
         ok: true,
-        id: opened.id,
-        cwd: record?.cwd ?? '',
-        directory: record?.directoryName ?? null,
+        id: opened.shell.id,
+        cwd: opened.shell.cwd,
+        directory: opened.shell.directoryName ?? null,
         alreadyOpen: opened.existing,
       };
     },
