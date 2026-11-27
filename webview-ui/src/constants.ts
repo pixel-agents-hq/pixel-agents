@@ -146,6 +146,8 @@ export const LAYOUT_EXPORT_FILENAME = 'pixel-agents-layout.json';
 /** MIME type for the exported layout Blob. */
 export const LAYOUT_EXPORT_MIME = 'application/json';
 export const DEFAULT_FLOOR_COLOR: ColorValue = { h: 35, s: 30, b: 15, c: 0 };
+/** A tile with no colour of its own (the floor art as drawn). */
+export const UNCOLORED: ColorValue = { h: 0, s: 0, b: 0, c: 0 };
 export { DEFAULT_WALL_COLOR, WALL_SET_LABELS } from '../../core/src/layout/constants.js';
 
 // ── Carpets ──────────────────────────────────────────────────

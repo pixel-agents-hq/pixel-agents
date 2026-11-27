@@ -257,6 +257,7 @@ webview-ui/                          React 19 + Canvas UI (depends only on core/
         renderer.ts                  Canvas: tiles, z-sorted entities, overlays, edit UI; renderFrame(ctx, FrameInput)
         selectionButtons.ts          The selected item's rotate/delete buttons: geometry, placement, hit test (DOM-free; renderer draws them)
         buildout.ts                  The Buildout as a plan (pure): planBuildout (diff, order, times), buildoutFrame / dissolvingAt (what a moment shows)
+        buildoutRender.ts            The Buildout's removals as drawn: renderFloorDissolves, buildoutSceneDissolves (the old layout's sprites, cached per Buildout)
         matrixEffect.ts              Spawn/despawn digital rain (drawing only): renderMatrixEffect (characters), renderMatrixSprite (any sprite)
         matrixEffectState.ts         Effect state: startMatrixEffect/advanceMatrixEffect (DOM-free)
       components/
