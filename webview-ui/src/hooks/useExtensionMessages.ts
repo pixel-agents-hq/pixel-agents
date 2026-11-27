@@ -41,6 +41,7 @@ import { handleOfficeMcpMessage } from '../officeMcp/officeMcpStore.js';
 import { handlePcShellMessage, usePcShells } from '../pcShells/pcShellStore.js';
 import { isE2E, officeRunsTerminals } from '../runtime.js';
 import { handleExternalAssetsMessage } from '../settings/externalAssetsStore.js';
+import { handleHooksStatusMessage } from '../settings/hooksStatusStore.js';
 import { handleSettingsMessage } from '../settings/settingsStore.js';
 import { handleSignInMessage } from '../signIn/signInStore.js';
 import { transport } from '../transport/index.js';
@@ -143,17 +144,6 @@ interface ExtensionMessageState {
   extensionVersion: string;
   hooksEnabled: boolean;
   setHooksEnabled: (v: boolean) => void;
-  /** Actual install state per provider (hooksStatus messages) — absent/false
-   *  while first-run consent is pending, unlike hooksEnabled which defaults
-   *  true. Keyed by providerId; today's Settings checkbox reads 'claude'. */
-  hooksInstalled: Record<string, boolean>;
-  /** Bumped per provider on every hooksStatus message. `hooksInstalled` alone cannot say "the server answered": a
-   *  failed install re-reports the `false` already held, so no effect runs. The Intro needs the ARRIVAL to tell a
-   *  pending install from a failed one, per provider — A's status is never a verdict on B's install. */
-  hooksStatusSeq: Record<string, number>;
-  /** Per provider, the consent copy its hooksStatus carries (the provider's own, the terms the Intro's ask shows):
-   *  what the Settings switch offers behind its Read more. Absent until a status carrying it arrived. */
-  hooksDisclosure: Record<string, { headline: string; disclosure: string }>;
   /** First-run consent ask (hooksConsentRequest). Non-null while the server waits on an answer; carries the provider
    *  and the server's exact disclosure copy, so the consent step renders the terms being approved with no client
    *  duplicate to drift. Cleared on answer/dismissal, and by a matching provider's hooksStatus installed=true. */
@@ -225,11 +215,6 @@ export function useExtensionMessages(
   const [lastSeenVersion, setLastSeenVersion] = useState('');
   const [extensionVersion, setExtensionVersion] = useState('');
   const [hooksEnabled, setHooksEnabled] = useState(true);
-  const [hooksInstalled, setHooksInstalled] = useState<Record<string, boolean>>({});
-  const [hooksStatusSeq, setHooksStatusSeq] = useState<Record<string, number>>({});
-  const [hooksDisclosure, setHooksDisclosure] = useState<
-    Record<string, { headline: string; disclosure: string }>
-  >({});
   // FIFO of pending consent asks, at most one per provider (a re-ask replaces that provider's entry in place). The
   // HEAD is what the Intro renders; answering, dismissing, or mooting it advances to the next provider's ask rather
   // than dropping it — the server sends one request per provider on the same handshake.
@@ -872,15 +857,10 @@ export function useExtensionMessages(
           setExtensionVersion(msg.extensionVersion as string);
         }
       } else if (msg.type === 'hooksStatus') {
-        if (typeof msg.installed === 'boolean' && typeof msg.providerId === 'string') {
-          const providerId = msg.providerId as string;
-          const installed = msg.installed as boolean;
-          setHooksInstalled((m) => ({ ...m, [providerId]: installed }));
-          setHooksStatusSeq((m) => ({ ...m, [providerId]: (m[providerId] ?? 0) + 1 }));
-          const { headline, disclosure } = msg;
-          if (typeof headline === 'string' && typeof disclosure === 'string') {
-            setHooksDisclosure((m) => ({ ...m, [providerId]: { headline, disclosure } }));
-          }
+        // The status itself (settings/hooksStatusStore.ts); the consent queue stays here.
+        const status = handleHooksStatusMessage(msg);
+        if (status) {
+          const { providerId, installed } = status;
           if (installed) {
             // Moot once THIS provider's hooks are installed — the Settings toggle or another tab granted consent
             // while the dialog was open. Drop it from the queue (head or queued) rather than let a stale approval
@@ -1013,9 +993,6 @@ export function useExtensionMessages(
     lastSeenVersion,
     extensionVersion,
     hooksEnabled,
-    hooksInstalled,
-    hooksStatusSeq,
-    hooksDisclosure,
     setHooksEnabled,
     consentRequest,
     // Called when a tour ends (answer + Let's Go, the X, Escape) with the providerId that tour was ABOUT, removing
