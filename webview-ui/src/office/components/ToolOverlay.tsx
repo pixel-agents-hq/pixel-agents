@@ -34,7 +34,7 @@ import { speechBubbleSprite } from '../sprites/spriteData.js';
 import type { Character, ToolActivity } from '../types.js';
 import { CharacterState } from '../types.js';
 import { AgentLabel } from './AgentLabel.js';
-import { SpriteCanvas } from './SpriteCanvas.js';
+import { CachedSpriteCanvas } from './CachedSpriteCanvas.js';
 
 interface ToolOverlayProps {
   officeState: OfficeState;
@@ -210,7 +210,7 @@ export function ToolOverlay({
 
   const el = containerRef.current;
   if (!el) return null;
-  // dpr is also needed to size the bubble canvases in CSS px (SpriteCanvas).
+  // dpr is also needed to size the bubble canvases in CSS px (CachedSpriteCanvas).
   const dpr = window.devicePixelRatio || 1;
   const project = overlayProjection(
     officeState.getLayout(),
@@ -308,7 +308,7 @@ export function ToolOverlay({
               data-bubble={bubbleKind}
               data-agent-id={id}
             >
-              <SpriteCanvas source={cachedBubble} dpr={dpr} />
+              <CachedSpriteCanvas source={cachedBubble} dpr={dpr} />
             </div>
           );
         }

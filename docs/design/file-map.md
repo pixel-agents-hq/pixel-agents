@@ -334,7 +334,7 @@ webview-ui/                          React 19 + Canvas UI (depends only on core/
         OfficeCanvas.tsx             Canvas, resize, DPR, mouse hit-testing, drag-to-move
         useCanvasTouchGestures.ts    Touch pan / pinch zoom / tap on the canvas
         ToolOverlay.tsx              Per character: its speech bubble (DOM, above the labels) and its agent label, placed over it — the character's facts read off the office (labelFactsOf), what to draw from agentLabelView, drawn by AgentLabel
-        SpriteCanvas.tsx             A cached sprite canvas copied into a DOM canvas at its CSS size (the speech bubbles over the labels)
+        CachedSpriteCanvas.tsx       A cached sprite canvas copied into a DOM canvas at its CSS size (the speech bubbles over the labels, ToolOverlay's and the label preview's)
         AgentLabel.tsx               The agent label: the ONE drawing of it (box, dot, team role, activity label, origin line, close button, context gauge), from plain facts and the rule's view (size as the pixel font's whole-pixel sizes, `AGENT_LABEL_FONT_PX`; opacity) — no office state, so the Settings preview can draw it too
         FurnitureLabel.tsx           The Furniture labels (DOM, via projection.ts): each shows the line its rules pick, alone (the piece's name only where no line holds); the hovered piece's (OfficeState.pieces.hovered, re-drawn every frame while a piece is hovered — pieces.subscribeHover + hooks/useFrameTick.ts) and, while agents' resting labels show in some status, every piece's whose panel is in use (pieces.inUse: a PC with a live shell, "Busy" in a view-only office; not in the layout editor); the renderer outlines the piece faintly (FURNITURE_HOVER_OUTLINE_ALPHA)
 

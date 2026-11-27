@@ -3,10 +3,10 @@ import { useEffect, useRef } from 'react';
 /**
  * A cached sprite canvas (`getCachedSprite`, already at device pixels) copied
  * into a DOM canvas and shown at its CSS size, `dpr` device pixels to one.
- * The speech bubbles use it so they can stack above the DOM label panels
+ * The speech bubbles (ToolOverlay's and the label preview's) use it so they can stack above the DOM label panels
  * (the office canvas can never out-paint the DOM overlay).
  */
-export function SpriteCanvas({ source, dpr }: { source: HTMLCanvasElement; dpr: number }) {
+export function CachedSpriteCanvas({ source, dpr }: { source: HTMLCanvasElement; dpr: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const canvas = ref.current;
