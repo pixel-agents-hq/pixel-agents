@@ -13,7 +13,6 @@
  *   its answer — and the Enter held back if a prompt opened while it landed.
  */
 
-import type { AgentMessageShow } from '../../../core/src/messages.js';
 import type { HookProvider } from '../../../core/src/provider.js';
 import type { AgentStateStore } from '../agentStateStore.js';
 import { MESSAGE_SUBMIT_DELAY_MS } from '../constants.js';
@@ -226,8 +225,7 @@ export function createMessaging(
     // nothing is kept for later offices: a show is of the moment.
     showMessage({ fromId, toIds, gist }) {
       if (toIds.length === 0) return;
-      const show: AgentMessageShow = { type: 'agentMessageShow', fromId, toIds: [...toIds], gist };
-      store.broadcast({ ...show });
+      store.broadcast({ type: 'agentMessageShow', fromId, toIds: [...toIds], gist });
     },
   };
 }

@@ -112,7 +112,6 @@ export function createAgentsView(
           seat: seatId
             ? { id: seatId, tile: place?.tile ?? null, area: place?.area ?? null }
             : null,
-          atDesk: !visit,
           visit: visit ? { tile: visit.to, facing: visit.facing, stay: visit.stay } : null,
           character: characterOf(agent),
           messageable: messageable(id),
