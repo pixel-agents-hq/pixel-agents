@@ -370,7 +370,13 @@ export interface CharacterPreview {
 /** The characters capability: the wardrobe, the roster and its pictures, and agents'
  *  Character edits (committed by `edits`, characterEdits.ts). */
 export function createCharacterOps(
-  facts: Pick<OfficeFacts, 'store' | 'userDirectories'>,
+  facts: Pick<OfficeFacts, 'store'>,
+  /** The user's own Directories (config.json), with their default characters (palette indices). */
+  userDirectories: () => ReadonlyArray<{
+    name: string;
+    path: string;
+    characters: readonly number[];
+  }>,
   edits: Pick<CharacterEdits, 'edit' | 'undo'>,
 ): CharacterOps {
   const renderer = () => characterRenderer(getWardrobeItems());
@@ -379,7 +385,7 @@ export function createCharacterOps(
 
     listCharacters() {
       const r = renderer();
-      const directories = facts.userDirectories();
+      const directories = userDirectories();
       const wearers = new Map<number, number[]>();
       for (const [id, agent] of facts.store) {
         if (agent.palette === undefined) continue;

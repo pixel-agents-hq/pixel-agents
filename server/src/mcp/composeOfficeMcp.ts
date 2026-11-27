@@ -16,7 +16,11 @@ import { characterRenderer } from '../characterArt.js';
 import { commitCharacterProfiles } from '../characterProfilesPersistence.js';
 import { getCharacterProfiles, getWardrobeItems } from '../characterProfilesStore.js';
 import { readConfig } from '../configPersistence.js';
-import { setDirectoryCharacters, writeUserDirectories } from '../directories.js';
+import {
+  setDirectoryCharacters,
+  userDirectoryDefaults,
+  writeUserDirectories,
+} from '../directories.js';
 import type { AgentTerminals } from '../terminal/agentTerminals.js';
 import { invalidateAttributionDirectories } from '../worktreeAttribution.js';
 import { isRepo } from '../worktreeGit.js';
@@ -125,7 +129,7 @@ export function composeOfficeMcp(surface: OfficeMcpSurface): OfficeMcpFeature {
     // Every Directory of the office: the user's with their default characters, the
     // host's with none (a host Directory has no defaults of its own).
     directories: () =>
-      officeDirectoryList(facts.userDirectories(), facts.directories()).map((d) => ({
+      officeDirectoryList(userDirectoryDefaults(), facts.directories()).map((d) => ({
         name: d.entry.name,
         path: d.entry.path,
         characters: d.source === 'user' ? d.entry.characters : null,
@@ -176,7 +180,7 @@ export function composeOfficeMcp(surface: OfficeMcpSurface): OfficeMcpFeature {
     layout: createLayoutOps(facts, layoutEdits),
     messaging: createMessaging(store, terminals, surface.deliveryGuard),
     visits,
-    characters: createCharacterOps(facts, characterEdits),
+    characters: createCharacterOps(facts, userDirectoryDefaults, characterEdits),
     directories,
     // launch_agent's launch gives the agent this MCP, like any other launch.
     ...(launch ? { launch: createLaunching(facts, (request) => launch(request, officeMcp)) } : {}),
@@ -246,4 +250,3 @@ export function composeOfficeMcp(surface: OfficeMcpSurface): OfficeMcpFeature {
     },
   };
 }
-

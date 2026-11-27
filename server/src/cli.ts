@@ -39,7 +39,7 @@ import {
   WORKTREE_SHUTDOWN_WAIT_MS,
   WORKTREE_SWEEP_DELAY_MS,
 } from './constants.js';
-import { listDirectoryLocations, userDirectoryDefaults } from './directories.js';
+import { listDirectoryLocations } from './directories.js';
 import { FileStateAdapter } from './fileStateAdapter.js';
 import { hostDirectory } from './hostDirectory.js';
 import { readLayoutFromFile, writeLayoutToFile } from './layoutPersistence.js';
@@ -453,7 +453,6 @@ async function main(): Promise<void> {
           pets: assetCache.pets?.manifests ?? [],
         }),
         directories: () => listDirectoryLocations([hostDirectory()]),
-        userDirectories: userDirectoryDefaults,
         seats: () => adapter.loadSeats(),
         readAreaMappings: () => readConfig().standalone.areaMappings,
         writeAreaMappings: (mappings) => {

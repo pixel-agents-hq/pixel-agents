@@ -37,7 +37,7 @@ import {
 import { watchCharacterProfiles } from '../../src/characterProfilesPersistence.js';
 import { sharedCharacterRefsMessages } from '../../src/clientMessageHandler.js';
 import { readConfig, writeConfig } from '../../src/configPersistence.js';
-import { listDirectoryLocations, userDirectoryDefaults } from '../../src/directories.js';
+import { listDirectoryLocations } from '../../src/directories.js';
 import { FileStateAdapter } from '../../src/fileStateAdapter.js';
 import type { JsonFileWatcher } from '../../src/jsonFileWatcher.js';
 import { readLayoutFromFile, writeLayoutToFile } from '../../src/layoutPersistence.js';
@@ -524,7 +524,6 @@ export function useStandaloneOffice(options: StandaloneOfficeOptions = {}): Stan
         assets: counts ?? (() => ({ floorPatterns: 0, wallSets: 0, carpets: 0, pets: [] })),
         // As cli.ts: the host's folder and the user's own (config.json).
         directories: () => listDirectoryLocations(directories),
-        userDirectories: userDirectoryDefaults,
         seats: () => adapter.loadSeats(),
         readAreaMappings: () => readConfig().standalone.areaMappings,
         writeAreaMappings: (mappings) => {
