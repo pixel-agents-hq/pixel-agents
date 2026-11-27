@@ -8,6 +8,7 @@
  * one from the furniture-catalog it already loads.
  */
 
+import type { CatalogEntry } from '../assets/types.js';
 import type { FurnitureInteractive } from '../furniture/interactive.js';
 import type { PlacedFurniture, TilePos } from './types.js';
 
@@ -16,26 +17,26 @@ export type FurnitureCategory =
 
 /** The catalogue data one asset contributes — what the server's asset loader
  *  (core/src/assets CatalogEntry) and the webview's loaded assets both carry. */
-export interface CatalogSource {
-  id: string;
-  label: string;
-  category: string;
-  footprintW: number;
-  footprintH: number;
-  isDesk: boolean;
-  groupId?: string;
-  orientation?: string; // 'front' | 'back' | 'left' | 'right' | 'side'
-  state?: string; // 'on' | 'off'
-  canPlaceOnSurfaces?: boolean;
-  backgroundTiles?: number;
-  canPlaceOnWalls?: boolean;
-  mirrorSide?: boolean;
-  rotationScheme?: string;
-  animationGroup?: string;
-  frame?: number;
-  /** The furniture's validated `interactive` block (furniture/interactive.ts), on every asset of it. */
-  interactive?: FurnitureInteractive;
-}
+export type CatalogSource = Pick<
+  CatalogEntry,
+  | 'id'
+  | 'label'
+  | 'category'
+  | 'footprintW'
+  | 'footprintH'
+  | 'isDesk'
+  | 'groupId'
+  | 'orientation'
+  | 'state'
+  | 'canPlaceOnSurfaces'
+  | 'backgroundTiles'
+  | 'mirrorSide'
+  | 'rotationScheme'
+  | 'animationGroup'
+  | 'frame'
+  | 'interactive'
+> &
+  Partial<Pick<CatalogEntry, 'canPlaceOnWalls'>>;
 
 /** One furniture type as the layout rules see it. */
 export interface CatalogItem {
