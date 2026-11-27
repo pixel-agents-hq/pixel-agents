@@ -23,9 +23,9 @@ import {
   NEW_CONVERSATION_TITLE,
   PIXEL_AGENTS_DIR,
 } from './constants.js';
-import { transcriptSuffix } from './directorySuggestions.js';
 import { writeJsonAtomic } from './jsonFileWatcher.js';
 import { realPath } from './pathKey.js';
+import { transcriptSuffix } from './transcriptNames.js';
 import type { AgentState } from './types.js';
 import { worktreePathIn } from './worktreeLocation.js';
 

@@ -17,7 +17,6 @@ import { createAgentState } from '../../server/src/agentState.js';
 import { AgentStateStore } from '../../server/src/agentStateStore.js';
 import { JSONL_POLL_INTERVAL_MS } from '../../server/src/constants.js';
 import { clearContextUsage } from '../../server/src/contextUsage.js';
-import { transcriptSuffix } from '../../server/src/directorySuggestions.js';
 import {
   ensureProjectScan,
   readNewLines,
@@ -32,6 +31,7 @@ import { claudeProvider } from '../../server/src/providers/index.js';
 import { resumedTranscript } from '../../server/src/resumedTranscript.js';
 import { sessionMarkersUnset } from '../../server/src/terminal/terminalEnv.js';
 import { cancelPermissionTimer, cancelWaitingTimer } from '../../server/src/timerManager.js';
+import { transcriptFileName, transcriptSuffix } from '../../server/src/transcriptNames.js';
 import type { AgentState } from '../../server/src/types.js';
 import { visitSnapshot } from '../../server/src/visits.js';
 import { retireWorktreesLeftBy } from '../../server/src/worktreeLeave.js';
@@ -177,7 +177,10 @@ export async function launchNewTerminal(
 
   // Pre-register expected JSONL file so project scan won't treat it as a /clear file
   const suffix = transcriptSuffix(claudeProvider.sessionFilePattern);
-  const expectedFile = path.join(projectDir, `${sessionId}${suffix}`);
+  const expectedFile = path.join(
+    projectDir,
+    transcriptFileName(sessionId, claudeProvider.sessionFilePattern),
+  );
   knownJsonlFiles.add(expectedFile);
 
   // Create agent immediately (before JSONL file exists)
