@@ -16,6 +16,16 @@ const runtime: Runtime = typeof acquireVsCodeApi !== 'undefined' ? 'vscode' : 'b
 export const isBrowserRuntime = runtime === 'browser';
 
 /**
+ * Whether this office runs terminals for the agents it launches: VS Code
+ * always (its integrated terminals; the server never sends
+ * `terminalAvailability` there), standalone when its server says so (not
+ * under `--no-terminal`, nor for a read-only office).
+ */
+export function officeRunsTerminals(terminalAvailable: boolean): boolean {
+  return !isBrowserRuntime || terminalAvailable;
+}
+
+/**
  * True only under the Playwright e2e harness, which sets `__PIXEL_AGENTS_E2E`
  * via `addInitScript` before any app code runs (so it's set in every frame,
  * including the VS Code webview iframe). Gates test-only diagnostics
