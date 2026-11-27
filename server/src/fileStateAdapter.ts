@@ -18,9 +18,9 @@ import * as os from 'os';
 import * as path from 'path';
 
 import type { StateAdapter } from '../../core/src/adapter.js';
-import { isRecord } from '../../core/src/isRecord.js';
 import { parsePersistedPcShells, type PersistedPcShell } from '../../core/src/pcShells.js';
 import type { PersistedAgent } from '../../core/src/schemas.js';
+import { parsePersistedAgents } from './agentPersistence.js';
 import { parseCardOrder } from './cardOrder.js';
 import type { AdapterSettingKey, AdapterSettings, ConfigNamespace } from './configPersistence.js';
 import { ADAPTER_SETTING_KEYS, readConfig, writeConfig } from './configPersistence.js';
@@ -42,18 +42,6 @@ interface AdapterState {
 }
 
 const EMPTY_STATE: AdapterState = { agents: [], seats: {}, cardOrder: [], pcShells: [] };
-
-/** A saved agent as read: what restoring one needs (id, terminal, transcript, project
- *  folder) checked; its optional fields are read by agentPersistence.ts, each defensively. */
-function isPersistedAgent(raw: unknown): raw is PersistedAgent {
-  return (
-    isRecord(raw) &&
-    Number.isSafeInteger(raw.id) &&
-    typeof raw.terminalName === 'string' &&
-    typeof raw.jsonlFile === 'string' &&
-    typeof raw.projectDir === 'string'
-  );
-}
 
 export interface FileStateAdapterOptions {
   namespace: ConfigNamespace;
@@ -142,7 +130,7 @@ export class FileStateAdapter implements StateAdapter {
       const raw = fs.readFileSync(this.stateFilePath, 'utf-8');
       const parsed = JSON.parse(raw) as Partial<Record<keyof AdapterState, unknown>>;
       return {
-        agents: Array.isArray(parsed.agents) ? parsed.agents.filter(isPersistedAgent) : [],
+        agents: parsePersistedAgents(parsed.agents),
         seats:
           parsed.seats && typeof parsed.seats === 'object'
             ? (parsed.seats as AdapterState['seats'])
