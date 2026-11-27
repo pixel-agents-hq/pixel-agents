@@ -710,11 +710,13 @@ export function OfficeCanvas({
         twoStep: touch,
       });
       if (piece) {
-        // During the Intro a piece answers nothing, the camera included (it stays on the greeter).
-        if (officeState.greeter !== null) return;
-        if (piece.click) onPieceClick?.(piece.click, piece.uid);
-        // The camera centres on it, as it does on a clicked character.
-        officeState.followPiece(piece.uid);
+        // During the Intro a piece shows its label and answers nothing, the camera
+        // included (it stays on the greeter).
+        if (officeState.greeter === null) {
+          if (piece.click) onPieceClick?.(piece.click, piece.uid);
+          // The camera centres on it, as it does on a clicked character.
+          officeState.followPiece(piece.uid);
+        }
         return;
       }
 
