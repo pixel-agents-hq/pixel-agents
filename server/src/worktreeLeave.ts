@@ -408,12 +408,12 @@ export interface KeptCloseAnswer {
 /** What a close came to (`closeAgentAsking`). */
 export type CloseAttempt =
   /** Closed (`close` was called). `answered`: the Worktree answer kept for its exit. */
-  | { closed: true; answered?: KeptCloseAnswer }
+  | { kind: 'closed'; answered?: KeptCloseAnswer }
   /** Not closed: the Worktree it would leave holds uncommitted files, and no
    *  answer given covers them (none, or a discard of fewer files than now). */
-  | { closed: false; question: AgentCloseQuestion }
+  | { kind: 'asked'; question: AgentCloseQuestion }
   /** Not closed: there is no such agent (any more). */
-  | { closed: false; gone: true };
+  | { kind: 'gone' };
 
 /**
  * Close agent `id` the way the card's × does, for any caller (the × itself,
@@ -430,7 +430,7 @@ export async function closeAgentAsking(
   answer: CloseAnswer,
   close: (id: number) => void,
 ): Promise<CloseAttempt> {
-  if (!store.has(id)) return { closed: false, gone: true };
+  if (!store.has(id)) return { kind: 'gone' };
   let asked: Awaited<ReturnType<typeof closeQuestion>> = null;
   try {
     asked = await closeQuestion(store, id);
@@ -441,14 +441,14 @@ export async function closeAgentAsking(
   let answered: KeptCloseAnswer | undefined;
   if (asked) {
     const decision = closeDecision(answer, asked.question.uncommittedFiles);
-    if (!decision) return { closed: false, question: asked.question };
+    if (!decision) return { kind: 'asked', question: asked.question };
     closeChoices.set(realPathKey(asked.path), { decision, at: Date.now() });
     answered = { name: asked.question.name, branch: asked.question.branch, decision };
   }
   // It may have exited on its own while git looked.
-  if (!store.has(id)) return { closed: false, gone: true };
+  if (!store.has(id)) return { kind: 'gone' };
   close(id);
-  return answered ? { closed: true, answered } : { closed: true };
+  return answered ? { kind: 'closed', answered } : { kind: 'closed' };
 }
 
 /**
@@ -466,7 +466,7 @@ export async function handleCloseAgent(
   const id = msg.id;
   if (typeof id !== 'number') return;
   const attempt = await closeAgentAsking(store, id, msg as Partial<CloseAgent>, close);
-  if (!attempt.closed && 'question' in attempt) send({ ...attempt.question });
+  if (attempt.kind === 'asked') send({ ...attempt.question });
 }
 
 // ── Restarts ────────────────────────────────────────────────
