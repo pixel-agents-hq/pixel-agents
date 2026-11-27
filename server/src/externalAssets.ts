@@ -167,32 +167,14 @@ export class ExternalAssets {
       case 'addLinkedAsset':
         // The picker first, outside the queue: while its dialog is open no
         // other change waits behind it.
-        void (async () => {
-          const typed = typeof msg.path === 'string' ? msg.path : await this.surface.pick?.();
-          if (!typed || !typed.trim()) return;
+        this.withChosenPath(msg, 'link', (typed) => {
           this.enqueue(() => this.addLinked(typed, send));
-        })().catch((err: unknown) => console.error('[Pixel Agents] External asset link:', err));
+        });
         return true;
       case 'importExternalAsset':
-        void (async () => {
-          const typed = typeof msg.path === 'string' ? msg.path : await this.surface.pick?.();
-          if (!typed || !typed.trim()) return;
-          const source = normalizePath(typed);
-          const outcome = await this.importAsset((staging) => copyIntoStaging(source, staging), {
-            replace: msg.replace === true,
-            sentFrom: source,
-          });
-          if ('refused' in outcome) {
-            send({
-              type: 'externalAssetRejected',
-              path: typed,
-              reason: outcome.refused.reason,
-              import: true,
-            });
-          } else if ('collision' in outcome) {
-            send({ type: 'externalAssetImportCollision', path: source, name: outcome.collision });
-          }
-        })().catch((err: unknown) => console.error('[Pixel Agents] External asset import:', err));
+        this.withChosenPath(msg, 'import', (typed) =>
+          this.importFromHost(typed, msg.replace === true, send),
+        );
         return true;
       case 'removeExternalAsset':
         this.enqueue(async () => {
@@ -224,6 +206,45 @@ export class ExternalAssets {
         return true;
       default:
         return false;
+    }
+  }
+
+  /** `use` the path an add names: the one typed (at once, so it joins the
+   *  queue in the order asked), else the host's picker's; nothing when none,
+   *  or a blank one, was given. A failure is logged as the add's `what`. */
+  private withChosenPath(
+    msg: Record<string, unknown>,
+    what: 'link' | 'import',
+    use: (typed: string) => void | Promise<void>,
+  ): void {
+    void (async () => {
+      const typed = typeof msg.path === 'string' ? msg.path : await this.surface.pick?.();
+      if (!typed || !typed.trim()) return;
+      await use(typed);
+    })().catch((err: unknown) => console.error(`[Pixel Agents] External asset ${what}:`, err));
+  }
+
+  /** Import the path `typed` names on the host (VS Code's picker, or a typed
+   *  path): a refusal or a collision is answered to its sender alone. */
+  private async importFromHost(
+    typed: string,
+    replace: boolean,
+    send: (message: Record<string, unknown>) => void,
+  ): Promise<void> {
+    const source = normalizePath(typed);
+    const outcome = await this.importAsset((staging) => copyIntoStaging(source, staging), {
+      replace,
+      sentFrom: source,
+    });
+    if ('refused' in outcome) {
+      send({
+        type: 'externalAssetRejected',
+        path: typed,
+        reason: outcome.refused.reason,
+        import: true,
+      });
+    } else if ('collision' in outcome) {
+      send({ type: 'externalAssetImportCollision', path: source, name: outcome.collision });
     }
   }
 
