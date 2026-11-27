@@ -40,6 +40,7 @@ import { isAllowedWebSocketOrigin, isLoopbackHost, standaloneHandshakeVerdict } 
 import {
   defaultUploadDirectory,
   saveUpload,
+  startUploadSweeps,
   sweepUploads,
   terminalPathText,
   uploadFileName,
@@ -202,6 +203,8 @@ function registerFileUploadRoute(
   options: TerminalRoutesOptions,
   ptyManager: TerminalSessions,
 ): void {
+  const stopUploadSweeps = startUploadSweeps();
+  app.addHook('onClose', () => stopUploadSweeps());
   const maxBytes = options.maxUploadBytes ?? TERMINAL_UPLOAD_MAX_BYTES;
   const filesPath = `${TERMINAL_FILES_API_PREFIX}/:agentId/files`;
   const params = {

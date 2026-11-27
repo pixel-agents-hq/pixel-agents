@@ -23,7 +23,6 @@ import {
 } from './constants.js';
 import { applyReportedContext } from './contextUsage.js';
 import { hookProviderById } from './providers/index.js';
-import { startUploadSweeps } from './terminal/fileUploads.js';
 import { registerTerminalRoutes } from './terminal/terminalRoutes.js';
 import type { TerminalSessions } from './terminal/terminalSessions.js';
 import type { AgentState } from './types.js';
@@ -131,10 +130,6 @@ export async function createHttpServer(options: HttpServerOptions): Promise<Http
     uploadDirectory: () => uploadDirectoryOf(options.store.getAdapter()),
     sourceDirectories: () => readConfig().directories.map((directory) => directory.path),
   });
-  if (options.ptyManager) {
-    const stopUploadSweeps = startUploadSweeps();
-    app.addHook('onClose', () => stopUploadSweeps());
-  }
 
   // ── Listen ──────────────────────────────────────────────────
 
