@@ -169,6 +169,7 @@ webview-ui/                          React 19 + Canvas UI (depends only on core/
   src/
     transport/                       createTransport() (the one runtime branch), postMessage + WebSocket, onReconnect
     runtime.ts                       isBrowserRuntime detection
+    awaitingAnswer.ts                awaitingAnswer: a store request not yet answered (usage, sign-in)
     browserMock.ts                   Standalone-browser asset fetch + message injection
     testHooks.ts                     window globals exposed for e2e
     main.tsx, App.tsx                React entry; composition root
