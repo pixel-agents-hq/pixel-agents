@@ -24,6 +24,7 @@ import { type CharacterRef, findCharacter } from './charactersView.js';
 import type { AreaMappings } from './layoutEditOps.js';
 import { sameMappings } from './layoutEditOps.js';
 import type { DirectoryEditOutcome, DirectoryOps, OfficeDirectory } from './officeOperations.js';
+import { refuse, runOps } from './opBatch.js';
 
 // ── The ops ─────────────────────────────────────────────────
 
@@ -98,15 +99,9 @@ export interface DirectoryOpsDeps {
   mappingsChanged(mappings: AreaMappings): void;
 }
 
-class OpRefused extends Error {}
-function refuse(reason: string): never {
-  throw new OpRefused(reason);
-}
-
 /** A Directory of the office: the user's own entry, or the host's. */
 export type Listed<U extends { name: string; path: string } = UserDirectory> =
-  | { source: 'user'; entry: U }
-  | { source: 'host'; entry: { name: string; path: string } };
+  { source: 'user'; entry: U } | { source: 'host'; entry: { name: string; path: string } };
 
 const sameName = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
 
@@ -283,79 +278,73 @@ export function createDirectoryOps(deps: DirectoryOpsDeps): DirectoryOps {
       if (!touched.includes(key)) touched.push(key);
     };
 
-    for (const [index, op] of ops.entries()) {
-      try {
-        switch (op.op) {
-          case 'add': {
-            const key = normalizeDirectoryPath(op.path);
-            const existing = users.find((d) => normalizeDirectoryPath(d.path) === key);
-            if (existing) {
-              refuse(
-                `${existing.path} already is the Directory "${existing.name}": \`update\` changes it`,
-              );
-            }
-            // A host Directory at this path is taken over, its mapping with it.
-            const host = hosts.find((d) => normalizeDirectoryPath(d.path) === key) ?? null;
-            store(
-              {
-                name: op.name ?? '',
-                path: op.path,
-                characters: op.characters && palettes(op.characters),
-                characterOrder: op.character_order,
-                worktreeBase: op.worktree_base,
-                worktreeBranchPrefix: op.worktree_branch_prefix,
-              },
-              host,
-              op.areas,
+    const refused = runOps(ops, (op, index) => {
+      switch (op.op) {
+        case 'add': {
+          const key = normalizeDirectoryPath(op.path);
+          const existing = users.find((d) => normalizeDirectoryPath(d.path) === key);
+          if (existing) {
+            refuse(
+              `${existing.path} already is the Directory "${existing.name}": \`update\` changes it`,
             );
-            break;
           }
-          case 'update': {
-            const entry = own(op.directory, 'update');
-            if (op.path !== undefined) {
-              const key = normalizeDirectoryPath(op.path);
-              const other = users.find(
-                (d) => d !== entry && normalizeDirectoryPath(d.path) === key,
-              );
-              if (other) refuse(`${other.path} already is the Directory "${other.name}"`);
-            }
-            store(
-              {
-                name: op.name ?? entry.name,
-                path: op.path ?? entry.path,
-                previousPath: entry.path,
-                characters: op.characters ? palettes(op.characters) : entry.characters,
-                characterOrder: op.character_order ?? entry.characterOrder,
-                worktreeBase: op.worktree_base ?? entry.worktreeBase,
-                worktreeBranchPrefix: op.worktree_branch_prefix ?? entry.worktreeBranchPrefix,
-              },
-              entry,
-              op.areas,
-            );
-            if (op.character_order === 'random' && !(op.characters ?? entry.characters)?.length) {
-              notes.push(
-                `op ${index}: "${op.name ?? entry.name}" has no default characters, so its ` +
-                  'character order was not kept (it is stored with them)',
-              );
-            }
-            break;
-          }
-          case 'remove': {
-            const entry = own(op.directory, 'remove');
-            users = users.filter((d) => d !== entry);
-            carryMapping(entry.name, null);
-            const key = normalizeDirectoryPath(entry.path);
-            const at = touched.indexOf(key);
-            if (at >= 0) touched.splice(at, 1);
-            removed.push({ name: entry.name, path: entry.path });
-            break;
-          }
+          // A host Directory at this path is taken over, its mapping with it.
+          const host = hosts.find((d) => normalizeDirectoryPath(d.path) === key) ?? null;
+          store(
+            {
+              name: op.name ?? '',
+              path: op.path,
+              characters: op.characters && palettes(op.characters),
+              characterOrder: op.character_order,
+              worktreeBase: op.worktree_base,
+              worktreeBranchPrefix: op.worktree_branch_prefix,
+            },
+            host,
+            op.areas,
+          );
+          break;
         }
-      } catch (err) {
-        if (err instanceof OpRefused) return { ok: false, index, reason: err.message };
-        throw err;
+        case 'update': {
+          const entry = own(op.directory, 'update');
+          if (op.path !== undefined) {
+            const key = normalizeDirectoryPath(op.path);
+            const other = users.find((d) => d !== entry && normalizeDirectoryPath(d.path) === key);
+            if (other) refuse(`${other.path} already is the Directory "${other.name}"`);
+          }
+          store(
+            {
+              name: op.name ?? entry.name,
+              path: op.path ?? entry.path,
+              previousPath: entry.path,
+              characters: op.characters ? palettes(op.characters) : entry.characters,
+              characterOrder: op.character_order ?? entry.characterOrder,
+              worktreeBase: op.worktree_base ?? entry.worktreeBase,
+              worktreeBranchPrefix: op.worktree_branch_prefix ?? entry.worktreeBranchPrefix,
+            },
+            entry,
+            op.areas,
+          );
+          if (op.character_order === 'random' && !(op.characters ?? entry.characters)?.length) {
+            notes.push(
+              `op ${index}: "${op.name ?? entry.name}" has no default characters, so its ` +
+                'character order was not kept (it is stored with them)',
+            );
+          }
+          break;
+        }
+        case 'remove': {
+          const entry = own(op.directory, 'remove');
+          users = users.filter((d) => d !== entry);
+          carryMapping(entry.name, null);
+          const key = normalizeDirectoryPath(entry.path);
+          const at = touched.indexOf(key);
+          if (at >= 0) touched.splice(at, 1);
+          removed.push({ name: entry.name, path: entry.path });
+          break;
+        }
       }
-    }
+    });
+    if (refused) return refused;
 
     const directoriesMoved = JSON.stringify(users) !== JSON.stringify(before);
     const mappingsMoved = !sameMappings(mappings, mappingsBefore);

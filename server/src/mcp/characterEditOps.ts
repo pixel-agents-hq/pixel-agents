@@ -63,6 +63,7 @@ import {
   swatchesOf,
 } from './charactersView.js';
 import { findDirectoryByRef } from './directoryOps.js';
+import { refuse, runOps } from './opBatch.js';
 
 // ── Input ────────────────────────────────────────────────────
 
@@ -225,13 +226,6 @@ export type CharacterEditResult =
   /** `index`: the op refused; absent when the batch as a whole is (its roster doesn't validate). */
   | { ok: false; index?: number; reason: string };
 
-/** A refusal of the op being applied. */
-class OpRefused extends Error {}
-
-function refuse(reason: string): never {
-  throw new OpRefused(reason);
-}
-
 /** A Directory default during the batch: a roster character's id, or an external sprite's offset past the roster. */
 type DefaultRef = { id: string } | { external: number };
 
@@ -289,114 +283,107 @@ export function applyCharacterOps(
     return entry;
   };
 
-  for (let index = 0; index < ops.length; index++) {
-    const op = ops[index];
+  const refused = runOps(ops, (op, index) => {
     const note = (text: string) => notes.push(`op ${index} (${op.op}): ${text}`);
-    try {
-      switch (op.op) {
-        case 'create_character': {
-          if (profiles.length >= MAX_CHARACTER_PROFILES) {
-            refuse(
-              `the roster is full (${MAX_CHARACTER_PROFILES} characters, the most it holds): ` +
-                'delete one first (delete_character)',
-            );
-          }
-          if (op.ref !== undefined && refs.has(op.ref)) {
-            refuse(`ref ${op.ref} already names a character created earlier in this batch`);
-          }
-          const p = newProfile();
-          if (op.randomize) randomize(r, p);
-          applyLook(r, p, op, op.randomize === true);
-          p.name = op.name;
-          p.id = newId();
-          if (sameName(profiles, op.name)) {
-            note(
-              `another character is also called ${op.name}: address this one by its id, ${p.id}`,
-            );
-          }
-          profiles.push(p);
-          if (op.ref !== undefined) refs.set(op.ref, p.id);
-          created.push({ op: index, id: p.id, name: op.name, ...(op.ref ? { ref: op.ref } : {}) });
-          break;
+    switch (op.op) {
+      case 'create_character': {
+        if (profiles.length >= MAX_CHARACTER_PROFILES) {
+          refuse(
+            `the roster is full (${MAX_CHARACTER_PROFILES} characters, the most it holds): ` +
+              'delete one first (delete_character)',
+          );
         }
-        case 'update_character': {
-          const at = resolve(op.character);
-          const p = structuredClone(profiles[at]);
-          applyLook(r, p, op, false);
-          if (op.name !== undefined && op.name !== p.name) {
-            if (
-              sameName(
-                profiles.filter((_, i) => i !== at),
-                op.name,
-              )
-            ) {
-              note(`another character is also called ${op.name}: address this one by its id`);
-            }
-            p.name = op.name;
-          }
-          profiles = profiles.map((q, i) => (i === at ? p : q));
-          const id = idAt(at);
-          if (!updated.some((u) => u.id === id) && !created.some((c) => c.id === id)) {
-            updated.push({ op: index, id, name: p.name ?? '' });
-          }
-          break;
+        if (op.ref !== undefined && refs.has(op.ref)) {
+          refuse(`ref ${op.ref} already names a character created earlier in this batch`);
         }
-        case 'delete_character': {
-          const at = resolve(op.character);
-          const id = idAt(at);
-          if (id === GREETER_CHARACTER_ID) {
-            refuse(
-              `${profiles[at].name || id} (${id}) is the character the Intro's greeter wears, so it can't be deleted`,
-            );
-          }
-          if (profiles.length === 1)
-            refuse('the roster cannot be empty: create another character first');
-          // A character created in this batch and deleted again was never there; one
-          // changed and then deleted is only deleted.
-          if (!dropId(created, id)) deleted.push({ op: index, id, name: profiles[at].name ?? '' });
-          dropId(updated, id);
-          profiles = profiles.filter((_, i) => i !== at);
-          for (const entry of touched.values()) {
-            entry.list = entry.list.filter((d) => !('id' in d) || d.id !== id);
-          }
-          break;
+        const p = newProfile();
+        if (op.randomize) randomize(r, p);
+        applyLook(r, p, op, op.randomize === true);
+        p.name = op.name;
+        p.id = newId();
+        if (sameName(profiles, op.name)) {
+          note(`another character is also called ${op.name}: address this one by its id, ${p.id}`);
         }
-        case 'add_to_directory': {
-          const at = resolve(op.character);
-          const id = idAt(at);
-          const entry = directoryOf(op.directory);
-          const was = entry.list.findIndex((d) => 'id' in d && d.id === id);
-          const rest = entry.list.filter((_, i) => i !== was);
-          const position = Math.min(op.position ?? rest.length, rest.length);
-          if (was === position) {
-            note(`${profiles[at].name || id} already is ${entry.dir.name}'s default at that place`);
-            break;
-          }
-          if (was < 0 && entry.list.length >= MAX_DIRECTORY_CHARACTERS) {
-            refuse(
-              `${entry.dir.name} already has ${MAX_DIRECTORY_CHARACTERS} default characters, the most a Directory keeps`,
-            );
-          }
-          entry.list = [...rest.slice(0, position), { id }, ...rest.slice(position)];
-          break;
-        }
-        case 'remove_from_directory': {
-          const at = resolve(op.character);
-          const id = idAt(at);
-          const entry = directoryOf(op.directory);
-          const before = entry.list.length;
-          entry.list = entry.list.filter((d) => !('id' in d) || d.id !== id);
-          if (entry.list.length === before) {
-            note(`${profiles[at].name || id} is not one of ${entry.dir.name}'s default characters`);
-          }
-          break;
-        }
+        profiles.push(p);
+        if (op.ref !== undefined) refs.set(op.ref, p.id);
+        created.push({ op: index, id: p.id, name: op.name, ...(op.ref ? { ref: op.ref } : {}) });
+        break;
       }
-    } catch (err) {
-      if (err instanceof OpRefused) return { ok: false, index, reason: err.message };
-      throw err;
+      case 'update_character': {
+        const at = resolve(op.character);
+        const p = structuredClone(profiles[at]);
+        applyLook(r, p, op, false);
+        if (op.name !== undefined && op.name !== p.name) {
+          if (
+            sameName(
+              profiles.filter((_, i) => i !== at),
+              op.name,
+            )
+          ) {
+            note(`another character is also called ${op.name}: address this one by its id`);
+          }
+          p.name = op.name;
+        }
+        profiles = profiles.map((q, i) => (i === at ? p : q));
+        const id = idAt(at);
+        if (!updated.some((u) => u.id === id) && !created.some((c) => c.id === id)) {
+          updated.push({ op: index, id, name: p.name ?? '' });
+        }
+        break;
+      }
+      case 'delete_character': {
+        const at = resolve(op.character);
+        const id = idAt(at);
+        if (id === GREETER_CHARACTER_ID) {
+          refuse(
+            `${profiles[at].name || id} (${id}) is the character the Intro's greeter wears, so it can't be deleted`,
+          );
+        }
+        if (profiles.length === 1)
+          refuse('the roster cannot be empty: create another character first');
+        // A character created in this batch and deleted again was never there; one
+        // changed and then deleted is only deleted.
+        if (!dropId(created, id)) deleted.push({ op: index, id, name: profiles[at].name ?? '' });
+        dropId(updated, id);
+        profiles = profiles.filter((_, i) => i !== at);
+        for (const entry of touched.values()) {
+          entry.list = entry.list.filter((d) => !('id' in d) || d.id !== id);
+        }
+        break;
+      }
+      case 'add_to_directory': {
+        const at = resolve(op.character);
+        const id = idAt(at);
+        const entry = directoryOf(op.directory);
+        const was = entry.list.findIndex((d) => 'id' in d && d.id === id);
+        const rest = entry.list.filter((_, i) => i !== was);
+        const position = Math.min(op.position ?? rest.length, rest.length);
+        if (was === position) {
+          note(`${profiles[at].name || id} already is ${entry.dir.name}'s default at that place`);
+          break;
+        }
+        if (was < 0 && entry.list.length >= MAX_DIRECTORY_CHARACTERS) {
+          refuse(
+            `${entry.dir.name} already has ${MAX_DIRECTORY_CHARACTERS} default characters, the most a Directory keeps`,
+          );
+        }
+        entry.list = [...rest.slice(0, position), { id }, ...rest.slice(position)];
+        break;
+      }
+      case 'remove_from_directory': {
+        const at = resolve(op.character);
+        const id = idAt(at);
+        const entry = directoryOf(op.directory);
+        const before = entry.list.length;
+        entry.list = entry.list.filter((d) => !('id' in d) || d.id !== id);
+        if (entry.list.length === before) {
+          note(`${profiles[at].name || id} is not one of ${entry.dir.name}'s default characters`);
+        }
+        break;
+      }
     }
-  }
+  });
+  if (refused) return refused;
 
   const named = created.length + updated.length + deleted.length > 0;
   if (named) {
