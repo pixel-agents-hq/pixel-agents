@@ -68,6 +68,7 @@ import {
   NOTHING_RECOGNISED,
 } from './externalAssetShape.js';
 import { setExternalCharacterCount } from './paletteAssigner.js';
+import { exists } from './pathKey.js';
 
 /** The art external assets add to, as the office is sent it. */
 export interface OfficeAssets {
@@ -96,15 +97,6 @@ export interface ExternalAssetsSurface {
 /** A range of positions in a list the office is sent. */
 function positions(from: number, count: number): number[] {
   return Array.from({ length: count }, (_, i) => from + i);
-}
-
-function exists(p: string): boolean {
-  try {
-    fs.lstatSync(p);
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 /** A typed path as stored: `~` is the host's home, surrounding blanks dropped. */
