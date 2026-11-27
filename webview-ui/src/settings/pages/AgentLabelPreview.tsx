@@ -52,6 +52,7 @@ import {
   speechBubbleShown,
 } from '../../office/agentLabelView.js';
 import { AgentLabel } from '../../office/components/AgentLabel.js';
+import { CachedSpriteCanvas } from '../../office/components/CachedSpriteCanvas.js';
 import { getCatalogVersion, subscribeCatalog } from '../../office/layout/furnitureCatalog.js';
 import { getCachedSprite, getOutlineSprite } from '../../office/sprites/spriteCache.js';
 import {
@@ -578,17 +579,7 @@ function Stage({
 
   // The bubble, over the label as the office stacks it, its foot one sprite
   // pixel above the sitter's bubble anchor; on a canvas of its own.
-  const bubbleRef = useRef<HTMLCanvasElement>(null);
   const cachedBubble = bubble ? getCachedSprite(speechBubbleSprite(bubble), zoom) : null;
-  useEffect(() => {
-    const canvas = bubbleRef.current;
-    const ctx = canvas?.getContext('2d');
-    if (!canvas || !ctx || !cachedBubble) return;
-    canvas.width = cachedBubble.width;
-    canvas.height = cachedBubble.height;
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.drawImage(cachedBubble, 0, 0);
-  }, [cachedBubble]);
   return (
     <div className="relative">
       <canvas
@@ -597,18 +588,17 @@ function Stage({
         style={{ width: (box.width * zoom) / dpr, height: (box.height * zoom) / dpr }}
       />
       {cachedBubble && (
-        <canvas
-          ref={bubbleRef}
+        <div
           data-testid="agent-label-preview-bubble"
           data-bubble={bubble === 'waiting' ? 'waiting' : 'permission'}
           className="absolute z-2 block"
           style={{
             left: Math.round((anchor.x - box.left) * zoom - cachedBubble.width / 2) / dpr,
             top: ((anchor.y + BUBBLE_FOOT - box.top) * zoom - cachedBubble.height) / dpr,
-            width: cachedBubble.width / dpr,
-            height: cachedBubble.height / dpr,
           }}
-        />
+        >
+          <CachedSpriteCanvas source={cachedBubble} dpr={dpr} />
+        </div>
       )}
     </div>
   );
