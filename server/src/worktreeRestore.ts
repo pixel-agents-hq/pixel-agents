@@ -23,11 +23,11 @@ import {
   isOwnCheckout,
 } from './worktreeGit.js';
 import {
-  ownedEntry,
+  type Refusal,
   refused,
-  serialized,
   thisProcess,
   updateEntry,
+  withOwnedEntry,
   type WorktreeEntry,
   type WorktreeRef,
   type WorktreeState,
@@ -53,7 +53,7 @@ export type RestoreResult =
       /** Its state before, for putting a failed resume back. */
       priorState: WorktreeState;
     }
-  | { ok: false; reason: string };
+  | Refusal;
 
 /**
  * Bring a Worktree of ours back for a resumed conversation, and mark it
@@ -70,13 +70,7 @@ export function restore(
   worktree: WorktreeRef,
   options: RestoreOptions = {},
 ): Promise<RestoreResult> {
-  const owned = ownedEntry(worktree);
-  if (!owned.ok) return Promise.resolve(refused(worktree.path, owned.reason));
-  return serialized(path.resolve(owned.entry.directoryPath), async () => {
-    const fresh = ownedEntry(worktree);
-    if (!fresh.ok) return refused(worktree.path, fresh.reason);
-    return restoreEntry(fresh.entry, options);
-  });
+  return withOwnedEntry(worktree, (entry) => restoreEntry(entry, options));
 }
 
 async function restoreEntry(entry: WorktreeEntry, options: RestoreOptions): Promise<RestoreResult> {

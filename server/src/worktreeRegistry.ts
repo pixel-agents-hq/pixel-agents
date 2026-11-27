@@ -193,9 +193,7 @@ export function updateEntry(
  * (Claude Code: `.claude/worktrees/<name>`; both as written and with
  * symlinks resolved), never the Directory itself.
  */
-export function ownedEntry(
-  worktree: WorktreeRef,
-): { ok: true; entry: WorktreeEntry } | { ok: false; reason: string } {
+export function ownedEntry(worktree: WorktreeRef): { ok: true; entry: WorktreeEntry } | Refusal {
   const entry = readRegistry().find((e) => sameFolder(e.path, worktree.path));
   if (!entry) return { ok: false, reason: 'it is not a Worktree Pixel Agents made.' };
   const worktreesDir = path.dirname(worktreePathIn(entry.directoryPath, entry.name));
@@ -219,9 +217,29 @@ export function ownedEntry(
   return { ok: true, entry };
 }
 
-export function refused(worktreePath: string, reason: string): { ok: false; reason: string } {
+/** A refused Worktree action, and why. */
+export type Refusal = { ok: false; reason: string };
+
+export function refused(worktreePath: string, reason: string): Refusal {
   console.warn(`[Pixel Agents] Worktrees: refused to touch ${worktreePath}: ${reason}`);
   return { ok: false, reason };
+}
+
+/**
+ * Run `run` on `worktree`'s entry only once it is proved ours, before queueing
+ * and again on fresh state inside the repo's queue (`serialized`): the guard
+ * every action that changes a Worktree goes through.
+ */
+export function withOwnedEntry<T>(
+  worktree: WorktreeRef,
+  run: (entry: WorktreeEntry) => Promise<T>,
+): Promise<T | Refusal> {
+  const owned = ownedEntry(worktree);
+  if (!owned.ok) return Promise.resolve(refused(worktree.path, owned.reason));
+  return serialized(path.resolve(owned.entry.directoryPath), async () => {
+    const fresh = ownedEntry(worktree);
+    return fresh.ok ? run(fresh.entry) : refused(worktree.path, fresh.reason);
+  });
 }
 
 /** Record that `sessionId` runs (or ran) in our Worktree at `worktree.path`,

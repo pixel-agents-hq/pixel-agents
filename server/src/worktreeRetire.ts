@@ -48,10 +48,10 @@ import {
 } from './worktreeInspect.js';
 import {
   heldElsewhere,
-  ownedEntry,
+  type Refusal,
   refused,
-  serialized,
   updateEntry,
+  withOwnedEntry,
   type WorktreeEntry,
   type WorktreeRef,
 } from './worktreeRegistry.js';
@@ -62,7 +62,7 @@ import {
 export type WorktreeOutcome = 'removed' | 'parked' | 'needsDecision' | 'kept';
 
 export type WorktreeActionResult =
-  { ok: true; outcome: WorktreeOutcome; entry: WorktreeEntry } | { ok: false; reason: string };
+  { ok: true; outcome: WorktreeOutcome; entry: WorktreeEntry } | Refusal;
 
 /** The user's answer for a Worktree with uncommitted changes. */
 export type WorktreeChoice = 'save' | 'keep' | 'discard';
@@ -81,15 +81,13 @@ export type WorktreeDecision =
  * asks. Serialized per repo with every other git operation of this module.
  */
 export function retire(worktree: WorktreeRef): Promise<WorktreeActionResult> {
-  const owned = ownedEntry(worktree);
-  if (!owned.ok) return Promise.resolve(refused(worktree.path, owned.reason));
-  return serialized(path.resolve(owned.entry.directoryPath), async () => {
-    const fresh = ownedEntry(worktree);
-    if (!fresh.ok) return refused(worktree.path, fresh.reason);
-    const held = heldElsewhere(fresh.entry);
-    if (held) return refused(worktree.path, held);
-    return retireEntry(fresh.entry);
-  });
+  return withOwnedEntry(worktree, async (entry) => notHeld(worktree, entry) ?? retireEntry(entry));
+}
+
+/** The refusal for an entry another live process holds, or null. */
+function notHeld(worktree: WorktreeRef, entry: WorktreeEntry): Refusal | null {
+  const held = heldElsewhere(entry);
+  return held ? refused(worktree.path, held) : null;
 }
 
 /**
@@ -104,12 +102,7 @@ export function decide(
   worktree: WorktreeRef,
   decision: WorktreeDecision,
 ): Promise<WorktreeActionResult> {
-  const owned = ownedEntry(worktree);
-  if (!owned.ok) return Promise.resolve(refused(worktree.path, owned.reason));
-  return serialized(path.resolve(owned.entry.directoryPath), async () => {
-    const fresh = ownedEntry(worktree);
-    if (!fresh.ok) return refused(worktree.path, fresh.reason);
-    const entry = fresh.entry;
+  return withOwnedEntry(worktree, async (entry) => {
     if (entry.state === 'active') {
       return { ok: false, reason: `An agent is still running in ${entry.branch}.` };
     }
@@ -129,18 +122,14 @@ export function retireWith(
   worktree: WorktreeRef,
   decision: WorktreeDecision,
 ): Promise<WorktreeActionResult> {
-  const owned = ownedEntry(worktree);
-  if (!owned.ok) return Promise.resolve(refused(worktree.path, owned.reason));
-  return serialized(path.resolve(owned.entry.directoryPath), async () => {
-    const fresh = ownedEntry(worktree);
-    if (!fresh.ok) return refused(worktree.path, fresh.reason);
-    const held = heldElsewhere(fresh.entry);
-    if (held) return refused(worktree.path, held);
+  return withOwnedEntry(worktree, async (entry) => {
+    const held = notHeld(worktree, entry);
+    if (held) return held;
     // Nothing uncommitted any more (the agent committed or cleaned up while
     // it shut down): the answer is moot, the plain leave rules apply.
-    if ((await uncommittedFileCount(fresh.entry)) === 0) return retireEntry(fresh.entry);
-    const decided = await applyDecision(fresh.entry, decision);
-    return decided.ok ? decided : retireEntry(fresh.entry);
+    if ((await uncommittedFileCount(entry)) === 0) return retireEntry(entry);
+    const decided = await applyDecision(entry, decision);
+    return decided.ok ? decided : retireEntry(entry);
   });
 }
 
@@ -241,7 +230,7 @@ export async function settleBranch(entry: WorktreeEntry): Promise<WorktreeAction
 export async function removeFolder(
   entry: WorktreeEntry,
   { force }: { force: boolean },
-): Promise<{ ok: true } | { ok: false; reason: string }> {
+): Promise<{ ok: true } | Refusal> {
   const root = path.resolve(entry.directoryPath);
   const folder = path.resolve(entry.path);
   if (!isLinkedWorktreeFolder(folder)) {
@@ -298,7 +287,7 @@ export async function removeFolder(
  * deleted; what still can't be deleted stays in the aside folder and is
  * logged. Links inside are removed, never followed.
  */
-function finishRemoval(folder: string): { ok: true } | { ok: false; reason: string } {
+function finishRemoval(folder: string): { ok: true } | Refusal {
   if (!exists(folder)) return { ok: true };
   const aside = path.join(
     path.dirname(folder),
@@ -324,9 +313,7 @@ function finishRemoval(folder: string): { ok: true } | { ok: false; reason: stri
  * never fails for want of a name; hooks and signing are skipped, since this
  * commit is a snapshot, not the agent's work.
  */
-async function saveChanges(
-  entry: WorktreeEntry,
-): Promise<{ ok: true } | { ok: false; reason: string }> {
+async function saveChanges(entry: WorktreeEntry): Promise<{ ok: true } | Refusal> {
   const root = path.resolve(entry.directoryPath);
   const folder = path.resolve(entry.path);
   if (!(await isOwnCheckout(folder))) {
@@ -390,12 +377,8 @@ export function markIdle(
   worktree: WorktreeRef,
   state: 'kept' | 'needsDecision',
 ): Promise<WorktreeActionResult> {
-  const owned = ownedEntry(worktree);
-  if (!owned.ok) return Promise.resolve(refused(worktree.path, owned.reason));
-  return serialized(path.resolve(owned.entry.directoryPath), async () => {
-    const fresh = ownedEntry(worktree);
-    if (!fresh.ok) return refused(worktree.path, fresh.reason);
-    return { ok: true, outcome: 'kept', entry: updateEntry(fresh.entry, { state }) };
+  return withOwnedEntry(worktree, async (entry): Promise<WorktreeActionResult> => {
+    return { ok: true, outcome: 'kept', entry: updateEntry(entry, { state }) };
   });
 }
 
@@ -416,12 +399,7 @@ export function deleteParkedBranch(
   worktree: WorktreeRef,
   options: DeleteBranchOptions = {},
 ): Promise<WorktreeActionResult> {
-  const owned = ownedEntry(worktree);
-  if (!owned.ok) return Promise.resolve(refused(worktree.path, owned.reason));
-  return serialized(path.resolve(owned.entry.directoryPath), async () => {
-    const fresh = ownedEntry(worktree);
-    if (!fresh.ok) return refused(worktree.path, fresh.reason);
-    const entry = fresh.entry;
+  return withOwnedEntry(worktree, async (entry) => {
     if (entry.state !== 'parked' || exists(path.resolve(entry.path))) {
       return { ok: false, reason: `${entry.branch} is not parked: its folder is still there.` };
     }
@@ -451,14 +429,10 @@ export function deleteParkedBranch(
  * cleanup (a running Worktree). Already locked is fine. Refused for anything
  * not ours.
  */
-export function lock(worktree: WorktreeRef): Promise<{ ok: true } | { ok: false; reason: string }> {
-  const owned = ownedEntry(worktree);
-  if (!owned.ok) return Promise.resolve(refused(worktree.path, owned.reason));
-  return serialized(path.resolve(owned.entry.directoryPath), async () => {
-    const fresh = ownedEntry(worktree);
-    if (!fresh.ok) return refused(worktree.path, fresh.reason);
-    const root = path.resolve(fresh.entry.directoryPath);
-    const folder = path.resolve(fresh.entry.path);
+export function lock(worktree: WorktreeRef): Promise<{ ok: true } | Refusal> {
+  return withOwnedEntry(worktree, async (entry): Promise<{ ok: true } | Refusal> => {
+    const root = path.resolve(entry.directoryPath);
+    const folder = path.resolve(entry.path);
     const locked = await lockedWorktreeOf(root, folder);
     if (locked === null) return { ok: false, reason: `git does not list ${folder}.` };
     if (locked) return { ok: true };
