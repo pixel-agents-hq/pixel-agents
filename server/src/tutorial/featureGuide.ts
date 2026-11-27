@@ -46,9 +46,8 @@ export const FEATURE_GUIDE: readonly FeatureGuideTopic[] = [
     id: 'bubbles',
     title: 'Speech bubbles and sounds',
     body:
-      'An amber "…" bubble means the agent needs the user: a permission request (it stays until the user answers in ' +
-      'the terminal) or an agent waiting for input (it stays until its next turn, or a click on it); Settings → ' +
-      'Agents → Labels → Show Permission Bubble turns it off. ' +
+      'An amber "…" bubble means a permission request (a question the agent asks in a dialog is one too): it stays ' +
+      'until the user answers in the terminal; Settings → Agents → Labels → Show Permission Bubble turns it off. ' +
       'A green checkmark means the turn finished; it fades by itself after a couple of seconds. A two-note chime plays ' +
       'when a turn is done, when an agent waits for input, and (a different tap) at a permission request; Settings → ' +
       'Sound has a switch for each of those moments and a Chime Volume, under Sound Notifications, which silences ' +

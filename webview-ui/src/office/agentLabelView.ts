@@ -146,33 +146,36 @@ export function waitsForInput(ch: { isActive: boolean; waitingAwaitingInput?: bo
 }
 
 /** The speech bubbles the office draws over a character: the "…" of a
- *  permission request, the same "…" while it waits for the user's input, and
- *  the checkmark of a turn just done (`waiting`, the office's name for it). */
-export type SpeechBubbleKind = 'permission' | 'waitingForInput' | 'waiting';
+ *  permission request and the checkmark of a turn just done (`waiting`, the
+ *  office's name for it). */
+export type SpeechBubbleKind = 'permission' | 'waiting';
 
 /**
  * The speech bubble over a character, if any: the "…" while it is in a
- * permission request, and for as long as it waits for the user's input
- * (until its next turn, unless `dismissed` by a click on it); else the
- * checkmark while the office shows it.
+ * permission request, else the checkmark while the office shows it.
+ *
+ * Waiting for input has no bubble of its own. The status comes from the
+ * CLI's idle notice (Claude: `idle_prompt`), sent a minute after EVERY turn
+ * left unanswered, question or not: a "…" on it stood over every agent that
+ * had simply finished. A question the agent is really blocked on (Claude's
+ * AskUserQuestion) arrives as a permission request and wears that "…". The
+ * notice's own `waiting` report draws no second checkmark either: its turn's
+ * checkmark already showed.
  */
 export function speechBubbleKind(character: {
   bubbleType: 'permission' | 'waiting' | null;
-  /** The glossary's status waiting for input: its turn ended on a question. */
+  /** The status waiting for input (`waitsForInput`). */
   waitingForInput: boolean;
-  dismissed: boolean;
 }): SpeechBubbleKind | null {
-  if (character.bubbleType === 'permission') return 'permission';
-  if (character.waitingForInput) return character.dismissed ? null : 'waitingForInput';
+  if (character.bubbleType === 'waiting' && character.waitingForInput) return null;
   return character.bubbleType;
 }
 
 /**
  * Whether a character's speech bubble of `kind` is drawn under `setting`: the
- * "…" (a permission request's, and an agent's that waits for input) only
- * while the permission bubble switch is on, over agents and sub-agents alike;
- * the Done checkmark always. A bubble not drawn takes no room: the label
- * stands where it would with none.
+ * permission request's "…" only while the permission bubble switch is on,
+ * over agents and sub-agents alike; the Done checkmark always. A bubble not
+ * drawn takes no room: the label stands where it would with none.
  */
 export function speechBubbleShown(setting: AgentLabelSetting, kind: SpeechBubbleKind): boolean {
   return kind === 'waiting' || setting.permissionBubble;

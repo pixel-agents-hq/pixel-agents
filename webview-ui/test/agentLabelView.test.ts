@@ -377,7 +377,7 @@ describe('agentLabelView: size and opacity', () => {
   });
 });
 
-describe('waitsForInput: the glossary\'s Waiting for input', () => {
+describe("waitsForInput: the glossary's Waiting for input", () => {
   it('holds while the agent is idle on a question, never once a new turn starts', () => {
     expect(waitsForInput({ isActive: false, waitingAwaitingInput: true })).toBe(true);
     expect(waitsForInput({ isActive: true, waitingAwaitingInput: true })).toBe(false);
@@ -387,34 +387,25 @@ describe('waitsForInput: the glossary\'s Waiting for input', () => {
 });
 
 describe('speechBubbleKind: the speech bubble over a character', () => {
-  const none = { bubbleType: null, waitingForInput: false, dismissed: false } as const;
+  const none = { bubbleType: null, waitingForInput: false } as const;
 
   it('is the "…" for a permission request, whatever else holds', () => {
     expect(speechBubbleKind({ ...none, bubbleType: 'permission' })).toBe('permission');
-    expect(
-      speechBubbleKind({ bubbleType: 'permission', waitingForInput: true, dismissed: true }),
-    ).toBe('permission');
-  });
-
-  it('is the "…" for as long as the agent waits for input, the office\'s own bubble faded or not', () => {
-    expect(speechBubbleKind({ ...none, waitingForInput: true })).toBe('waitingForInput');
-    expect(speechBubbleKind({ ...none, bubbleType: 'waiting', waitingForInput: true })).toBe(
-      'waitingForInput',
+    expect(speechBubbleKind({ bubbleType: 'permission', waitingForInput: true })).toBe(
+      'permission',
     );
-  });
-
-  it('is gone once clicked away, and no checkmark takes its place', () => {
-    expect(speechBubbleKind({ ...none, waitingForInput: true, dismissed: true })).toBeNull();
-    expect(
-      speechBubbleKind({ bubbleType: 'waiting', waitingForInput: true, dismissed: true }),
-    ).toBeNull();
   });
 
   it('is the checkmark of a turn just done, and nothing at rest', () => {
     expect(speechBubbleKind({ ...none, bubbleType: 'waiting' })).toBe('waiting');
     expect(speechBubbleKind(none)).toBeNull();
-    // A click remembered from an earlier wait says nothing about a later turn's end.
-    expect(speechBubbleKind({ ...none, bubbleType: 'waiting', dismissed: true })).toBe('waiting');
+  });
+
+  // The idle notice follows every turn left unanswered for a minute, so a
+  // "…" on it stood over every agent that had simply finished.
+  it('is nothing for an agent waiting for input: no "…", and no second checkmark from the idle notice', () => {
+    expect(speechBubbleKind({ ...none, waitingForInput: true })).toBeNull();
+    expect(speechBubbleKind({ bubbleType: 'waiting', waitingForInput: true })).toBeNull();
   });
 });
 
@@ -423,13 +414,11 @@ describe('speechBubbleShown: the permission bubble switch', () => {
 
   it('shows every speech bubble by default', () => {
     expect(speechBubbleShown(DEFAULT_AGENT_LABEL, 'permission')).toBe(true);
-    expect(speechBubbleShown(DEFAULT_AGENT_LABEL, 'waitingForInput')).toBe(true);
     expect(speechBubbleShown(DEFAULT_AGENT_LABEL, 'waiting')).toBe(true);
   });
 
-  it('off, hides the "…" of a permission request and of a wait for input, and leaves the Done checkmark', () => {
+  it('off, hides the "…" of a permission request and leaves the Done checkmark', () => {
     expect(speechBubbleShown(off, 'permission')).toBe(false);
-    expect(speechBubbleShown(off, 'waitingForInput')).toBe(false);
     expect(speechBubbleShown(off, 'waiting')).toBe(true);
   });
 

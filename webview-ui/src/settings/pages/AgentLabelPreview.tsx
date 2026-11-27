@@ -199,9 +199,8 @@ function samplesIn(setting: AgentLabelSetting, status: AgentLabelStatus) {
   const resting = agentLabelView(setting, facts, AT_REST);
   const hovered = agentLabelView(setting, facts, HOVERED);
   // The office's bubbles, by the office's own rules: the "…" of a Permission
-  // request or of waiting for input (while the permission bubble switch is
-  // on), and the Done checkmark where it is all a Done agent shows (its
-  // resting label off).
+  // request (while the permission bubble switch is on), and the Done
+  // checkmark where it is all a Done agent shows (its resting label off).
   const kind = speechBubbleKind({
     bubbleType:
       status === 'permissionRequest'
@@ -210,7 +209,6 @@ function samplesIn(setting: AgentLabelSetting, status: AgentLabelStatus) {
           ? 'waiting'
           : null,
     waitingForInput: status === 'waitingForInput',
-    dismissed: false,
   });
   const bubble = kind && speechBubbleShown(setting, kind) ? kind : null;
   let note: string | null = null;
