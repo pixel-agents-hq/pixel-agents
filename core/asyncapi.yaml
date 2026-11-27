@@ -1106,9 +1106,10 @@ components:
         The agent label setting changed (an accepted `setAgentLabel`).
         Broadcast to every connected office of the adapter, the one that sent
         it included, so they all draw the same labels; `agentLabel` is the
-        setting read back after the write. A refused `setAgentLabel` (a
-        malformed setting, or a read-only office) is answered to its sender
-        alone with the setting that stands.
+        setting read back after the write. A malformed `setAgentLabel` is
+        answered to its sender alone with `agentLabelUpdated` carrying the
+        setting that stands; a read-only office's is answered with the
+        settings snapshot (`settingsLoaded`), like every refused setting.
       type: object
       additionalProperties: false
       required: [type, agentLabel]
