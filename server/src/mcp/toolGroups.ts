@@ -39,6 +39,22 @@ export interface ToolSettings {
   byHand: Record<string, boolean>;
 }
 
+/** Nothing stored: every group at DEFAULT_TOOL_LEVEL, no tool switched by hand. */
+export function noToolSettings(): ToolSettings {
+  return { levels: {}, byHand: {} };
+}
+
+/** Whether `a` and `b` say the same: every group's stored level and every
+ *  hand switch alike, whatever order their keys are in. */
+export function sameToolSettings(a: ToolSettings, b: ToolSettings): boolean {
+  const aHand = Object.keys(a.byHand);
+  return (
+    TOOL_GROUPS.every((group) => a.levels[group] === b.levels[group]) &&
+    aHand.length === Object.keys(b.byHand).length &&
+    aHand.every((name) => a.byHand[name] === b.byHand[name])
+  );
+}
+
 /** What the rule reads of a tool (OfficeTool's declaration). */
 export interface GroupedTool {
   name: string;

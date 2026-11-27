@@ -23,7 +23,13 @@ import {
 } from '../../core/src/permissionMode.js';
 import { DEFAULT_SOUND_SETTING, readSoundSetting } from '../../core/src/soundSetting.js';
 import { CONFIG_FILE_NAME, PIXEL_AGENTS_DIR } from './constants.js';
-import { impliesLegacyReadOnly, storedToolSettings, type ToolSettings } from './mcp/toolGroups.js';
+import {
+  impliesLegacyReadOnly,
+  noToolSettings,
+  sameToolSettings,
+  storedToolSettings,
+  type ToolSettings,
+} from './mcp/toolGroups.js';
 
 export interface AdapterSettings {
   /** The master switch: off silences every moment of `sound`. */
@@ -512,7 +518,7 @@ export function setOfficeMcpConsent(answer: OfficeMcpConsentAnswer | 'unanswered
 
 /** The Pixel Office MCP's tool settings (nothing stored = every group full). */
 export function getOfficeMcpTools(): ToolSettings {
-  return readConfig().officeMcpTools ?? { levels: {}, byHand: {} };
+  return readConfig().officeMcpTools ?? noToolSettings();
 }
 
 /** Apply `change` (one of mcp/toolGroups.ts's pure edits) to the stored tool
@@ -520,9 +526,9 @@ export function getOfficeMcpTools(): ToolSettings {
  *  whether the record now says so. */
 export function updateOfficeMcpTools(change: (current: ToolSettings) => ToolSettings): boolean {
   const cfg = readConfig();
-  const current = cfg.officeMcpTools ?? { levels: {}, byHand: {} };
+  const current = cfg.officeMcpTools ?? noToolSettings();
   const next = change(current);
-  if (JSON.stringify(next) === JSON.stringify(current)) return true;
+  if (sameToolSettings(next, current)) return true;
   cfg.officeMcpTools = next;
   return writeConfig(cfg);
 }

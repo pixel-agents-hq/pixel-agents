@@ -490,4 +490,13 @@ describe('configPersistence: the read-only shadow for builds before tool groups'
     );
     expect(getOfficeMcpTools()).toEqual({ levels: {}, byHand: {} });
   });
+  it('a repeated hand switch writes nothing', () => {
+    updateOfficeMcpTools((s) => ({ ...s, levels: everyGroupAt('off') }));
+    updateOfficeMcpTools((s) => withHandSwitch(s, listDirectories, true));
+    updateOfficeMcpTools((s) => withHandSwitch(s, editDirectories, true));
+    const before = fs.readFileSync(configFile(), 'utf-8');
+    // Re-adding the switch moves it after edit_directories: a write would show.
+    updateOfficeMcpTools((s) => withHandSwitch(s, listDirectories, true));
+    expect(fs.readFileSync(configFile(), 'utf-8')).toBe(before);
+  });
 });
