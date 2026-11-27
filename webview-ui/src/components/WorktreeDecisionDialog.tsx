@@ -14,17 +14,16 @@ import {
   nextDecision,
   type WorktreesByDirectory,
 } from '../worktrees/worktreeDecisions.js';
+import { count as countOf } from '../worktrees/worktreeList.js';
 import { Button } from './ui/Button.js';
 import { Modal } from './ui/Modal.js';
 import { PixelIcon } from './ui/PixelIcon.js';
 
-const files = (n: number) => `${n} ${n === 1 ? 'file' : 'files'}`;
-
-/** "1 file" inside a sentence, kept on one line. */
-function FileCount({ n }: { n: number }) {
+/** "2 commits" inside a sentence, kept on one line. */
+export function Count({ n, one, many }: { n: number; one: string; many: string }) {
   return (
     <span className="whitespace-nowrap">
-      {n} {n === 1 ? 'file' : 'files'}
+      {n} {n === 1 ? one : many}
     </span>
   );
 }
@@ -210,11 +209,7 @@ const CHOICE_LOOKS: Record<
 
 /** A dialog's title: "You have 1 uncommitted file". */
 function UncommittedTitle({ n }: { n: number }) {
-  return (
-    <span>
-      You have {n} uncommitted {n === 1 ? 'file' : 'files'}
-    </span>
-  );
+  return <span>You have {countOf(n, 'uncommitted file', 'uncommitted files')}</span>;
 }
 
 /** Where the files are: "in ⑂ brave-otter (Directory)". */
@@ -275,7 +270,7 @@ export function WorktreeChoices({
       {confirmingDiscard ? (
         <>
           <p className="text-sm m-0">
-            Delete <FileCount n={count} /> for good?
+            Delete <Count n={count} one="file" many="files" /> for good?
           </p>
           <div className="flex gap-4 justify-end flex-wrap">
             <Button variant="default" size="sm" onClick={() => setConfirmingDiscard(false)}>
@@ -288,7 +283,7 @@ export function WorktreeChoices({
               data-testid="worktree-confirm-delete-files"
               onClick={() => onAnswer('discard')}
             >
-              Delete {files(count)}
+              Delete {countOf(count, 'file', 'files')}
             </Button>
           </div>
         </>
