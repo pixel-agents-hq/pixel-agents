@@ -162,7 +162,7 @@ export function toolOffReason(tool: GroupedTool): string {
 
 /** Stored settings as read from disk: anything malformed is dropped (a group
  *  at the default, a tool following its group). */
-export function parseToolSettings(raw: unknown): ToolSettings | undefined {
+function parseToolSettings(raw: unknown): ToolSettings | undefined {
   if (!isRecord(raw)) return undefined;
   const levels: ToolSettings['levels'] = {};
   if (isRecord(raw.levels)) {
@@ -180,7 +180,32 @@ export function parseToolSettings(raw: unknown): ToolSettings | undefined {
   return { levels, byHand };
 }
 
-/** Every group at one level (the old read-only switch's migration; Set all). */
+/** Every group at one level (the old read-only switch's migration). */
 export function everyGroupAt(level: ToolLevel): ToolSettings['levels'] {
   return Object.fromEntries(TOOL_GROUPS.map((group) => [group, level]));
+}
+
+/** The tool settings a config file holds (config.json's `officeMcpTools`),
+ *  or, from a file written before tool groups, the old read-only switch
+ *  migrated: on = every group read-only; off or absent = nothing stored
+ *  (every group full). A file holding `officeMcpTools` is read from that
+ *  alone. */
+export function storedToolSettings(raw: {
+  officeMcpTools?: unknown;
+  officeMcpReadOnly?: unknown;
+}): ToolSettings | undefined {
+  const tools = parseToolSettings(raw.officeMcpTools);
+  if (tools) return tools;
+  if (raw.officeMcpReadOnly === true) return { levels: everyGroupAt('readOnly'), byHand: {} };
+  return undefined;
+}
+
+/** Whether `settings` mean what the old read-only switch meant: no group at
+ *  full (the rollback shadow, configPersistence's `withReadOnlyShadow`).
+ *  Hand switches are not consulted: the file knows them only by name, not
+ *  whether the tool changes anything, and being stricter after a rollback (a
+ *  changing tool switched on by hand in a read-only group is off there) is the
+ *  safe side, while being looser is the hazard. */
+export function impliesLegacyReadOnly(settings: ToolSettings): boolean {
+  return TOOL_GROUPS.every((group) => levelOf(settings, group) !== 'full');
 }

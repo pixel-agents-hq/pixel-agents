@@ -23,13 +23,7 @@ import {
 } from '../../core/src/permissionMode.js';
 import { DEFAULT_SOUND_SETTING, readSoundSetting } from '../../core/src/soundSetting.js';
 import { CONFIG_FILE_NAME, PIXEL_AGENTS_DIR } from './constants.js';
-import {
-  everyGroupAt,
-  levelOf,
-  parseToolSettings,
-  TOOL_GROUPS,
-  type ToolSettings,
-} from './mcp/toolGroups.js';
+import { impliesLegacyReadOnly, storedToolSettings, type ToolSettings } from './mcp/toolGroups.js';
 
 export interface AdapterSettings {
   /** The master switch: off silences every moment of `sound`. */
@@ -487,20 +481,14 @@ export function clearHooksEnabled(providerId: string): void {
   }
 }
 
-/** The stored tool settings, or, from a config written before tool groups,
- *  the old read-only switch migrated: on = every group read-only; off or
- *  absent = nothing stored (every group full). The old key is never kept in
- *  memory; a write puts it back only as `withReadOnlyShadow` derives it, and
- *  a file holding `officeMcpTools` is read from that alone. */
+/** The stored tool settings, the old read-only switch migrated
+ *  (mcp/toolGroups.ts `storedToolSettings`). The old key is never kept in
+ *  memory; a write puts it back only as `withReadOnlyShadow` derives it. */
 function officeMcpToolsOf(
   parsed: Record<string, unknown>,
 ): Pick<PixelAgentsConfig, 'officeMcpTools'> {
-  const tools = parseToolSettings(parsed.officeMcpTools);
-  if (tools) return { officeMcpTools: tools };
-  if (parsed.officeMcpReadOnly === true) {
-    return { officeMcpTools: { levels: everyGroupAt('readOnly'), byHand: {} } };
-  }
-  return {};
+  const tools = storedToolSettings(parsed);
+  return tools ? { officeMcpTools: tools } : {};
 }
 
 // ── Pixel Office MCP consent + tool groups ──────────────────
@@ -557,20 +545,16 @@ export function resetHooksConfig(): void {
  * `readConfig` drops that key, so without this the first write after an update
  * would hand an older build every changing tool where the user had allowed
  * none. While no tool group is at full, the file also says
- * `officeMcpReadOnly: true`; once any group is at full the key is absent.
- * Hand switches are not consulted: the file knows them only by name, not
- * whether the tool changes anything, and being stricter after a rollback (a
- * changing tool switched on by hand in a read-only group is off there) is the
- * safe side, while being looser is the hazard. Derived here, on the way to
+ * `officeMcpReadOnly: true` (mcp/toolGroups.ts `impliesLegacyReadOnly`);
+ * once any group is at full the key is absent. Derived here, on the way to
  * disk, and never held in memory or sent: the current code reads the key
  * only to migrate a file that has no `officeMcpTools`. Remove once no build
  * from before tool groups is in use.
  */
 function withReadOnlyShadow(config: PixelAgentsConfig): object {
-  const tools = config.officeMcpTools;
-  if (!tools) return config;
-  const noGroupAtFull = TOOL_GROUPS.every((group) => levelOf(tools, group) !== 'full');
-  return noGroupAtFull ? { ...config, officeMcpReadOnly: true } : config;
+  return config.officeMcpTools && impliesLegacyReadOnly(config.officeMcpTools)
+    ? { ...config, officeMcpReadOnly: true }
+    : config;
 }
 
 /**
