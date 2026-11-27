@@ -6,7 +6,6 @@ import type {
   Directory,
   WorktreeLeaveChoice,
 } from '../../../core/src/messages.js';
-import type { WorktreeDecisionError } from '../hooks/useExtensionMessages.js';
 import { transport } from '../transport/index.js';
 import {
   decisionKey,
@@ -15,6 +14,7 @@ import {
   type WorktreesByDirectory,
 } from '../worktrees/worktreeDecisions.js';
 import { count as countOf } from '../worktrees/worktreeList.js';
+import type { WorktreeDecisionError } from '../worktrees/worktreesStore.js';
 import { Button } from './ui/Button.js';
 import { Modal } from './ui/Modal.js';
 import { PixelIcon } from './ui/PixelIcon.js';

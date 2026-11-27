@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type {
-  AgentCloseQuestion,
   AgentMessageShow,
   AgentVisit,
   AgentWorktree,
@@ -9,7 +8,6 @@ import type {
   GridShift,
   HooksConsentRequest,
   LayoutBuildout,
-  WorktreeSummary,
 } from '../../../core/src/messages.js';
 import { handleCastMessage } from '../characters/castMessages.js';
 import { castStore } from '../characters/castStore.js';
@@ -49,6 +47,11 @@ import { transport } from '../transport/index.js';
 import { onReconnect } from '../transport/onReconnect.js';
 import { handleTutorialMessage } from '../tutorial/tutorialStore.js';
 import { handleUsageMessage } from '../usage/usageStore.js';
+import {
+  clearCloseQuestionFor,
+  handleWorktreesMessage,
+  resetWorktreeListing,
+} from '../worktrees/worktreesStore.js';
 import type { Pane } from './terminalPanes.js';
 import { prefersReducedMotion } from './usePresence.js';
 
@@ -112,23 +115,6 @@ export interface DirectorySaved {
   seq: number;
 }
 
-/** A Worktree launch the server could not make (nothing was launched): shown
- *  to this office until dismissed. `seq` rises with every one. */
-export interface WorktreeRejection {
-  directoryPath: string;
-  reason: string;
-  seq: number;
-}
-
-/** A `decideWorktree` this office sent that the server could not carry out
- *  (the Worktree is as it was): the decision dialog shows `reason`. */
-export interface WorktreeDecisionError {
-  directoryPath: string;
-  name: string;
-  reason: string;
-  seq: number;
-}
-
 interface ExtensionMessageState {
   agents: number[];
   selectedAgent: number | null;
@@ -151,22 +137,6 @@ interface ExtensionMessageState {
   /** Paths the host recovered from past sessions, offered as taps in the
    *  Directory modal. Refreshed every time the modal asks. */
   directorySuggestions: string[];
-  /** The last Worktree launch this office made that failed, until dismissed. */
-  worktreeRejection: WorktreeRejection | null;
-  dismissWorktreeRejection: () => void;
-  /** Each Directory's Worktrees as the server last listed them (privileged
-   *  offices only; read-only ones are never sent any). */
-  worktreesByDirectory: Record<string, WorktreeSummary[]>;
-  /** The name of the CLI whose own worktrees (`owner: cli`) are listed, as
-   *  the server last named it; undefined = it named none. */
-  worktreesCliName: string | undefined;
-  /** The last decision of this office's the server refused. */
-  worktreeDecisionError: WorktreeDecisionError | null;
-  /** The × this office pressed on an agent that would leave a Worktree with
-   *  uncommitted files: the server asked before closing it. Cleared when
-   *  answered, dismissed, or the agent goes. */
-  agentCloseQuestion: AgentCloseQuestion | null;
-  clearAgentCloseQuestion: () => void;
   /** Distinct directoryNames seen across agents this session — source for the Areas Directory dropdown. */
   agentDirectoryNames: string[];
   lastSeenVersion: string;
@@ -251,17 +221,6 @@ export function useExtensionMessages(
   const [directoryRejection, setDirectoryRejection] = useState<DirectoryRejection | null>(null);
   const [directorySaved, setDirectorySaved] = useState<DirectorySaved | null>(null);
   const [directorySuggestions, setDirectorySuggestions] = useState<string[]>([]);
-  const [worktreeRejection, setWorktreeRejection] = useState<WorktreeRejection | null>(null);
-  const dismissWorktreeRejection = useCallback(() => setWorktreeRejection(null), []);
-  const [worktreesByDirectory, setWorktreesByDirectory] = useState<
-    Record<string, WorktreeSummary[]>
-  >({});
-  const [worktreesCliName, setWorktreesCliName] = useState<string | undefined>(undefined);
-  const [worktreeDecisionError, setWorktreeDecisionError] = useState<WorktreeDecisionError | null>(
-    null,
-  );
-  const [agentCloseQuestion, setAgentCloseQuestion] = useState<AgentCloseQuestion | null>(null);
-  const clearAgentCloseQuestion = useCallback(() => setAgentCloseQuestion(null), []);
   const [agentDirectoryNames, setAgentDirectoryNames] = useState<string[]>([]);
   const [lastSeenVersion, setLastSeenVersion] = useState('');
   const [extensionVersion, setExtensionVersion] = useState('');
@@ -345,7 +304,7 @@ export function useExtensionMessages(
       // stale cleanup), and a tab for a gone agent would attach to nothing.
       setTerminalAgentIds((prev) => prev.filter((a) => a !== id));
       // Gone on its own while asked: its leave asks again if it must.
-      setAgentCloseQuestion((prev) => (prev?.id === id ? null : prev));
+      clearCloseQuestionFor(id);
       unmarkTeammate(id);
       setAgentTools((prev) => omitKey(prev, id));
       setAgentStatuses((prev) => omitKey(prev, id));
@@ -410,6 +369,8 @@ export function useExtensionMessages(
 
       // Usage bars (usage/usageStore.ts): the bridge's state and the plan usage.
       if (handleUsageMessage(msg)) return;
+      // Worktrees (worktrees/worktreesStore.ts): listings, refusals, the close question.
+      if (handleWorktreesMessage(msg)) return;
       // The per-adapter settings (settings/settingsStore.ts): sound, agent
       // labels, the Permission mode. It reads settingsLoaded's share and
       // leaves the rest of it to the branch below.
@@ -438,9 +399,8 @@ export function useExtensionMessages(
 
       if (msg.type === 'officeAccess') {
         setOfficeReadOnly(msg.readOnly === true);
-        // Every connect's snapshot re-sends the Worktrees from scratch: one
-        // answered (or removed) while this office was away must not linger.
-        setWorktreesByDirectory({});
+        // Every connect's snapshot re-sends the Worktrees from scratch.
+        resetWorktreeListing();
         return;
       }
 
@@ -895,27 +855,6 @@ export function useExtensionMessages(
       } else if (msg.type === 'directorySaved') {
         const directory = msg.directory as Directory;
         setDirectorySaved((prev) => ({ directory, seq: (prev?.seq ?? 0) + 1 }));
-      } else if (msg.type === 'worktreesLoaded') {
-        const directoryPath = msg.directoryPath as string;
-        const worktrees = msg.worktrees as WorktreeSummary[];
-        setWorktreesByDirectory((prev) => ({ ...prev, [directoryPath]: worktrees }));
-        setWorktreesCliName(msg.cliName as string | undefined);
-      } else if (msg.type === 'worktreeDecisionRejected') {
-        // The decision dialog (or the Worktrees list) says why.
-        setWorktreeDecisionError((prev) => ({
-          directoryPath: msg.directoryPath as string,
-          name: msg.name as string,
-          reason: msg.reason as string,
-          seq: (prev?.seq ?? 0) + 1,
-        }));
-      } else if (msg.type === 'agentCloseQuestion') {
-        setAgentCloseQuestion(msg as AgentCloseQuestion);
-      } else if (msg.type === 'worktreeRejected') {
-        setWorktreeRejection((prev) => ({
-          directoryPath: msg.directoryPath as string,
-          reason: msg.reason as string,
-          seq: (prev?.seq ?? 0) + 1,
-        }));
       } else if (msg.type === 'directoryRejected') {
         setDirectoryRejection((prev) => ({
           path: msg.path as string,
@@ -1070,13 +1009,6 @@ export function useExtensionMessages(
     directoryRejection,
     directorySaved,
     directorySuggestions,
-    worktreeRejection,
-    dismissWorktreeRejection,
-    worktreesByDirectory,
-    worktreesCliName,
-    worktreeDecisionError,
-    agentCloseQuestion,
-    clearAgentCloseQuestion,
     agentDirectoryNames,
     lastSeenVersion,
     extensionVersion,
