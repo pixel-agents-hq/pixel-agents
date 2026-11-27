@@ -55,8 +55,9 @@ export interface TutorialLaunch {
    *  where the CLI packages skills. */
   pluginDir?: string;
   /** The Permission mode it runs in, whatever the office's (the tutorial's
-   *  choice, not held to the setting): auto, as the provider maps it. */
-  permissionMode: PermissionMode;
+   *  choice, not held to the setting): auto, as the provider maps it. Never
+   *  skip, and the type carries that promise on both surfaces. */
+  permissionMode: Exclude<PermissionMode, 'skip'>;
   /** The model it runs on, whatever the user's default (the CLI's most
    *  capable), when the provider names one. */
   model?: string;
