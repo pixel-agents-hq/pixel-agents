@@ -18,15 +18,18 @@ import { useUsageBridge } from '../usage/useUsageBridge.js';
 import { categoriesFor, type SettingsCategory, type SettingsFacts } from './settingsCategories.js';
 import type { SettingsEnv } from './settingsEnv.js';
 
-/** The window's width, followed as it changes (a VS Code panel resized). */
-function useViewportWidth(): number {
-  const [width, setWidth] = useState(() => window.innerWidth);
+/** Whether the window is wide enough for the side panel, followed as it
+ *  changes (a VS Code panel resized). In every runtime, unlike useIsMobile. */
+function useWideEnough(): boolean {
+  const media = `(min-width: ${SETTINGS_SIDE_PANEL_MIN_WIDTH_PX}px)`;
+  const [wide, setWide] = useState(() => window.matchMedia(media).matches);
   useEffect(() => {
-    const onResize = () => setWidth(window.innerWidth);
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
-  }, []);
-  return width;
+    const query = window.matchMedia(media);
+    const onChange = (e: MediaQueryListEvent) => setWide(e.matches);
+    query.addEventListener('change', onChange);
+    return () => query.removeEventListener('change', onChange);
+  }, [media]);
+  return wide;
 }
 
 /**
@@ -69,7 +72,7 @@ export function SettingsWindow({
   useEffect(() => {
     if (!isOpen) setOnList(true);
   }, [isOpen]);
-  const wide = useViewportWidth() >= SETTINGS_SIDE_PANEL_MIN_WIDTH_PX;
+  const wide = useWideEnough();
 
   if (!mounted) return null;
   // A remembered category that is gone here (the MCP no longer offered) falls back to the first.
