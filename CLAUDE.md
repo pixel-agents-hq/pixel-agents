@@ -259,6 +259,7 @@ webview-ui/                          React 19 + Canvas UI (depends only on core/
       toolUtils.ts                   STATUS_TO_TOOL, extractToolName
       projection.ts                  World→screen math for renderer + DOM overlays
       agentLabelView.ts              What an agent label shows (the pure rule)
+      agentLabelFacts.ts             What a label is about: a character's status, activity, dot, parts (pure)
       colorize.ts                    Colorize + Adjust
       floorTiles.ts, wallTiles.ts    Floor sprites; wall auto-tile
       contextGauge.ts, ContextBar.tsx  The context gauge
