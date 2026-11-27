@@ -221,7 +221,19 @@ test.describe('Standalone / Pixel Office MCP tool groups', () => {
     const agents = settingsRow(mcpPage, 'Agents');
     const tools = agents.getByRole('group', { name: 'Agents tools' });
     await expect(tools).toHaveCount(0);
-    await agents.getByRole('button', { name: 'Tools' }).click();
+    // Tools sits on the levels' own line, at its right end.
+    const toolsButton = agents.getByRole('button', { name: 'Tools' });
+    const [levels, toolsBox, rowBox] = await Promise.all([
+      agents.getByRole('radiogroup', { name: 'Agents' }).boundingBox(),
+      toolsButton.boundingBox(),
+      agents.boundingBox(),
+    ]);
+    expect(
+      Math.abs(levels!.y + levels!.height / 2 - (toolsBox!.y + toolsBox!.height / 2)),
+    ).toBeLessThan(4);
+    expect(toolsBox!.x).toBeGreaterThan(levels!.x + levels!.width);
+    expect(rowBox!.x + rowBox!.width - (toolsBox!.x + toolsBox!.width)).toBeLessThan(24);
+    await toolsButton.click();
     // Each tool with whether it reads or changes, and its own switch.
     const listAgents = tools.getByRole('switch', { name: 'List agents' });
     await expect(listAgents).toHaveAttribute('aria-checked', 'true');

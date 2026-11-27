@@ -790,6 +790,8 @@ export const SETTINGS_NAV_WIDTH_PX = 190;
 /** Below this much width (a phone, a narrow VS Code panel) the window fills
  *  the screen instead: the category list, then the chosen page with Back. */
 export const SETTINGS_SIDE_PANEL_MIN_WIDTH_PX = 600;
+/** The arrow after a tool group's "Tools": half an icon's usual size (CSS px per icon pixel). */
+export const SETTINGS_TOOLS_ARROW_SCALE = 1;
 /** The provider category's title before the server names the provider. */
 export const DEFAULT_PROVIDER_NAME = 'Claude Code';
 
