@@ -42,10 +42,6 @@ class ServerVisit implements Errand {
     if (progress === 'visiting') return null;
     return progress === 'over' && this.visit.then === 'seat' ? 'seat' : 'wander';
   }
-
-  endsWithServerVisit(): boolean {
-    return true;
-  }
 }
 
 /** A Buildout's builder working beside its origin (local: outlives a server clear). */
@@ -60,10 +56,6 @@ class BuildoutWork implements Errand {
 
   step(ch: Character, dt: number): Exclude<VisitEnd, 'stay'> | null {
     return this.world.walk(ch, this.visit, dt) === 'visiting' ? null : 'seat';
-  }
-
-  endsWithServerVisit(): boolean {
-    return false;
   }
 }
 
@@ -88,10 +80,6 @@ class MessageShow implements Errand {
       return this.aim(ch) ? null : 'seat';
     }
     return progress === 'over' ? 'seat' : null;
-  }
-
-  endsWithServerVisit(): boolean {
-    return false;
   }
 
   /**
@@ -184,8 +172,8 @@ export class VisitsController {
     const ch = this.world.characters.get(agentId);
     const top = ch && topOf(ch);
     if (!ch || !top) return;
-    ch.errands = ch.errands!.filter((e) => !e.endsWithServerVisit());
-    if (top.endsWithServerVisit()) this.release(ch, 'wander');
+    ch.errands = ch.errands!.filter((e) => !(e instanceof ServerVisit));
+    if (top instanceof ServerVisit) this.release(ch, 'wander');
   }
 
   /** Drop every errand of a character, and what it was saying (the user's

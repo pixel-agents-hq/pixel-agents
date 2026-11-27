@@ -147,8 +147,6 @@ export interface Errand {
   /** One frame: null while under way, else what the character does when
    *  nothing is left underneath (wander, or back to its seat). */
   step(ch: Character, dt: number): Exclude<VisitEnd, 'stay'> | null;
-  /** The server's Visit ended: whether this errand ends with it. */
-  endsWithServerVisit(): boolean;
 }
 
 export interface Character extends Blinker {
