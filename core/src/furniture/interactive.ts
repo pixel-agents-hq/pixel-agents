@@ -95,18 +95,21 @@ function nonEmptyString(value: unknown, where: string): string {
   return value;
 }
 
+/** One of a closed set's members (its Record's own keys), else refused as `what "value"`. */
+function member<T extends string>(value: unknown, allowed: Record<T, true>, what: string): T {
+  if (typeof value !== 'string' || !Object.hasOwn(allowed, value)) {
+    refuse(`${what} ${JSON.stringify(value)}`);
+  }
+  return value as T;
+}
+
 /** A condition list: one condition, or a non-empty list of them (any holds). */
 function conditions(value: unknown, where: string): FurnitureCondition[] {
   const list = typeof value === 'string' ? [value] : value;
   if (!Array.isArray(list) || list.length === 0) {
     refuse(`${where} must be a condition or a non-empty list of conditions`);
   }
-  return list.map((c) => {
-    if (typeof c !== 'string' || !Object.hasOwn(CONDITIONS, c)) {
-      refuse(`${where}: unknown condition ${JSON.stringify(c)}`);
-    }
-    return c as FurnitureCondition;
-  });
+  return list.map((c) => member(c, CONDITIONS, `${where}: unknown condition`));
 }
 
 function labelLine(value: unknown, where: string): FurnitureLabelLine {
@@ -160,18 +163,10 @@ export function parseInteractive(
     onlyKeys(raw, BLOCK_KEYS, 'interactive');
     const out: FurnitureInteractive = {};
     if (raw.agentUse !== undefined) {
-      if (typeof raw.agentUse !== 'string' || !Object.hasOwn(AGENT_USES, raw.agentUse)) {
-        refuse(`unknown agent use ${JSON.stringify(raw.agentUse)}`);
-      }
-      out.agentUse = raw.agentUse as FurnitureAgentUse;
+      out.agentUse = member(raw.agentUse, AGENT_USES, 'unknown agent use');
     }
     if (raw.label !== undefined) out.label = label(raw.label);
-    if (raw.panel !== undefined) {
-      if (typeof raw.panel !== 'string' || !Object.hasOwn(PANELS, raw.panel)) {
-        refuse(`unknown panel ${JSON.stringify(raw.panel)}`);
-      }
-      out.panel = raw.panel as FurniturePanel;
-    }
+    if (raw.panel !== undefined) out.panel = member(raw.panel, PANELS, 'unknown panel');
     if (raw.states !== undefined) {
       if (!Array.isArray(raw.states)) refuse('states must be a list');
       out.states = raw.states.map((r, i) => stateRule(r, `states[${i}]`, declaredStates));
