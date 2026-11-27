@@ -129,7 +129,6 @@ describe('checkLaunchAsks: an asked permission mode against the office’s', () 
     it(`the Guide's launch (the office's own auto, never skipping) at office ${office}: auto`, () => {
       const result = checkLaunchAsks(claudeProvider, office, {
         officePermissionMode: 'auto',
-        neverSkipPermissions: true,
       });
       expect(result).toMatchObject({
         ok: true,
@@ -137,12 +136,4 @@ describe('checkLaunchAsks: an asked permission mode against the office’s', () 
       });
     });
   }
-
-  it('neverSkipPermissions still refuses the bypass mode at skip', () => {
-    const result = checkLaunchAsks(claudeProvider, 'skip', {
-      permissionMode: 'bypassPermissions',
-      neverSkipPermissions: true,
-    });
-    expect(result.ok).toBe(false);
-  });
 });

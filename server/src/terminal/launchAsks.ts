@@ -33,16 +33,12 @@ export interface LaunchAsks {
   /** The office's own Permission mode for this launch, in place of the
    *  setting: the server's choice, never an agent's (launch_agent cannot set
    *  it), so it is not held to the setting (the tutorial's Guide, in auto
-   *  whatever the user chose). */
+   *  whatever the user chose). The server only ever sets a mode that is not
+   *  skip: the Guide's ask promises the CLI still asks. */
   officePermissionMode?: PermissionMode;
   /** A seat id: taken when free, else the office picks one. Wins over a
    *  resumed agent's old seat. */
   seatId?: string;
-  /** Never skip permission prompts, whatever the office's Permission mode:
-   *  with no mode asked, an office at skip launches this one as ask, and the
-   *  provider's bypass mode is refused (the tutorial's Guide, whose ask
-   *  promises the CLI still asks). */
-  neverSkipPermissions?: boolean;
 }
 
 /** Asks that passed the check: the Nickname trimmed, the permission mode
@@ -50,7 +46,7 @@ export interface LaunchAsks {
  *  bypass mode, `permissionMode` any other). */
 export interface CheckedLaunchAsks extends Omit<
   LaunchAsks,
-  'permissionMode' | 'neverSkipPermissions' | 'officePermissionMode'
+  'permissionMode' | 'officePermissionMode'
 > {
   bypassPermissions: boolean;
   /** A permission mode of the provider's, the bypass one excepted. */
@@ -68,8 +64,7 @@ const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
  * mode (or the launch's own `officePermissionMode`), as the provider maps it
  * (`launchPermissions`). A mode asked: that mode, when the provider has it and
  * ranks it at or below the office's mode (a mode it does not rank needs skip);
- * anything looser is refused. `neverSkipPermissions` takes skip away for this
- * launch.
+ * anything looser is refused.
  */
 export function checkLaunchAsks(
   provider: Pick<
@@ -86,12 +81,8 @@ export function checkLaunchAsks(
 ): { ok: true; asks: CheckedLaunchAsks } | { ok: false; reason: string } {
   const problem = wordsProblem(asks);
   if (problem) return { ok: false, reason: problem };
-  const { permissionMode: mode, neverSkipPermissions, officePermissionMode, ...rest } = asks;
-  const chosen = officePermissionMode ?? officeMode;
-  const office = effectivePermissionMode(
-    provider,
-    neverSkipPermissions && chosen === 'skip' ? 'ask' : chosen,
-  );
+  const { permissionMode: mode, officePermissionMode, ...rest } = asks;
+  const office = effectivePermissionMode(provider, officePermissionMode ?? officeMode);
   const nickname = rest.nickname?.trim();
   const checked = (
     permissions: Pick<CheckedLaunchAsks, 'bypassPermissions' | 'permissionMode'>,

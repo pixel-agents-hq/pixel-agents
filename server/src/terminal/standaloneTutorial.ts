@@ -46,7 +46,6 @@ export function standaloneTutorialSurface(
             // the office's own choice of mode, not an agent's request, so it
             // is not held to the Permission mode setting.
             officePermissionMode: 'auto',
-            neverSkipPermissions: true,
             model: deps.provider.mostCapableModel,
             seatId: request.seatId,
           },
