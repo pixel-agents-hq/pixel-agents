@@ -31,6 +31,7 @@ import { worktreePathIn, worktreesExcludeLine, worktreesFolder } from './worktre
 import { randomWorktreeName, worktreeNameProblem } from './worktreeNames.js';
 import {
   readRegistry,
+  type Refusal,
   serialized,
   thisProcess,
   type Worktree,
@@ -59,7 +60,7 @@ export interface CreateWorktreeOptions {
   fetchTimeoutMs?: number;
 }
 
-export type CreateWorktreeResult = { ok: true; worktree: Worktree } | { ok: false; reason: string };
+export type CreateWorktreeResult = { ok: true; worktree: Worktree } | Refusal;
 
 /**
  * Create a Worktree for a launch into `directory`: a generated name (its
@@ -300,9 +301,7 @@ export async function fitOut(
 
 /** Add the worktrees folder to the repo's local exclude file, once. Never the
  *  committed .gitignore: that is the user's. */
-export function excludeWorktreesFolder(
-  root: string,
-): Promise<{ ok: true } | { ok: false; reason: string }> {
+export function excludeWorktreesFolder(root: string): Promise<{ ok: true } | Refusal> {
   return excludeLines(root, [worktreesExcludeLine()]);
 }
 
@@ -312,7 +311,7 @@ export function excludeWorktreesFolder(
 async function excludeLines(
   root: string,
   lines: readonly string[],
-): Promise<{ ok: true } | { ok: false; reason: string }> {
+): Promise<{ ok: true } | Refusal> {
   if (lines.length === 0) return { ok: true };
   const common = await git(root, ['rev-parse', '--git-common-dir']);
   if (!common.ok) return { ok: false, reason: gitReason(common) };

@@ -23,6 +23,7 @@ import type { AgentState } from './types.js';
 import { create as createWorktree } from './worktreeCreate.js';
 import { retireWhenUnused } from './worktreeLeave.js';
 import { symlinkDirectoriesFor } from './worktreeLocation.js';
+import type { Refusal } from './worktreeRegistry.js';
 
 /** Where a host starts an agent's terminal for a Worktree launch. */
 export interface WorktreeTerminalLaunch {
@@ -34,8 +35,7 @@ export interface WorktreeTerminalLaunch {
   sessionId: string;
 }
 
-export type PreparedWorktreeLaunch =
-  { ok: true; where: WorktreeTerminalLaunch } | { ok: false; reason: string };
+export type PreparedWorktreeLaunch = { ok: true; where: WorktreeTerminalLaunch } | Refusal;
 
 /**
  * Make a new Worktree of `directory`'s repo for a launch. Refused, making
