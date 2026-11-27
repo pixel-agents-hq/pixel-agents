@@ -251,6 +251,10 @@ export function handleClientMessage(
     return;
   }
 
+  // The Pixel Office MCP's own messages (its consent, its switches, the editing
+  // locks and undo, and the tutorial that runs on it): it says which are its.
+  if (ctx.officeMcp?.handleMessage(msg, ctx.client, (m) => send({ ...m }))) return;
+
   // The settings messages, shared with the VS Code provider (adapterSettings.ts).
   // Every office shows (and, for the Permission mode, launches with) what is
   // stored, so every office hears of a change; a refusal's answer is the sender's.
@@ -387,23 +391,6 @@ export function handleClientMessage(
         // An editor save over an agent's edit takes away what its undo would restore.
         ctx.officeMcp?.layoutSaved();
       }
-      break;
-
-    case 'layoutEditing':
-    case 'undoAgentLayoutEdit':
-    case 'charactersEditing':
-    case 'undoAgentCharacterEdit':
-    case 'officeMcpConsentResponse':
-    case 'setOfficeMcpEnabled':
-    case 'setOfficeMcpToolGroup':
-    case 'setAllOfficeMcpToolGroups':
-    case 'setOfficeMcpTool':
-    case 'startTutorial':
-    case 'skipTutorialQuest':
-    case 'quitTutorial':
-      // The Pixel Office MCP's consent, its switches, the editing lock and undo,
-      // and the tutorial that runs on it.
-      ctx.officeMcp?.handleMessage(msg, ctx.client, (m) => send({ ...m }));
       break;
 
     case 'saveCharacterProfiles':
