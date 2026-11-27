@@ -431,7 +431,8 @@ export function applyCharacterOps(
   };
 }
 
-const sameIndices = (a: readonly number[], b: readonly number[]): boolean =>
+/** Two lists of palette indices, the same in the same order. */
+export const sameIndices = (a: readonly number[], b: readonly number[]): boolean =>
   a.length === b.length && a.every((v, i) => v === b[i]);
 
 /** Take character `id` off `list`; whether it was on it. */
