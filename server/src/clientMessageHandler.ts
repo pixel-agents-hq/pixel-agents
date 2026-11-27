@@ -594,9 +594,9 @@ export function handleClientMessage(
         reply: send,
         suggestions: () =>
           collectDirectorySuggestions(claudeProvider, shownHostDirectoriesFor(ctx)),
+        // A Directory's default characters an agent's Character edit wrote, changed by hand.
+        changed: () => ctx.officeMcp?.charactersChanged(),
       });
-      // A Directory's default characters an agent's Character edit wrote, changed by hand.
-      if (msg.type !== 'requestDirectorySuggestions') ctx.officeMcp?.charactersChanged();
       break;
 
     default:
