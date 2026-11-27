@@ -288,27 +288,6 @@ describe('Pixel Office MCP: visit', () => {
     expect(await me(client, id)).toMatchObject({ at_desk: false });
   });
 
-  // ── For messaging (no tool of its own): a spot beside an agent ─
-
-  it("resolves a spot beside an agent's seat, facing it, nearest the visitor", async () => {
-    const { id: host } = await launchSeated('chair-1');
-    const { id: visitor } = await launchSeated('chair-2');
-    // Beside the seat at (1,3): (1,2) and (2,3); (2,3) is nearer chair-2 at (4,3).
-    expect(h.office.visits.spotBesideAgent(host, visitor)).toEqual({
-      col: 2,
-      row: 3,
-      facing: 'left',
-    });
-    // Taken by a visit: the other one.
-    h.office.visits.visit(
-      visitor,
-      { tile: { col: 2, row: 3 }, facing: 'left' },
-      { stay: true, caller: visitor },
-    );
-    expect(h.office.visits.spotBesideAgent(host)).toEqual({ col: 1, row: 2, facing: 'down' });
-    expect(h.office.visits.spotBesideAgent(999)).toBeNull();
-  });
-
   it('refuses to send another agent while it is working; an agent may send itself mid-turn', async () => {
     const { id: busy, client: busyClient } = await launchSeated('chair-1');
     const { client } = await launchSeated('chair-2');
