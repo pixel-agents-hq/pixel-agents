@@ -449,16 +449,32 @@ export async function findImport(
       }
     }
     if (!kind) continue;
-    const character = file !== null && imageKindOf(file) === 'character';
-    const pet = file !== null && !character;
-    let raw = root === staging ? '' : path.basename(root);
-    if (kind === 'furniture' || pet) raw = manifestId(root) ?? raw;
-    if (character && raw === '') raw = file!.replace(/\.png$/i, '');
-    if (pet && raw === '' && sentFrom && imageKindOf(path.basename(sentFrom)) === 'pet') {
-      raw = path.basename(path.dirname(sentFrom));
-    }
-    const fallback = kind !== 'image' ? kind : character ? 'character' : 'pet';
+    const { raw, fallback } = importNameSource({ root, staging, kind, file }, sentFrom);
     return { root, kind, file, name: importedAssetName(raw, fallback) };
   }
   return { refused: { kind: 'notAnAsset', reason } };
+}
+
+/**
+ * What a found import's name is made from (`raw`, cleaned by
+ * `importedAssetName`) and the word it falls back to, by the rule in
+ * `findImport`'s comment. A pack and a furniture are folders (`file` null);
+ * an image is a lone sheet, a character's or a pet's.
+ */
+function importNameSource(
+  found: { root: string; staging: string; kind: ExternalAssetKind; file: string | null },
+  sentFrom: string | undefined,
+): { raw: string; fallback: string } {
+  const { root, staging, kind, file } = found;
+  const sentFolder = root === staging ? '' : path.basename(root);
+  if (kind === 'pack') return { raw: sentFolder, fallback: 'pack' };
+  if (kind === 'furniture') return { raw: manifestId(root) ?? sentFolder, fallback: 'furniture' };
+  if (file !== null && imageKindOf(file) === 'character') {
+    return { raw: sentFolder || file.replace(/\.png$/i, ''), fallback: 'character' };
+  }
+  const raw = manifestId(root) ?? sentFolder;
+  if (raw === '' && sentFrom && imageKindOf(path.basename(sentFrom)) === 'pet') {
+    return { raw: path.basename(path.dirname(sentFrom)), fallback: 'pet' };
+  }
+  return { raw, fallback: 'pet' };
 }
