@@ -72,7 +72,7 @@ import type { ConsentEffects } from '../../server/src/providers/hook/consentExec
 import { applyConsentChoice } from '../../server/src/providers/hook/consentExecutor.js';
 import {
   hooksConsentRequest,
-  replayedConsentRequest,
+  replayIntroAsks,
 } from '../../server/src/providers/hook/consentGate.js';
 import {
   claudeProvider,
@@ -769,12 +769,8 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
           void applyConsentChoice(provider.id, message.choice, this.consentEffects(provider));
         }
       } else if (message.type === 'replayIntro') {
-        // Settings → Replay the Intro: every ask again, whatever was answered
-        // (as clientMessageHandler answers it in standalone).
-        for (const provider of hookProviders) {
-          this.sendOrBuffer({ ...replayedConsentRequest(provider) });
-        }
-        this.mcp.replayAsk((m) => this.sendOrBuffer({ ...m }));
+        // Settings → Replay the Intro: every ask again, whatever was answered.
+        replayIntroAsks(hookProviders, this.mcp, (m) => this.sendOrBuffer(m));
       } else if (message.type === 'setShowAreas') {
         const enabled = message.enabled as boolean;
         this.adapter.setSetting(GLOBAL_KEY_SHOW_AREAS, enabled);
