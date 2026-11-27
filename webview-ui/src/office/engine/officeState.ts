@@ -645,6 +645,29 @@ export class OfficeState {
     startMatrixEffect(this.greeter, 'despawn');
   }
 
+  /** An agent the server announced joins the office. The tutorial's agent
+   *  (`nickname`), where this office's greeter sat for it, takes its seat and
+   *  its place: no spawn effect, one character throughout. */
+  addJoiningAgent(
+    id: number,
+    palette: number | undefined,
+    repeat: number | undefined,
+    seatId: string | undefined,
+    directoryName: string | undefined,
+    nickname: string | undefined,
+  ): void {
+    const taken = this.handoff.claim(nickname);
+    this.addAgent(
+      id,
+      palette,
+      repeat,
+      taken ?? seatId,
+      taken !== null ? true : undefined,
+      directoryName,
+    );
+    if (taken !== null) this.replaceGreeterWith(id);
+  }
+
   /** The tutorial's agent joined where the greeter sat for it (handoff.claim):
    *  it takes the greeter's place and pose, and the greeter is gone, with no
    *  effect either way. */

@@ -542,18 +542,14 @@ export function useExtensionMessages(
           const repeat = msg.repeat as number | undefined;
           // A resumed conversation asks for the seat its agent sat in.
           const seatId = msg.seatId as string | undefined;
-          // The tutorial's agent, where this office's greeter sat for it, takes
-          // its seat and its place: no spawn effect, one character throughout.
-          const handoffSeat = os.handoff.claim(msg.nickname as string | undefined);
-          os.addAgent(
+          os.addJoiningAgent(
             id,
             palette,
             repeat,
-            handoffSeat ?? seatId,
-            handoffSeat !== null ? true : undefined,
+            seatId,
             directoryName,
+            msg.nickname as string | undefined,
           );
-          if (handoffSeat !== null) os.replaceGreeterWith(id);
           noteDirectoryName(directoryName);
           const worktree = msg.worktree as AgentWorktree | undefined;
           const ch = os.characters.get(id);
