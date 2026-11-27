@@ -254,7 +254,7 @@ export async function handleDecideWorktree(
   if (typeof directoryPath !== 'string' || typeof name !== 'string') return;
   const reject = (reason: string) =>
     send({ type: 'worktreeDecisionRejected', directoryPath, name, reason });
-  if (!CHOICES.includes(choice as WorktreeChoice)) return reject(`Unknown choice: ${choice}`);
+  if (!choice || !CHOICES.includes(choice)) return reject(`Unknown choice: ${choice}`);
   const confirmed = count(confirmedFiles);
   // Discarding deletes work: only ever the number of files the user was shown.
   if (choice === 'discard' && confirmed === undefined) {
@@ -287,14 +287,21 @@ export async function handleDecideWorktree(
     reject(`An agent is still running in ${entry.branch}.`);
   } else {
     let result: WorktreeActionResult;
-    if (choice === 'remove') {
-      result = await retire(entry);
-    } else if (choice === 'deleteBranch') {
-      result = await deleteParkedBranch(entry, { confirmedCommits: count(confirmedCommits) });
-    } else if (choice === 'discard') {
-      result = await decide(entry, { choice, confirmedFiles: confirmed! });
-    } else {
-      result = await decide(entry, { choice: choice as 'save' | 'keep' });
+    switch (choice) {
+      case 'remove':
+        result = await retire(entry);
+        break;
+      case 'deleteBranch':
+        result = await deleteParkedBranch(entry, { confirmedCommits: count(confirmedCommits) });
+        break;
+      case 'discard':
+        // `confirmed` is defined: a discard without it was rejected above.
+        result = await decide(entry, { choice, confirmedFiles: confirmed! });
+        break;
+      case 'save':
+      case 'keep':
+        result = await decide(entry, { choice });
+        break;
     }
     if (result.ok) {
       console.log(`[Pixel Agents] Worktrees: ${entry.branch} - ${choice}: ${result.outcome}`);

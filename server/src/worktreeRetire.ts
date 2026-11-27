@@ -19,6 +19,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
+import type { WorktreeLeaveChoice } from '../../core/src/messages.js';
 import {
   WORKTREE_FALLBACK_EMAIL,
   WORKTREE_FALLBACK_NAME,
@@ -64,15 +65,13 @@ export type WorktreeOutcome = 'removed' | 'parked' | 'needsDecision' | 'kept';
 export type WorktreeActionResult =
   { ok: true; outcome: WorktreeOutcome; entry: WorktreeEntry } | Refusal;
 
-/** The user's answer for a Worktree with uncommitted changes. */
-export type WorktreeChoice = 'save' | 'keep' | 'discard';
-
 /** The user's answer, as `decide` takes it. A discard carries the file count
  *  the user was shown and confirmed losing: the only `--force` removal there
  *  is can't be asked for without it, and is refused when more files are
  *  uncommitted now than that. */
 export type WorktreeDecision =
-  { choice: 'save' } | { choice: 'keep' } | { choice: 'discard'; confirmedFiles: number };
+  | { choice: Exclude<WorktreeLeaveChoice, 'discard'> }
+  | { choice: 'discard'; confirmedFiles: number };
 
 /**
  * Apply the leave rules to a Worktree whose agents have all gone. The caller

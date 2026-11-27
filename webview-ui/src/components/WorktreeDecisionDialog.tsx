@@ -186,11 +186,8 @@ export function CloseAgentQuestionDialog({
   );
 }
 
-/** A choice for the files a Worktree holds, as the panel names it. */
-export type WorktreeFilesChoice = 'save' | 'keep' | 'discard';
-
 const CHOICE_LOOKS: Record<
-  WorktreeFilesChoice,
+  WorktreeLeaveChoice,
   { label: string; caption: (branch: string) => string; testId: string }
 > = {
   save: {
@@ -259,9 +256,9 @@ export function WorktreeChoices({
   heading: ReactNode;
   branch: string;
   count: number;
-  choices?: readonly WorktreeFilesChoice[];
+  choices?: readonly WorktreeLeaveChoice[];
   error: string | null;
-  onAnswer: (choice: WorktreeFilesChoice) => void;
+  onAnswer: (choice: WorktreeLeaveChoice) => void;
   /** A Back button below the choices (the list's panel). */
   onBack?: () => void;
 }) {
