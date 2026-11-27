@@ -124,7 +124,11 @@ describe('wall joins', () => {
   test('walls of the same height join across sets; a lower one closes its own ends', () => {
     const W = TileType.WALL;
     const tileMap = [[W, W, W]];
-    const instances = getWallInstances(tileMap, undefined, 3, [0, 1, 2]);
+    const instances = getWallInstances(tileMap, {
+      cols: 3,
+      tileColors: undefined,
+      wallSets: [0, 1, 2],
+    });
     assert.deepEqual(
       instances.map((i) => maskOf(i.sprite)),
       [2 /* E */, 8 /* W only: the low wall doesn't join */, 0],
@@ -150,8 +154,7 @@ describe('wall joins', () => {
         [W, W],
         [W, W],
       ],
-      undefined,
-      2,
+      { cols: 2 },
     );
     const middleLeft = instances[2].sprite;
     const middleRight = instances[3].sprite;
@@ -170,14 +173,13 @@ describe('wall joins', () => {
         [W, W],
         [W, F],
       ],
-      undefined,
-      2,
+      { cols: 2 },
     );
     assert.equal(tee[0].sprite[20][15], EDGE);
   });
 
   test('an unknown set falls back to set 0', () => {
-    const instances = getWallInstances([[TileType.WALL]], undefined, 1, [7]);
+    const instances = getWallInstances([[TileType.WALL]], { cols: 1, wallSets: [7] });
     assert.equal(instances[0].sprite[31][0], '#A0');
   });
 });

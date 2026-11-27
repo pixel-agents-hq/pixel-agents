@@ -610,7 +610,7 @@ export function renderFrame(
   const { canvasWidth, canvasHeight, zoom, panX, panY, layout, tileMap, furniture, characters } =
     frame;
   const { selection, editor, showAreas, activeAreaLabel, pets, buildout } = frame;
-  const { tileColors, carpetTiles, areas, areaTiles, wallSets } = layout;
+  const { tileColors, carpetTiles, areas, areaTiles } = layout;
   const layoutCols = layout.cols;
   // Clear
   ctx.clearRect(0, 0, canvasWidth, canvasHeight);
@@ -655,9 +655,7 @@ export function renderFrame(
   }
 
   // Build wall instances for z-sorting with furniture and characters
-  const wallInstances = hasWallSprites()
-    ? getWallInstances(tileMap, tileColors, layoutCols, wallSets)
-    : [];
+  const wallInstances = hasWallSprites() ? getWallInstances(tileMap, layout) : [];
   const allFurniture = wallInstances.length > 0 ? [...wallInstances, ...furniture] : furniture;
 
   // Draw walls + furniture + characters (z-sorted)

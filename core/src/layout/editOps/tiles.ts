@@ -58,7 +58,7 @@ export function paintTile(
 }
 
 /** The set a wall tile wears (set 0 when the layout records none). */
-export function wallSetOf(layout: OfficeLayout, idx: number): number {
+export function wallSetOf(layout: Pick<OfficeLayout, 'wallSets'>, idx: number): number {
   return layout.wallSets?.[idx] ?? 0;
 }
 
