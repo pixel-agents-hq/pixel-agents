@@ -4,24 +4,31 @@ import type { EditorRenderState, GhostSprite } from '../engine/renderer.js';
 import { getCatalogEntry, isRotatable } from '../layout/furnitureCatalog.js';
 import type { OfficeLayout, PlacedFurniture, SpriteData } from '../types.js';
 import { EditTool } from '../types.js';
-import {
-  canPlaceFurniture,
-  furnitureInBox,
-  getWallPlacementRow,
-  planFurnitureMove,
-} from './editorActions.js';
+import { canPlaceFurniture, getWallPlacementRow, planFurnitureMove } from './editorActions.js';
 import type { EditorState } from './editorState.js';
-import { sectionAt, sectionKindAt } from './tileSections.js';
+import { sectionKindOf } from './editorState.js';
+import { sectionKindAt } from './tileSections.js';
 
-/** The hovered section, kept while neither the layout nor the hovered tile changes (it's asked every frame). */
-let hoverSection: { layout: OfficeLayout; idx: number; tiles: number[] } | null = null;
+/** A block of tiles: a footprint, or a box round several. */
+type TileRect = { col: number; row: number; w: number; h: number };
 
-function hoveredSection(layout: OfficeLayout, col: number, row: number): number[] {
-  const idx = row * layout.cols + col;
-  if (hoverSection?.layout !== layout || hoverSection.idx !== idx) {
-    hoverSection = { layout, idx, tiles: sectionAt(layout, col, row) };
-  }
-  return hoverSection.tiles;
+/** A placed item's footprint; null for an unknown uid or type. */
+function footprintRect(layout: OfficeLayout, uid: string): TileRect | null {
+  const f = layout.furniture.find((x) => x.uid === uid);
+  const entry = f ? getCatalogEntry(f.type) : undefined;
+  return f && entry ? { col: f.col, row: f.row, w: entry.footprintW, h: entry.footprintH } : null;
+}
+
+/** The smallest block holding every rect (at least one). */
+function boundingBox(rects: readonly TileRect[]): TileRect {
+  const col = Math.min(...rects.map((b) => b.col));
+  const row = Math.min(...rects.map((b) => b.row));
+  return {
+    col,
+    row,
+    w: Math.max(...rects.map((b) => b.col + b.w)) - col,
+    h: Math.max(...rects.map((b) => b.row + b.h)) - row,
+  };
 }
 
 /** One ghost sprite for an item at its (target) position; null for unknown types. */
@@ -83,11 +90,8 @@ export function buildEditorRenderState(
 
   // Sections: the picked ones, and the one a click would pick next
   // (Both hidden while a restyle is in progress, so the new colour reads clean.)
-  if (
-    (tool === EditTool.FLOOR_SECTION || tool === EditTool.WALL_SECTION) &&
-    now >= editorState.outlineHiddenUntil
-  ) {
-    const kind = tool === EditTool.FLOOR_SECTION ? 'floor' : 'wall';
+  const kind = sectionKindOf(tool);
+  if (kind && now >= editorState.outlineHiddenUntil) {
     const picked = editorState.section?.kind === kind ? editorState.section.tiles : [];
     render.sectionTiles = picked;
     const { ghostCol: col, ghostRow: row } = editorState;
@@ -99,7 +103,7 @@ export function buildEditorRenderState(
       sectionKindAt(layout, idx) === kind &&
       !picked.includes(idx)
     ) {
-      render.sectionHoverTiles = hoveredSection(layout, col, row);
+      render.sectionHoverTiles = editorState.hoveredSectionTiles(layout, col, row);
     }
   }
 
@@ -154,25 +158,9 @@ export function buildEditorRenderState(
       w: Math.abs(marquee.endCol - marquee.startCol) + 1,
       h: Math.abs(marquee.endRow - marquee.startRow) + 1,
     };
-    const caught = furnitureInBox(
-      layout,
-      marquee.startCol,
-      marquee.startRow,
-      marquee.endCol,
-      marquee.endRow,
-    );
-    const uids = marquee.additive ? [...new Set([...editorState.selectedUids, ...caught])] : caught;
-    for (const uid of uids) {
-      const f = layout.furniture.find((x) => x.uid === uid);
-      const entry = f ? getCatalogEntry(f.type) : undefined;
-      if (f && entry) {
-        render.extraSelections.push({
-          col: f.col,
-          row: f.row,
-          w: entry.footprintW,
-          h: entry.footprintH,
-        });
-      }
+    for (const uid of editorState.marqueeSelection(layout)) {
+      const rect = footprintRect(layout, uid);
+      if (rect) render.extraSelections.push(rect);
     }
     return render;
   }
@@ -183,47 +171,23 @@ export function buildEditorRenderState(
     !editorState.isDragMoving &&
     now >= editorState.outlineHiddenUntil
   ) {
-    const item = layout.furniture.find((f) => f.uid === editorState.selectedFurnitureUid);
-    const entry = item ? getCatalogEntry(item.type) : undefined;
-    if (item && entry) {
+    const lead = footprintRect(layout, editorState.selectedFurnitureUid);
+    if (lead) {
       render.hasSelection = true;
-      render.selectedCol = item.col;
-      render.selectedRow = item.row;
-      render.selectedW = entry.footprintW;
-      render.selectedH = entry.footprintH;
+      render.selectedCol = lead.col;
+      render.selectedRow = lead.row;
+      render.selectedW = lead.w;
+      render.selectedH = lead.h;
     }
     // The rest of a Shift+click selection: outlined, no buttons of their own
     // (the leading item's act on all of them).
     for (const uid of editorState.extraSelectedUids) {
-      const extra = layout.furniture.find((f) => f.uid === uid);
-      const extraEntry = extra ? getCatalogEntry(extra.type) : undefined;
-      if (!extra || !extraEntry) continue;
-      render.extraSelections.push({
-        col: extra.col,
-        row: extra.row,
-        w: extraEntry.footprintW,
-        h: extraEntry.footprintH,
-      });
+      const rect = footprintRect(layout, uid);
+      if (rect) render.extraSelections.push(rect);
     }
     // Several items: the buttons go over the box round them all.
-    if (render.hasSelection && render.extraSelections.length > 0) {
-      const boxes = [
-        {
-          col: render.selectedCol,
-          row: render.selectedRow,
-          w: render.selectedW,
-          h: render.selectedH,
-        },
-        ...render.extraSelections,
-      ];
-      const col = Math.min(...boxes.map((b) => b.col));
-      const row = Math.min(...boxes.map((b) => b.row));
-      render.selectionBox = {
-        col,
-        row,
-        w: Math.max(...boxes.map((b) => b.col + b.w)) - col,
-        h: Math.max(...boxes.map((b) => b.row + b.h)) - row,
-      };
+    if (lead && render.extraSelections.length > 0) {
+      render.selectionBox = boundingBox([lead, ...render.extraSelections]);
     }
     render.isRotatable = editorState.selectedUids.some((uid) => {
       const f = layout.furniture.find((x) => x.uid === uid);

@@ -11,7 +11,7 @@ import {
 } from '../../constants.js';
 import { unlockAudio } from '../../notificationSound.js';
 import { transport } from '../../transport/index.js';
-import { furnitureAt, furnitureInBox } from '../editor/editorActions.js';
+import { furnitureAt } from '../editor/editorActions.js';
 import { buildEditorRenderState } from '../editor/editorRenderState.js';
 import type { EditorState, SelectionButton } from '../editor/editorState.js';
 import { startGameLoop } from '../engine/gameLoop.js';
@@ -39,7 +39,7 @@ interface OfficeCanvasProps {
   onClick: (agentId: number) => void;
   isEditMode: boolean;
   editorState: EditorState;
-  onEditorTileAction: (col: number, row: number) => void;
+  onEditorTileAction: (col: number, row: number, opts?: { additive?: boolean }) => void;
   onEditorEraseAction: (col: number, row: number) => void;
   onEditorSelectionChange: () => void;
   onDeleteSelected: () => void;
@@ -542,9 +542,8 @@ export function OfficeCanvas({
 
       // Non-select tools: start paint drag
       editorState.isDragging = true;
-      editorState.sectionAdditive = e.shiftKey;
       if (tile) {
-        onEditorTileAction(tile.col, tile.row);
+        onEditorTileAction(tile.col, tile.row, { additive: e.shiftKey });
       }
     },
     [
@@ -590,19 +589,10 @@ export function OfficeCanvas({
       }
 
       // A box selection ends: select what it caught.
-      const marquee = editorState.marquee;
-      if (marquee) {
+      if (editorState.marquee) {
+        const uids = editorState.marqueeSelection(officeState.getLayout());
         editorState.marquee = null;
-        const caught = furnitureInBox(
-          officeState.getLayout(),
-          marquee.startCol,
-          marquee.startRow,
-          marquee.endCol,
-          marquee.endRow,
-        );
-        editorState.selectPlacedGroup(
-          marquee.additive ? [...new Set([...editorState.selectedUids, ...caught])] : caught,
-        );
+        editorState.selectPlacedGroup(uids);
         onEditorSelectionChange();
         return;
       }

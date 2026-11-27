@@ -36,13 +36,9 @@ import {
   wallStrokeTile,
 } from '../office/editor/editorActions.js';
 import type { EditorState } from '../office/editor/editorState.js';
+import { sectionKindOf } from '../office/editor/editorState.js';
 import type { SectionKind, SectionStyle } from '../office/editor/tileSections.js';
-import {
-  restyleSection,
-  sectionAt,
-  sectionKindAt,
-  sectionStyleAt,
-} from '../office/editor/tileSections.js';
+import { restyleSection, sectionStyleAt } from '../office/editor/tileSections.js';
 import type { OfficeState } from '../office/engine/officeState.js';
 import { getRotatedType, getToggledType } from '../office/layout/furnitureCatalog.js';
 import type {
@@ -82,7 +78,8 @@ interface EditorActions extends Omit<FurnitureColorActions, 'pickColorAt'> {
   handleReset: () => void;
   handleSave: () => void;
   handleZoomChange: (zoom: number) => void;
-  handleEditorTileAction: (col: number, row: number) => void;
+  /** `additive`: Shift held on the press (a section pick adds to the picked ones). */
+  handleEditorTileAction: (col: number, row: number, opts?: { additive?: boolean }) => void;
   handleEditorEraseAction: (col: number, row: number) => void;
   handleEditorSelectionChange: () => void;
   /** A furniture drag released at (col,row): move it there, or drop a copy with `duplicate`. */
@@ -214,8 +211,7 @@ export function useEditorActions(
   /** Whether the Select tool of this kind is out with sections picked. */
   const sectionsPicked = useCallback(
     (kind: SectionKind): boolean => {
-      const tool = kind === 'floor' ? EditTool.FLOOR_SECTION : EditTool.WALL_SECTION;
-      return editorState.activeTool === tool && editorState.section?.kind === kind;
+      return sectionKindOf(editorState.activeTool) === kind && editorState.section?.kind === kind;
     },
     [editorState],
   );
@@ -258,26 +254,11 @@ export function useEditorActions(
     [editorState, getOfficeState, commitLayout, sectionsPicked],
   );
 
-  /**
-   * After undo / redo: the picked tiles are re-found from the tiles clicked,
-   * since the sections may have looked different then. A grid that changed
-   * size drops the pick (its tile numbers mean other tiles now).
-   */
+  /** After undo / redo: re-find the picked sections (see EditorState.repickSections). */
   const repickSectionsAfter = useCallback(
     (before: OfficeLayout, after: OfficeLayout) => {
-      const picked = editorState.section;
-      if (!picked) return;
-      const anchors = picked.anchors.filter((a) => sectionKindAt(after, a) === picked.kind);
-      if (before.cols !== after.cols || before.rows !== after.rows || anchors.length === 0) {
-        editorState.section = null;
-        return;
-      }
-      const tiles = new Set<number>();
-      for (const a of anchors) {
-        for (const t of sectionAt(after, a % after.cols, Math.floor(a / after.cols))) tiles.add(t);
-      }
-      editorState.section = { kind: picked.kind, anchors, tiles: [...tiles].sort((x, y) => x - y) };
-      takeBrushFrom(after, anchors[0]);
+      const anchor = editorState.repickSections(before, after);
+      if (anchor !== null) takeBrushFrom(after, anchor);
     },
     [editorState, takeBrushFrom],
   );
@@ -708,7 +689,7 @@ export function useEditorActions(
    * resolves those itself — so each case is a tool applying its edit.
    */
   const handleEditorTileAction = useCallback(
-    (col: number, row: number) => {
+    (col: number, row: number, opts?: { additive?: boolean }) => {
       const os = getOfficeState();
       const layout = os.getLayout();
       switch (editorState.activeTool) {
@@ -798,27 +779,10 @@ export function useEditorActions(
           // Pick the section under the click (Shift: add it, or drop it when
           // it's picked already). The brush takes a fresh pick's look, so the
           // sliders start from the colour it has.
-          const kind = editorState.activeTool === EditTool.FLOOR_SECTION ? 'floor' : 'wall';
-          const idx = row * layout.cols + col;
-          if (sectionKindAt(layout, idx) !== kind) return;
-          const section = sectionAt(layout, col, row);
-          const picked = editorState.section?.kind === kind ? editorState.section : null;
-          if (editorState.sectionAdditive && picked) {
-            if (picked.tiles.includes(idx)) {
-              const drop = new Set(section);
-              const tiles = picked.tiles.filter((t) => !drop.has(t));
-              editorState.section = tiles.length
-                ? { kind, anchors: picked.anchors.filter((a) => !drop.has(a)), tiles }
-                : null;
-            } else {
-              const tiles = [...new Set([...picked.tiles, ...section])].sort((a, b) => a - b);
-              editorState.section = { kind, anchors: [...picked.anchors, idx], tiles };
-            }
-          } else {
-            editorState.section = { kind, anchors: [idx], tiles: section };
-            takeBrushFrom(layout, idx);
-          }
-          editorState.sectionPicks++;
+          const kind = sectionKindOf(editorState.activeTool)!;
+          const picked = editorState.pickSection(layout, col, row, kind, opts?.additive ?? false);
+          if (!picked) return;
+          if (picked === 'fresh') takeBrushFrom(layout, row * layout.cols + col);
           bumpTick();
           return;
         }
