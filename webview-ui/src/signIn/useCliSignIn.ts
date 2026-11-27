@@ -2,9 +2,10 @@ import { useCallback, useRef, useState, useSyncExternalStore } from 'react';
 
 import type { CliSignInStatus } from '../../../core/src/messages.js';
 import { awaitingAnswer } from '../awaitingAnswer.js';
+import { isLoopbackHostname } from '../loopbackHostname.js';
 import { isBrowserRuntime } from '../runtime.js';
 import { transport } from '../transport/index.js';
-import { isLoopbackHost, signInEntry, subscribeSignIn } from './signInStore.js';
+import { signInEntry, subscribeSignIn } from './signInStore.js';
 
 export interface CliSignInControls {
   /** The server's last answer; undefined until the first. */
@@ -34,7 +35,8 @@ export function useCliSignIn(providerId: string | undefined): CliSignInControls 
   const [sentAtSeq, setSentAtSeq] = useState<number | null>(null);
   const seqRef = useRef(entry.seq);
   seqRef.current = entry.seq;
-  const onHost = !isBrowserRuntime || isLoopbackHost(window.location.hostname);
+  const host = window.location.hostname.toLowerCase();
+  const onHost = !isBrowserRuntime || isLoopbackHostname(host) || host.endsWith('.localhost');
 
   const check = useCallback(() => {
     if (!id) return;

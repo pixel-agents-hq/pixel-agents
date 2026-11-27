@@ -1,9 +1,9 @@
 import { TERMINAL_UPLOAD_MAX_BYTES } from '../../../core/src/constants.js';
 import { TERMINAL_FILE_STATUS_MS } from '../constants.js';
+import { isLoopbackHostname } from '../loopbackHostname.js';
 import { serverToken } from '../transport/serverToken.js';
 import {
   dragCarriesFiles,
-  isLoopbackHostname,
   pathsToPaste,
   pathTextOf,
   terminalFileLocateUrl,

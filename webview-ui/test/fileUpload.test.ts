@@ -1,9 +1,9 @@
 /** Sending files to a terminal: the upload's address and what gets pasted. */
 import { expect, test } from 'vitest';
 
+import { isLoopbackHostname } from '../src/loopbackHostname.js';
 import {
   dragCarriesFiles,
-  isLoopbackHostname,
   pathsToPaste,
   pathTextOf,
   terminalFileLocateUrl,

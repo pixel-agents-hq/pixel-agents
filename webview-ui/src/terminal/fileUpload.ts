@@ -18,13 +18,6 @@ export function dragCarriesFiles(types: ArrayLike<string>, fileCount = 0): boole
   return fileCount > 0 || Array.from(types).some((type) => FILE_DRAG_TYPES.includes(type));
 }
 
-/** Whether a page's hostname is this machine's loopback: the browser and the
- *  server share a disk, so a sent file may already be where the agent can
- *  read it. (Through a proxy name, the browser is somewhere else.) */
-export function isLoopbackHostname(hostname: string): boolean {
-  return ['localhost', '127.0.0.1', '[::1]', '::1'].includes(hostname.toLowerCase());
-}
-
 /** Where the server is asked whether a file is already on its disk. */
 export function terminalFileLocateUrl(agentId: number, token: string): string {
   const query = new URLSearchParams({ token });
