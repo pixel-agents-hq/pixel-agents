@@ -9,7 +9,7 @@
  * another replaces it. The code is handed to the provider and never kept.
  */
 
-import type { CliSignInStatus } from '../../core/src/messages.js';
+import type { CliSignInAccount, CliSignInStatus } from '../../core/src/messages.js';
 import type { CliSignInAttempt, HookProvider } from '../../core/src/provider.js';
 import { CLI_SIGN_IN_CODE_MAX_LENGTH, CLI_SIGN_IN_TIMEOUT_MS } from './constants.js';
 import { hookProviderById } from './providers/index.js';
@@ -116,7 +116,7 @@ export class CliSignIns {
     client: object,
     reply: Reply,
     onHost: boolean,
-    account: 'subscription' | 'api',
+    account: CliSignInAccount,
   ): void {
     const signIn = provider.cliSignIn;
     if (!signIn) {

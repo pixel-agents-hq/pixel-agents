@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState, useSyncExternalStore } from 'react';
 
-import type { CliSignInStatus } from '../../../core/src/messages.js';
+import type { CliSignInAccount, CliSignInStatus } from '../../../core/src/messages.js';
 import { awaitingAnswer } from '../awaitingAnswer.js';
 import { isLoopbackHostname } from '../loopbackHostname.js';
 import { isBrowserRuntime } from '../runtime.js';
@@ -17,7 +17,7 @@ export interface CliSignInControls {
   /** Ask again whether the CLI is signed in. */
   check: () => void;
   /** Start a sign-in (replacing one under way). */
-  start: (account: 'subscription' | 'api') => void;
+  start: (account: CliSignInAccount) => void;
   /** Hand over the code the sign-in page ended on. */
   submitCode: (code: string) => void;
 }
@@ -44,7 +44,7 @@ export function useCliSignIn(providerId: string | undefined): CliSignInControls 
     transport.send({ type: 'requestCliSignInStatus', providerId: id });
   }, [id]);
   const start = useCallback(
-    (account: 'subscription' | 'api') => {
+    (account: CliSignInAccount) => {
       if (!id) return;
       setSentAtSeq(seqRef.current);
       transport.send({ type: 'startCliSignIn', providerId: id, onHost, account });

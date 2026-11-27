@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
+import type { CliSignInAccount } from '../../../core/src/messages.js';
 import type { CliSignInControls } from '../signIn/useCliSignIn.js';
 import { IntroOption, IntroOptionLink, IntroOptions, IntroPanel } from './IntroOptions.js';
 import { type Say, useSay } from './introSpeech.js';
@@ -54,7 +55,7 @@ export function IntroSignIn({ signIn, say, onContinue }: IntroSignInProps) {
     onContinue();
   }, [signedIn, started, onContinue]);
 
-  const begin = (account: 'subscription' | 'api'): void => {
+  const begin = (account: CliSignInAccount): void => {
     setStarted(true);
     setCode('');
     if (!onHost) {

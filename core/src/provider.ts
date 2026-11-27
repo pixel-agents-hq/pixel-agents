@@ -7,7 +7,7 @@
  * speculation.
  */
 
-import type { UsageWindow } from './messages.js';
+import type { CliSignInAccount, UsageWindow } from './messages.js';
 import type { TeamProvider } from './teamProvider.js';
 
 // ── Normalized Events (all provider types produce these) ──────
@@ -147,7 +147,7 @@ export interface CliSignIn {
   status(): Promise<boolean>;
   /** Start a sign-in. `openBrowser` lets the CLI open a browser on this machine, where signing in finishes with no
    *  code; without it nothing is opened here and the office opens `url` wherever it is shown. */
-  begin(options: { openBrowser: boolean; account: 'subscription' | 'api' }): CliSignInAttempt;
+  begin(options: { openBrowser: boolean; account: CliSignInAccount }): CliSignInAttempt;
 }
 
 /** One sign-in under way. */
