@@ -1,7 +1,10 @@
 import { z } from 'zod';
 
-import { FEATURE_GUIDE, featureGuideIndex } from '../../tutorial/featureGuide.js';
+import { FEATURE_GUIDE } from '../../tutorial/featureGuide.js';
 import { defineTool, ok, refuse } from '../tool.js';
+
+/** The topics' ids, for an agent choosing one. */
+const TOPIC_IDS = FEATURE_GUIDE.map((t) => t.id).join(', ');
 
 export const getFeatureGuide = defineTool({
   name: 'get_feature_guide',
@@ -14,15 +17,7 @@ export const getFeatureGuide = defineTool({
     "Without `topic`, every topic; with one, that topic alone. Use it to answer the user's questions about the " +
     'office instead of guessing.',
   input: {
-    topic: z
-      .string()
-      .min(1)
-      .optional()
-      .describe(
-        `A topic id: ${featureGuideIndex()
-          .map((t) => t.id)
-          .join(', ')}.`,
-      ),
+    topic: z.string().min(1).optional().describe(`A topic id: ${TOPIC_IDS}.`),
   },
   changes: false,
   uses: [],
@@ -30,11 +25,7 @@ export const getFeatureGuide = defineTool({
     if (args.topic === undefined) return ok({ topics: FEATURE_GUIDE });
     const topic = FEATURE_GUIDE.find((t) => t.id === args.topic?.trim().toLowerCase());
     if (!topic) {
-      return refuse(
-        `There is no topic ${args.topic}: the topics are ${featureGuideIndex()
-          .map((t) => t.id)
-          .join(', ')}.`,
-      );
+      return refuse(`There is no topic ${args.topic}: the topics are ${TOPIC_IDS}.`);
     }
     return ok(topic);
   },

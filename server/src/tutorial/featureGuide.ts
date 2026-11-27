@@ -167,8 +167,3 @@ export const FEATURE_GUIDE: readonly FeatureGuideTopic[] = [
       'needs the Pixel Office MCP turned on.',
   },
 ];
-
-/** The topics' ids and titles, for an agent choosing one. */
-export function featureGuideIndex(): Array<{ id: string; title: string }> {
-  return FEATURE_GUIDE.map(({ id, title }) => ({ id, title }));
-}
