@@ -35,14 +35,10 @@ export interface AgentVisit {
   endsOnNextActive: boolean;
 }
 
-/** The visit an agent's character is on now, if any (an expired one is dropped). */
+/** The visit an agent's character is on now, if any (an expired one counts as none). */
 export function currentVisit(agent: AgentState, now = Date.now()): AgentVisit | undefined {
   const visit = agent.visit;
-  if (visit && visit.expiresAt !== null && now >= visit.expiresAt) {
-    agent.visit = undefined;
-    return undefined;
-  }
-  return visit;
+  return visit && (visit.expiresAt === null || now < visit.expiresAt) ? visit : undefined;
 }
 
 /** The `agentVisit` message for an agent's visit, or its `cleared` form. */
@@ -89,7 +85,7 @@ export function startVisit(
 /** End an agent's visit, if it is on one, and tell every office. */
 export function endVisit(store: AgentStateStore, id: number): void {
   const agent = store.get(id);
-  if (!agent?.visit) return;
+  if (!agent || !currentVisit(agent)) return;
   agent.visit = undefined;
   store.broadcast({ ...visitMessage(id, undefined) });
 }
