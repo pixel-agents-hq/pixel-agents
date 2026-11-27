@@ -12,9 +12,6 @@ import type { HookProvider } from '../../core/src/provider.js';
 import {
   type AdapterSettingEffects,
   handleAdapterSettingMessage,
-  KEY_GHOST_HEADLESS_AGENTS,
-  KEY_LAST_SEEN_VERSION,
-  KEY_SHOW_AREAS,
   KEY_WATCH_ALL_SESSIONS,
   permissionModeOf,
   settingsSnapshot,
@@ -689,8 +686,8 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
       }
       // PC shells: open, close, and a shell's card pressed (focusAgent with its id).
       if (handlePcShellMessage(this.pcShells, message, (m) => this.sendOrBuffer({ ...m }))) return;
-      // The chime, the agent label and the Permission mode, shared with the
-      // standalone host (adapterSettings.ts). Through the store, so offices on
+      // The chime, the agent label, the Permission mode and the store-only
+      // settings, shared with the standalone host (adapterSettings.ts). Through the store, so offices on
       // the embedded server's /ws (the same adapter) show and launch with what
       // this panel's Settings shows; a refusal's answer is for the panel alone.
       const settingEffects: AdapterSettingEffects = {
@@ -797,10 +794,6 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
         writeLayoutToFile(message.layout as Record<string, unknown>);
         // An editor save over an agent's edit takes away what its undo would restore.
         this.mcp.layoutSaved();
-      } else if (message.type === 'setLastSeenVersion') {
-        this.adapter.setSetting(KEY_LAST_SEEN_VERSION, message.version as string);
-      } else if (message.type === 'setGhostHeadlessAgents') {
-        this.adapter.setSetting(KEY_GHOST_HEADLESS_AGENTS, message.enabled);
       } else if (message.type === 'setHooksEnabled') {
         // The provider id is echoed by the webview, never originated; an
         // unknown id names nothing to install into, so it is dropped like a
@@ -833,9 +826,6 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
       } else if (message.type === 'replayIntro') {
         // Settings → Replay the Intro: every ask again, whatever was answered.
         replayIntroAsks(hookProviders, this.mcp, (m) => this.sendOrBuffer(m));
-      } else if (message.type === 'setShowAreas') {
-        const enabled = message.enabled as boolean;
-        this.adapter.setSetting(KEY_SHOW_AREAS, enabled);
       } else if (
         message.type === 'saveDirectory' ||
         message.type === 'removeDirectory' ||

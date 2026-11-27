@@ -2,7 +2,8 @@
  * The per-adapter settings an office changes and reads, for both surfaces
  * (clientMessageHandler.ts and the VS Code provider alike): the adapter keys,
  * their reads, the ONE handling of the messages that set the chime, the agent
- * label and the Permission mode, and the `settingsLoaded` snapshot.
+ * label and the Permission mode, and of the ones that only store a value (the
+ * last seen version, Ghosts, Show Areas), and the `settingsLoaded` snapshot.
  *
  * Reads trust the adapter: the config read already parses every setting
  * (configPersistence.ts `parseAdapterSettings`), so nothing here parses again.
@@ -16,16 +17,17 @@ import {
 } from '../../core/src/agentLabelSetting.js';
 import type {
   AgentLabelUpdated,
+  ClientMessage,
   PermissionModeUpdated,
   SettingsLoaded,
   SoundUpdated,
 } from '../../core/src/messages.js';
 import {
   DEFAULT_PERMISSION_MODE,
+  isPermissionMode,
   offeredPermissionModes,
   type PermissionMode,
 } from '../../core/src/permissionMode.js';
-import type { HookProvider } from '../../core/src/provider.js';
 import { DEFAULT_SOUND_SETTING, parseSoundSetting } from '../../core/src/soundSetting.js';
 import { getHooksEnabled } from './configPersistence.js';
 import { KEY_SHOW_HOST_DIRECTORIES } from './directories.js';
@@ -77,12 +79,32 @@ export function uploadDirectoryOf(adapter: StateAdapter | undefined): string {
 /** What a setting message answers with: the setting as it stands. */
 export type AdapterSettingUpdate = SoundUpdated | AgentLabelUpdated | PermissionModeUpdated;
 
-interface AdapterSettingMessage {
+/** The client message of a type. Its payload is untrusted: every field read
+ *  below is still checked at run time. */
+type MessageOf<K extends ClientMessage['type']> = Extract<ClientMessage, { type: K }>;
+
+/** A key and the value to store under it. */
+interface Stored {
+  key: string;
+  value: unknown;
+}
+
+/** The setting messages answered with the setting as it stands. */
+const ADAPTER_SETTING_TYPES = [
+  'setSoundEnabled',
+  'setSound',
+  'setAgentLabel',
+  'setPermissionMode',
+] as const;
+type AdapterSettingType = (typeof ADAPTER_SETTING_TYPES)[number];
+
+/** The messages that only store a value: unvalidated, never answered. */
+const STORED_ONLY_TYPES = ['setLastSeenVersion', 'setGhostHeadlessAgents', 'setShowAreas'] as const;
+type StoredOnlyType = (typeof STORED_ONLY_TYPES)[number];
+
+interface AdapterSettingMessage<M> {
   /** The value to store, or null when the message is refused. */
-  accept(
-    msg: { readonly [key: string]: unknown },
-    provider: HookProvider,
-  ): { key: string; value: unknown } | null;
+  accept(msg: M): Stored | null;
   /** The setting as stored now, read back. */
   updated(adapter: StateAdapter | undefined): AdapterSettingUpdate;
   /** Whether a refused message is answered to its sender with `updated`, so
@@ -96,7 +118,9 @@ const soundUpdated = (adapter: StateAdapter | undefined): SoundUpdated => ({
 });
 
 /** Each setting message, by its client message type. */
-const ADAPTER_SETTING_MESSAGES: Readonly<Record<string, AdapterSettingMessage>> = {
+const ADAPTER_SETTING_MESSAGES: {
+  readonly [K in AdapterSettingType]: AdapterSettingMessage<MessageOf<K>>;
+} = {
   // The chime's master switch.
   setSoundEnabled: {
     accept: (msg) =>
@@ -125,14 +149,25 @@ const ADAPTER_SETTING_MESSAGES: Readonly<Record<string, AdapterSettingMessage>> 
   // Every launch reads the persisted mode, so every office must show it: a
   // second tab still reading "ask" would launch in skip regardless.
   setPermissionMode: {
-    accept: (msg, provider) =>
-      offeredPermissionModes(provider).includes(msg.mode as PermissionMode)
+    accept: (msg) =>
+      isPermissionMode(msg.mode) && offeredPermissionModes(claudeProvider).includes(msg.mode)
         ? { key: KEY_PERMISSION_MODE, value: msg.mode }
         : null,
     updated: (adapter) => ({ type: 'permissionModeUpdated', mode: permissionModeOf(adapter) }),
     answersRefusal: false,
   },
 };
+
+/** What each store-only message stores, as it came (nothing is checked). */
+const STORED_ONLY_MESSAGES: { readonly [K in StoredOnlyType]: (msg: MessageOf<K>) => Stored } = {
+  setLastSeenVersion: (msg) => ({ key: KEY_LAST_SEEN_VERSION, value: msg.version }),
+  setGhostHeadlessAgents: (msg) => ({ key: KEY_GHOST_HEADLESS_AGENTS, value: msg.enabled }),
+  setShowAreas: (msg) => ({ key: KEY_SHOW_AREAS, value: msg.enabled }),
+};
+
+function isOneOf<T extends string>(types: readonly T[], type: unknown): type is T {
+  return (types as readonly unknown[]).includes(type);
+}
 
 export interface AdapterSettingEffects {
   /** To every office of this adapter, the sender included. */
@@ -142,31 +177,48 @@ export interface AdapterSettingEffects {
 }
 
 /**
- * A setting message (`setSoundEnabled`, `setSound`, `setAgentLabel`,
- * `setPermissionMode`), for both surfaces; false for any other message.
- * Accepted: stored for the adapter and every office told the setting as read
+ * A setting message, for both surfaces; false for any other message.
+ * A store-only one (`setLastSeenVersion`, `setGhostHeadlessAgents`,
+ * `setShowAreas`) is stored as it came, and nothing is answered. A setting
+ * one (`setSoundEnabled`, `setSound`, `setAgentLabel`, `setPermissionMode`),
+ * accepted: stored for the adapter and every office told the setting as read
  * back, so a failed write shows the truth, not the ask. Refused (or no
  * adapter to store it in): nothing changes, and where the setting answers
  * refusals its sender alone is told the setting that stands.
  */
 export function handleAdapterSettingMessage(
-  received: object,
+  msg: { readonly type?: unknown },
   adapter: StateAdapter | undefined,
   effects: AdapterSettingEffects,
 ): boolean {
-  const msg = received as { readonly type?: unknown; readonly [key: string]: unknown };
-  if (typeof msg.type !== 'string' || !Object.hasOwn(ADAPTER_SETTING_MESSAGES, msg.type)) {
-    return false;
+  const { type } = msg;
+  if (isOneOf(STORED_ONLY_TYPES, type)) {
+    const { key, value } = storeOnly(type, msg as MessageOf<typeof type>);
+    adapter?.setSetting(key, value);
+    return true;
   }
-  const setting = ADAPTER_SETTING_MESSAGES[msg.type];
-  const accepted = setting.accept(msg, claudeProvider);
+  if (!isOneOf(ADAPTER_SETTING_TYPES, type)) return false;
+  applySetting(ADAPTER_SETTING_MESSAGES[type], msg as MessageOf<typeof type>, adapter, effects);
+  return true;
+}
+
+function storeOnly<K extends StoredOnlyType>(type: K, msg: MessageOf<K>): Stored {
+  return STORED_ONLY_MESSAGES[type](msg);
+}
+
+function applySetting<M>(
+  setting: AdapterSettingMessage<M>,
+  msg: M,
+  adapter: StateAdapter | undefined,
+  effects: AdapterSettingEffects,
+): void {
+  const accepted = setting.accept(msg);
   if (!accepted || !adapter) {
     if (setting.answersRefusal) effects.reply(setting.updated(adapter));
-    return true;
+    return;
   }
   adapter.setSetting(accepted.key, accepted.value);
   effects.broadcast(setting.updated(adapter));
-  return true;
 }
 
 // ── The snapshot ──
