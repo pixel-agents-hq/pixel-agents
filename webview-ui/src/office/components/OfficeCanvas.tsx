@@ -700,9 +700,6 @@ export function OfficeCanvas({
       // Whatever this tap lands on, the camera lets go of the piece it was on.
       officeState.cameraPieceUid = null;
 
-      // A piece of interactive furniture (never under a character or a pet: they
-      // win). On touch the first tap only shows its outline and label; a tap
-      // anywhere else clears them.
       // The Intro's greeter answers no click (and hides what stands behind it).
       if (officeState.greeterAt(pos.worldX, pos.worldY)) return;
 
@@ -739,6 +736,9 @@ export function OfficeCanvas({
         }
       }
 
+      // A piece of interactive furniture (never under a character or a pet: they
+      // win). On touch the first tap only shows its outline and label; a tap
+      // anywhere else clears them.
       const piece = officeState.pieces.tapAt(pos.worldX, pos.worldY, {
         readOnly: piecesReadOnly(),
         twoStep: touch,
