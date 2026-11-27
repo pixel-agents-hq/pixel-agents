@@ -69,6 +69,14 @@ export function restoreAgent(os: ExistingAgentsOffice, p: PendingAgent): void {
   os.restAgent(p.id);
 }
 
+/** The `existingAgents` payload's per-agent facts, each keyed by agent id. */
+export interface ExistingAgentFacts {
+  directoryNames?: Record<number, string>;
+  headless?: Record<number, boolean>;
+  worktrees?: Record<number, AgentWorktree>;
+  nicknames?: Record<number, string>;
+}
+
 /**
  * Reconcile an `existingAgents` payload into the office. When the layout is
  * already built, agents are added immediately (skipping the matrix spawn effect,
@@ -81,13 +89,11 @@ export function reconcileExistingAgents(
   os: ExistingAgentsOffice,
   incoming: number[],
   meta: Record<number, ExistingAgentMeta>,
-  directoryNames: Record<number, string>,
+  byId: ExistingAgentFacts,
   layoutReady: boolean,
   pending: PendingAgent[],
-  headlessAgents: Record<number, boolean> = {},
-  worktrees: Record<number, AgentWorktree> = {},
-  nicknames: Record<number, string> = {},
 ): boolean {
+  const { directoryNames = {}, headless = {}, worktrees = {}, nicknames = {} } = byId;
   let addedDirectly = false;
   for (const id of incoming) {
     const m = meta[id];
@@ -97,7 +103,7 @@ export function reconcileExistingAgents(
       repeat: m?.repeat,
       seatId: m?.seatId,
       directoryName: directoryNames[id],
-      isHeadless: headlessAgents[id] === true,
+      isHeadless: headless[id] === true,
       ...(worktrees[id] ? { worktree: worktrees[id] } : {}),
       ...(nicknames[id] ? { nickname: nicknames[id] } : {}),
     };
