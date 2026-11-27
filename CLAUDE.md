@@ -251,7 +251,7 @@ webview-ui/                          React 19 + Canvas UI (depends only on core/
         workstations.ts              Re-exports core's seat ↔ PC pairing (one PC per seat, screen faces the seat)
       engine/
         characters.ts                Character FSM (idle/walk/type) + wander AI; updateVisit (one visit: stops in order, face, linger, stay), currentVisit (the top errand's)
-        agentVisit.ts                applyAgentVisit: `agentVisit` → OfficeState.visits.start / end; applyAgentMessageShow: `agentMessageShow` → visits.showMessage
+        agentVisit.ts                applyAgentVisit: `agentVisit` → OfficeState.visits.start / end
         visitsController.ts          VisitsController (os.visits): each character's errand stack (Character.errands) — the server Visit at the bottom, a local errand (MessageShow, BuildoutWork) pushed above; each kind an Errand (step), finishing one uncovers the one below (walked again), else back to the usual FSM; start/end/showMessage/sendBuilder/gistOf/stopOf/drop
         buildoutPlayer.ts            BuildoutPlayer (os.buildout): the Buildout playing — plan, clock, frame, tile maps (start/stop/advance, layout(), tileMap(), render())
         blink.ts                     Each character's blink clock (startBlink/tickBlink, skewed random gaps, some doubles, fewer while working)

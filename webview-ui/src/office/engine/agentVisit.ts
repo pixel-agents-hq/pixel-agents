@@ -1,5 +1,5 @@
 import { facingDirection } from '../../../../core/src/layout/visitSpot.js';
-import type { AgentMessageShow, AgentVisit } from '../../../../core/src/messages.js';
+import type { AgentVisit } from '../../../../core/src/messages.js';
 import type { OfficeState } from './officeState.js';
 
 /**
@@ -18,18 +18,4 @@ export function applyAgentVisit(os: OfficeState, msg: AgentVisit): void {
     [{ col: msg.to.col, row: msg.to.row, dir: facingDirection(msg.facing) }],
     msg.stay ? 'stay' : 'wander',
   );
-}
-
-/**
- * Apply an `agentMessageShow` to the office: the sender's character walks to
- * each recipient in turn, faces it with the gist in its speech bubble, then
- * goes back to its desk. `walk: false` (reduced motion) shows the gist where
- * the sender is, without the walk.
- */
-export function applyAgentMessageShow(
-  os: OfficeState,
-  msg: AgentMessageShow,
-  opts: { walk: boolean },
-): void {
-  os.visits.showMessage(msg.fromId, msg.toIds, msg.gist, opts);
 }
