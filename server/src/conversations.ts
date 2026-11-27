@@ -244,29 +244,26 @@ export function latestWorktreeSession(
  * own). Removing a Worktree never deletes its sessions; these are where
  * they stay, listed under the Directory and resumed in its own checkout.
  *
- * The naming is found the way any session dir is, through the provider's
- * `getSessionDirs`, here for a probe Worktree's folder: the convention's
- * `sessionDirName` is not asked.
+ * A dir is told for one of a Worktree's by the provider's convention
+ * (`worktreeOfSessionDir`) against each of the Directory's own session dirs;
+ * a provider with no convention has none.
  */
 export function removedWorktreeSessionDirs(
   provider: HookProvider,
   directoryPath: string,
   known: readonly { name: string; path: string }[],
 ): string[] {
+  const naming = provider.worktrees;
+  if (!naming) return [];
   const taken = new Set(known.flatMap((w) => worktreeSessionDirs(provider, directoryPath, w)));
-  // The project dir a Worktree named PROBE would have, less the name: the
-  // prefix every Worktree's dir of this Directory starts with.
-  const PROBE = 'pixelagentsprobe';
-  const prefixes = new Set<string>();
-  for (const dir of worktreeSessionDirs(provider, directoryPath, {
-    name: PROBE,
-    path: worktreePathIn(directoryPath, PROBE),
-  })) {
-    if (dir.endsWith(PROBE)) prefixes.add(dir.slice(0, -PROBE.length));
-  }
+  const repoDirs = new Set([
+    ...sessionDirsFor(provider, directoryPath),
+    ...sessionDirsFor(provider, realPath(directoryPath)),
+  ]);
   const out: string[] = [];
-  for (const prefix of prefixes) {
-    const root = path.dirname(prefix);
+  for (const repoDir of repoDirs) {
+    const root = path.dirname(repoDir);
+    const repoName = path.basename(repoDir);
     let names: string[];
     try {
       names = fs.readdirSync(root);
@@ -274,8 +271,8 @@ export function removedWorktreeSessionDirs(
       continue;
     }
     for (const name of names) {
+      if (naming.worktreeOfSessionDir(name, repoName) === null) continue;
       const dir = path.join(root, name);
-      if (!dir.startsWith(prefix) || dir.length === prefix.length) continue;
       if (taken.has(dir) || out.includes(dir)) continue;
       out.push(dir);
     }
