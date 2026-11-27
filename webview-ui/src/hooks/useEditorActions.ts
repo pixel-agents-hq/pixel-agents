@@ -107,6 +107,13 @@ function defaultZoom(): number {
   return Math.max(ZOOM_MIN, Math.round(ZOOM_DEFAULT_DPR_FACTOR * dpr));
 }
 
+/** A wall's set and colour become the wall brush (the colour only when the wall has one). */
+function takeWallBrush(editorState: EditorState, layout: OfficeLayout, idx: number): void {
+  const color = layout.tileColors?.[idx];
+  if (color) editorState.wallColor = { ...color };
+  editorState.selectedWallSet = wallSetOf(layout, idx);
+}
+
 export function useEditorActions(
   getOfficeState: () => OfficeState,
   editorState: EditorState,
@@ -207,8 +214,7 @@ export function useEditorActions(
         if (layout.tileColors) {
           for (let i = 0; i < layout.tiles.length; i++) {
             if (layout.tiles[i] === TileType.WALL && layout.tileColors[i]) {
-              editorState.wallColor = { ...layout.tileColors[i]! };
-              editorState.selectedWallSet = wallSetOf(layout, i);
+              takeWallBrush(editorState, layout, i);
               break;
             }
           }
@@ -669,8 +675,7 @@ export function useEditorActions(
           const color = layout.tileColors?.[idx];
           if (tile === TileType.WALL) {
             // Pick the wall's set and colour and switch to the wall tool
-            if (color) editorState.wallColor = { ...color };
-            editorState.selectedWallSet = wallSetOf(layout, idx);
+            takeWallBrush(editorState, layout, idx);
             editorState.activeTool = EditTool.WALL_PAINT;
           } else if (tile !== undefined && tile !== TileType.VOID) {
             editorState.selectedTileType = tile;
@@ -684,9 +689,7 @@ export function useEditorActions(
           // The wall panel's Copy: a wall's set and colour become the brush.
           const idx = row * layout.cols + col;
           if (layout.tiles[idx] !== TileType.WALL) return;
-          const color = layout.tileColors?.[idx];
-          if (color) editorState.wallColor = { ...color };
-          editorState.selectedWallSet = wallSetOf(layout, idx);
+          takeWallBrush(editorState, layout, idx);
           editorState.activeTool = EditTool.WALL_PAINT;
           bumpTick();
           return;
