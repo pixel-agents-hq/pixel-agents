@@ -18,6 +18,7 @@
  */
 
 import type { ServerMessage, TutorialStatus } from '../../../core/src/messages.js';
+import type { PermissionMode } from '../../../core/src/permissionMode.js';
 import type { SkillPackaging } from '../../../core/src/provider.js';
 import { questById } from '../../../core/src/tutorial/quests.js';
 import type { AgentStateStore } from '../agentStateStore.js';
@@ -53,6 +54,12 @@ export interface TutorialLaunch {
   /** A plugin directory for this session alone, holding the onboarding skill,
    *  where the CLI packages skills. */
   pluginDir?: string;
+  /** The Permission mode it runs in, whatever the office's (the tutorial's
+   *  choice, not held to the setting): auto, as the provider maps it. */
+  permissionMode: PermissionMode;
+  /** The model it runs on, whatever the user's default (the CLI's most
+   *  capable), when the provider names one. */
+  model?: string;
 }
 
 /** What a surface brings so its office can run the tutorial. */
@@ -89,6 +96,8 @@ export interface TutorialDeps {
   /** How the Guide's CLI packages skills, or absent where it has none: the
    *  Guide is then sent to the `tutorial` tool's brief. */
   skills?: SkillPackaging;
+  /** The model the Guide runs on (the provider's most capable), if it names one. */
+  model?: string;
 }
 
 /** The `tutorial` tool's view, for the agent asking. */
@@ -236,6 +245,9 @@ export class Tutorial {
           preapprovedTools: this.deps.preapprovedTools(),
           // The onboarding skill, written for this launch (as `name`).
           pluginDir: this.deps.skills ? writeOnboardingPlugin(this.deps.skills, name) : undefined,
+          // Safe actions go through, risky ones still ask (the ask says so).
+          permissionMode: 'auto',
+          model: this.deps.model,
         },
         this.deps.mcp,
       );

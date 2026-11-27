@@ -221,6 +221,7 @@ export function composeOfficeMcp(surface: OfficeMcpSurface): OfficeMcpFeature {
       return cast[palette ?? greeterPalette(cast)]?.name || GUIDE_FALLBACK_NAME;
     },
     skills: facts.provider.skills,
+    model: facts.provider.mostCapableModel,
   });
   const closing = surface.close ? createClosing(facts, surface.close, terminals) : undefined;
   const launch = surface.launch;
