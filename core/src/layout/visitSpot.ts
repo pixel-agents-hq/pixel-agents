@@ -8,11 +8,9 @@
  */
 
 import type { Facing } from '../messages.js';
-import type { FurnitureCatalog } from './catalog.js';
-import { catalogEntry } from './catalog.js';
 import { VISIT_SPOT_MAX_DISTANCE } from './constants.js';
 import { isWalkable } from './tileMap.js';
-import type { PlacedFurniture, TilePos, TileType } from './types.js';
+import type { TilePos, TileType } from './types.js';
 import { Direction } from './types.js';
 
 /** The way a character faces, as the protocol (and the Pixel Office MCP) spells it. */
@@ -63,19 +61,6 @@ export function visitTileProblem(
   if (!isWalkable(tile.col, tile.row, grid.tileMap, grid.blockedTiles)) return 'not walkable';
   if (from && !walkDistances(grid, from).has(key(tile))) return 'unreachable';
   return null;
-}
-
-/** Every tile of a placed item's footprint (empty when its type is unknown). */
-export function footprintTiles(catalog: FurnitureCatalog, item: PlacedFurniture): TilePos[] {
-  const entry = catalogEntry(catalog, item.type);
-  if (!entry) return [];
-  const tiles: TilePos[] = [];
-  for (let dr = 0; dr < entry.footprintH; dr++) {
-    for (let dc = 0; dc < entry.footprintW; dc++) {
-      tiles.push({ col: item.col + dc, row: item.row + dr });
-    }
-  }
-  return tiles;
 }
 
 /**
