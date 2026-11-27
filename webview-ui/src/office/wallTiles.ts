@@ -106,12 +106,21 @@ export function getWallSetPreviewSprites(
 ): [SpriteData, SpriteData] | null {
   const set = wallSets[setIndex];
   if (!set?.[2] || !set[8]) return null;
-  const key = (mask: number) =>
-    `wall-${setIndex}-${mask}-${color.h}-${color.s}-${color.b}-${color.c}`;
-  return [
-    getColorizedSprite(key(2), set[2], { ...color, colorize: true }),
-    getColorizedSprite(key(8), set[8], { ...color, colorize: true }),
-  ];
+  return [colorizedWallPiece(setIndex, 2, 0, color), colorizedWallPiece(setIndex, 8, 0, color)];
+}
+
+/** A wall piece (seams dropped) in a colour, Colorize mode: the ONE owner of its cache key. */
+function colorizedWallPiece(
+  set: number,
+  mask: number,
+  seams: number,
+  color: ColorValue,
+): SpriteData {
+  return getColorizedSprite(
+    `wall-${set}-${mask}-s${seams}-${color.h}-${color.s}-${color.b}-${color.c}`,
+    withoutSeams(set, mask, seams),
+    { ...color, colorize: true },
+  );
 }
 
 /**
@@ -171,13 +180,7 @@ export function getWallInstances(
       if (!wallSets[setIndex][mask]) continue;
       const raw = withoutSeams(setIndex, mask, seams);
       const color = tileColors?.[r * layoutCols + c];
-      const sprite = color
-        ? getColorizedSprite(
-            `wall-${setIndex}-${mask}-s${seams}-${color.h}-${color.s}-${color.b}-${color.c}`,
-            raw,
-            { ...color, colorize: true },
-          )
-        : raw;
+      const sprite = color ? colorizedWallPiece(setIndex, mask, seams, color) : raw;
       instances.push({
         sprite,
         x: c * TILE_SIZE,
