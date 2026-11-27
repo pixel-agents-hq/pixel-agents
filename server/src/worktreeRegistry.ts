@@ -259,7 +259,7 @@ export function thisProcess(): WorktreeHolder {
 /** Whether `pid` is a live process on this machine. EPERM = alive, owned by
  *  someone else. A pid reused after its holder crashed reads as alive too:
  *  that only ever keeps a folder, the safe direction. */
-function processAlive(pid: number): boolean {
+export function processAlive(pid: number): boolean {
   try {
     process.kill(pid, 0);
     return true;

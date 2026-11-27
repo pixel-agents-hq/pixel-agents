@@ -6,17 +6,12 @@
  */
 
 import type { WorktreeOwner } from '../../core/src/messages.js';
-import { cliWorktreeHoldings, listCliWorktrees } from './cliWorktrees.js';
+import { cliWorktreeHoldings, listCliWorktrees, type WorktreeHoldings } from './cliWorktrees.js';
 import { sameFolder } from './pathKey.js';
 import { list } from './worktreeInspect.js';
 import { ownedEntry, readRegistry, type WorktreeEntry } from './worktreeRegistry.js';
 
-/** What a Worktree holds, as the list shows it. */
-export interface WorktreeHoldings {
-  uncommittedFiles: number;
-  uniqueCommits: number;
-  sizeBytes: number;
-}
+export type { WorktreeHoldings } from './cliWorktrees.js';
 
 /** One of a Directory's Worktrees. */
 export interface ListedWorktree {

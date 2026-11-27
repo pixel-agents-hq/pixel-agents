@@ -35,7 +35,7 @@ import {
   worktreePathIn,
   worktreesCli,
 } from './worktreeLocation.js';
-import { readRegistry, serialized } from './worktreeRegistry.js';
+import { processAlive, readRegistry, serialized } from './worktreeRegistry.js';
 
 /** A worktree the CLI made itself under a Directory's worktrees folder
  *  (Claude Code: `claude -w`, EnterWorktree, under `.claude/worktrees/`):
@@ -49,10 +49,12 @@ export interface CliWorktree {
   head: string;
 }
 
-/** What one of the CLI's own worktrees holds, read without writing. */
-export interface CliWorktreeHoldings {
+/** What a Worktree holds, as the list shows it (ours, or one of the CLI's
+ *  own, read without writing). */
+export interface WorktreeHoldings {
   uncommittedFiles: number;
-  /** Commits on it that the main checkout's current commit lacks. */
+  /** Commits of its own (for one of the CLI's: commits on it that the main
+   *  checkout's current commit lacks). */
   uniqueCommits: number;
   sizeBytes: number;
 }
@@ -100,7 +102,7 @@ async function cliWorktreesIn(
 export function cliWorktreeHoldings(
   directoryPath: string,
   worktree: CliWorktree,
-): Promise<CliWorktreeHoldings> {
+): Promise<WorktreeHoldings> {
   const root = path.resolve(directoryPath);
   return serialized(root, async () => ({
     uncommittedFiles: await uncommittedIn(worktree.path),
@@ -154,14 +156,7 @@ async function commitsOnlyOn(root: string, branch: string, head: string): Promis
  *  Which process a lock names is the provider's reading of its own reason. */
 function liveCliSession(lockReason: string | undefined): number | null {
   const pid = lockReason ? (worktreesCli()?.worktrees?.lockHolder?.(lockReason) ?? null) : null;
-  if (pid === null) return null;
-  try {
-    process.kill(pid, 0);
-    return pid;
-  } catch (err) {
-    // EPERM: alive, just not ours to signal.
-    return (err as NodeJS.ErrnoException).code === 'EPERM' ? pid : null;
-  }
+  return pid !== null && processAlive(pid) ? pid : null;
 }
 
 export interface RemoveCliWorktreeOptions {
