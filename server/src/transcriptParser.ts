@@ -126,6 +126,26 @@ export function formatToolStatus(toolName: string, input: Record<string, unknown
   return hookProvider?.formatToolStatus(toolName, input) ?? `Using ${toolName}`;
 }
 
+/**
+ * A user record the CLI wrote for the transcript's reader alone, with no turn
+ * asked of the model: the summary a compaction leaves, and a background task's
+ * notice recorded without waking the agent (a task found dead after a crash,
+ * or one folded into the turn already running). It starts no turn. Read as a
+ * prompt, the first two left an agent at rest marked active until its next
+ * turn ended, and the third cleared the tools of the turn it landed in.
+ */
+function isTranscriptOnly(record: {
+  isCompactSummary?: unknown;
+  isVisibleInTranscriptOnly?: unknown;
+  queueTranscriptOnly?: unknown;
+}): boolean {
+  return (
+    record.isCompactSummary === true ||
+    record.isVisibleInTranscriptOnly === true ||
+    record.queueTranscriptOnly === true
+  );
+}
+
 export function processTranscriptLine(
   agentId: number,
   line: string,
@@ -445,13 +465,13 @@ export function processTranscriptLine(
           if (agent.activeToolIds.size === 0) {
             agent.hadToolsInTurn = false;
           }
-        } else {
+        } else if (!isTranscriptOnly(record)) {
           // New user text prompt — new turn starting
           cancelWaitingTimer(agentId, waitingTimers);
           clearAgentActivity(agent, agentId, agents, permissionTimers);
           agent.hadToolsInTurn = false;
         }
-      } else if (typeof content === 'string' && content.trim()) {
+      } else if (typeof content === 'string' && content.trim() && !isTranscriptOnly(record)) {
         // New user text prompt — new turn starting
         cancelWaitingTimer(agentId, waitingTimers);
         clearAgentActivity(agent, agentId, agents, permissionTimers);

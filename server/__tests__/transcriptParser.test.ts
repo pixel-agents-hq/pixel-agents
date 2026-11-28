@@ -349,3 +349,85 @@ describe('transcriptParser: teammate spawn results (new-harness implicit teams)'
     expect(agent.isTeamLead).toBeUndefined();
   });
 });
+
+describe('transcriptParser: user records that start no turn', () => {
+  let agents: AgentStateStore;
+  let agent: AgentState;
+  let messages: Array<Record<string, unknown>>;
+  const waitingTimers = new Map<number, ReturnType<typeof setTimeout>>();
+  const permissionTimers = new Map<number, ReturnType<typeof setTimeout>>();
+
+  /** The notice of a background shell, as the CLI writes it into the transcript. */
+  const TASK_NOTICE =
+    '<task-notification>\n<task-id>bbdrfxrh7</task-id>\n<status>stopped</status>\n' +
+    "<summary>Background shell command didn't finish before the previous session ended</summary>\n" +
+    '</task-notification>';
+
+  function userRecord(content: unknown, flags: Record<string, unknown> = {}) {
+    return JSON.stringify({ type: 'user', message: { role: 'user', content }, ...flags });
+  }
+
+  function parse(line: string) {
+    processTranscriptLine(1, line, agents, waitingTimers, permissionTimers);
+  }
+
+  beforeEach(() => {
+    setHookProvider(claudeProvider);
+    agents = new AgentStateStore();
+    agent = createTestAgent({ turnStatus: 'done' });
+    agents.set(1, agent);
+    messages = [];
+    agents.on('broadcast', (msg) => {
+      messages.push(msg as Record<string, unknown>);
+    });
+  });
+
+  it.each([
+    [
+      'the summary an idle compaction leaves',
+      userRecord('This session is being continued from a previous conversation…', {
+        isCompactSummary: true,
+        isVisibleInTranscriptOnly: true,
+      }),
+    ],
+    [
+      'the notice of a background task found dead after a crash',
+      userRecord(TASK_NOTICE, {
+        origin: { kind: 'task-notification' },
+        queueTranscriptOnly: true,
+      }),
+    ],
+    [
+      'a transcript-only record with block content',
+      userRecord([{ type: 'text', text: TASK_NOTICE }], { queueTranscriptOnly: true }),
+    ],
+  ])('leaves an agent at rest at rest: %s', (_name, line) => {
+    parse(line);
+
+    expect(agent.turnStatus).toBe('done');
+    expect(messages).toEqual([]);
+  });
+
+  it('keeps the tools of the turn a transcript-only notice lands in', () => {
+    parse(agentToolUseRecord('toolu_build', 'Bash', { command: 'npm run build' }));
+    messages.length = 0;
+
+    parse(userRecord(TASK_NOTICE, { queueTranscriptOnly: true }));
+
+    expect(agent.activeToolIds.has('toolu_build')).toBe(true);
+    expect(messages).toEqual([]);
+  });
+
+  it.each([
+    ['a typed prompt', userRecord('fix the build', { origin: { kind: 'human' } })],
+    [
+      'a notice that wakes the agent',
+      userRecord(TASK_NOTICE, { origin: { kind: 'task-notification' } }),
+    ],
+  ])('still starts a turn on %s', (_name, line) => {
+    parse(line);
+
+    expect(agent.turnStatus).toBe('active');
+    expect(messages).toContainEqual({ type: 'agentStatus', id: 1, status: 'active' });
+  });
+});
