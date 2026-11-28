@@ -2646,6 +2646,10 @@ components:
         The host expands a leading `~`, then requires the path to exist and to be
         a directory. On success it rebroadcasts `directoriesLoaded`; on failure it
         replies `directoryRejected` and persists nothing.
+
+        A `previousPath` naming a host Directory (one no user-defined Directory
+        shadows) edits that host row: only `characters` and `characterOrder` are
+        taken, its name and path stay the host's, and it stays a host row.
       type: object
       additionalProperties: false
       required: [type, name, path]
