@@ -45,6 +45,9 @@ export interface AgentState {
   turnStatus: AgentTurnStatus;
   permissionSent: boolean;
   hadToolsInTurn: boolean;
+  /** A prompt was read from the transcript and no assistant record since: the
+   *  turn it started has written nothing yet (transcriptParser). */
+  promptUnanswered?: boolean;
   /** Directory name — the agent's origin label (only set for multi-root workspaces) */
   directoryName?: string;
   /** The Worktree the agent runs in (a checkout of its Directory's repo on a

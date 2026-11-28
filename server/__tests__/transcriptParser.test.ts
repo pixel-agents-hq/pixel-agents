@@ -363,6 +363,11 @@ describe('transcriptParser: user records that start no turn', () => {
     "<summary>Background shell command didn't finish before the previous session ended</summary>\n" +
     '</task-notification>';
 
+  const LOCAL_COMMAND =
+    '<command-name>/model</command-name>\n<command-message>model</command-message>';
+  const INTERRUPT = '[Request interrupted by user]';
+  const TOOL_INTERRUPT = '[Request interrupted by user for tool use]';
+
   function userRecord(content: unknown, flags: Record<string, unknown> = {}) {
     return JSON.stringify({ type: 'user', message: { role: 'user', content }, ...flags });
   }
@@ -401,6 +406,20 @@ describe('transcriptParser: user records that start no turn', () => {
       'a transcript-only record with block content',
       userRecord([{ type: 'text', text: TASK_NOTICE }], { queueTranscriptOnly: true }),
     ],
+    [
+      'the caveat written before a local command',
+      userRecord('<local-command-caveat>The command below was run directly…', {
+        isMeta: true,
+        rowSource: 'harness',
+      }),
+    ],
+    ['a local command', userRecord(LOCAL_COMMAND, { rowSource: 'local' })],
+    ['a local command from a CLI that names no row source', userRecord(LOCAL_COMMAND)],
+    [
+      "a local command's output",
+      userRecord('<local-command-stdout>Set model to Opus</local-command-stdout>'),
+    ],
+    ['an interrupt with no turn running', userRecord([{ type: 'text', text: INTERRUPT }])],
   ])('leaves an agent at rest at rest: %s', (_name, line) => {
     parse(line);
 
@@ -424,10 +443,113 @@ describe('transcriptParser: user records that start no turn', () => {
       'a notice that wakes the agent',
       userRecord(TASK_NOTICE, { origin: { kind: 'task-notification' } }),
     ],
+    [
+      'a slash command that runs a skill',
+      userRecord(
+        '<command-message>review</command-message>\n<command-name>/review</command-name>',
+        {
+          origin: { kind: 'human' },
+        },
+      ),
+    ],
+    [
+      'typed text that looks like an interrupt',
+      userRecord(`${INTERRUPT} is what the log says`, { origin: { kind: 'human' } }),
+    ],
+    ['a prompt that is an image alone', userRecord([{ type: 'image', source: {} }])],
+    [
+      'the output of a shell line run from the prompt, which the model answers',
+      userRecord('<bash-stdout>On branch main</bash-stdout>', { rowSource: 'local' }),
+    ],
   ])('still starts a turn on %s', (_name, line) => {
     parse(line);
 
     expect(agent.turnStatus).toBe('active');
     expect(messages).toContainEqual({ type: 'agentStatus', id: 1, status: 'active' });
+  });
+
+  it.each([
+    ['hooks flowing', true],
+    ['no hooks', false],
+  ])("ends the turn on the user's interrupt, which no hook reports (%s)", (_name, hooks) => {
+    agent.hookDelivered = hooks;
+    agent.currentHookToolId = 'hook-1';
+    parse(userRecord('fix the build', { origin: { kind: 'human' } }));
+    parse(agentToolUseRecord('toolu_build', 'Bash', { command: 'npm run build' }));
+    messages.length = 0;
+
+    parse(userRecord([{ type: 'text', text: INTERRUPT }], { rowSource: 'harness' }));
+
+    expect(agent.turnStatus).toBe('done');
+    expect(agent.activeToolIds.size).toBe(0);
+    expect(agent.currentHookToolId).toBeUndefined();
+    expect(messages).toEqual([
+      { type: 'agentToolsClear', id: 1 },
+      { type: 'agentStatus', id: 1, status: 'waiting', awaitingInput: false },
+    ]);
+  });
+
+  it('ends a turn interrupted before it wrote anything, and one the server holds no tool of', () => {
+    parse(userRecord('fix the build', { origin: { kind: 'human' } }));
+    messages.length = 0;
+
+    parse(userRecord([{ type: 'text', text: INTERRUPT }]));
+
+    expect(agent.turnStatus).toBe('done');
+    expect(messages).toEqual([
+      { type: 'agentToolsClear', id: 1 },
+      { type: 'agentStatus', id: 1, status: 'waiting', awaitingInput: false },
+    ]);
+  });
+
+  it('ends the turn when the user stops a tool call', () => {
+    parse(userRecord('fix the build', { origin: { kind: 'human' } }));
+    parse(agentToolUseRecord('toolu_build', 'Bash', { command: 'npm run build' }));
+    parse(toolResultRecord('toolu_build', 'The user rejected this tool use'));
+
+    parse(userRecord([{ type: 'text', text: TOOL_INTERRUPT }]));
+
+    expect(agent.turnStatus).toBe('done');
+  });
+
+  it('keeps the turn of a queued prompt that a tool call was stopped for', () => {
+    parse(userRecord('fix the build', { origin: { kind: 'human' } }));
+    parse(agentToolUseRecord('toolu_build', 'Bash', { command: 'npm run build' }));
+    // The queued prompt is recorded first, then the stopped tool's end.
+    parse(userRecord('did you run the tests?', { origin: { kind: 'human' } }));
+    parse(toolResultRecord('toolu_build', 'The user rejected this tool use'));
+    messages.length = 0;
+
+    parse(userRecord([{ type: 'text', text: TOOL_INTERRUPT }]));
+
+    expect(agent.turnStatus).toBe('active');
+    expect(messages).toEqual([]);
+  });
+
+  it("keeps a background agent's sub-agent through an interrupt", () => {
+    parse(userRecord('fix the build', { origin: { kind: 'human' } }));
+    agent.activeToolIds.add('toolu_spawn');
+    agent.activeToolStatuses.set('toolu_spawn', 'Subtask: research');
+    agent.activeToolNames.set('toolu_spawn', 'Agent');
+    agent.backgroundSpawns.set('toolu_spawn', {} as never);
+    parse(agentToolUseRecord('toolu_build', 'Bash', { command: 'npm run build' }));
+    messages.length = 0;
+
+    parse(userRecord([{ type: 'text', text: INTERRUPT }]));
+
+    expect([...agent.activeToolIds]).toEqual(['toolu_spawn']);
+    expect(messages).toEqual([
+      { type: 'agentToolsClear', id: 1 },
+      {
+        type: 'agentToolStart',
+        id: 1,
+        toolId: 'toolu_spawn',
+        status: 'Subtask: research',
+        toolName: 'Agent',
+        runInBackground: true,
+        isTeammateSpawn: undefined,
+      },
+      { type: 'agentStatus', id: 1, status: 'waiting', awaitingInput: false },
+    ]);
   });
 });
