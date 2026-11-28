@@ -39,7 +39,9 @@ export interface PtySpawnOptions {
 }
 
 export interface PtyModule {
-  spawn(file: string, args: string[], options: PtySpawnOptions): IPty;
+  /** `args` as one string is a ready-made command line, taken verbatim
+   *  (Windows only: spawnTarget.ts). */
+  spawn(file: string, args: string[] | string, options: PtySpawnOptions): IPty;
 }
 
 /** Outcome of resolving a PTY implementation. */

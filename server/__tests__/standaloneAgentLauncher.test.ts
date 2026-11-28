@@ -49,7 +49,7 @@ class FakePty implements IPty {
 interface PtyHarness {
   manager: PtySessionManager;
   spawned: FakePty[];
-  spawnArgs: Array<{ file: string; args: string[]; options: PtySpawnOptions }>;
+  spawnArgs: Array<{ file: string; args: string[] | string; options: PtySpawnOptions }>;
 }
 
 function workingPtyManager(): PtyHarness {
