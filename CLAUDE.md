@@ -122,6 +122,7 @@ server/                              Lifecycle runtime + Fastify HTTP/WS server
       terminalScreen.ts              readScreen: a session's visible rows + token
       agentTerminals.ts              AgentTerminals (has / screen / write), typeInto
       terminalEnv.ts                 terminalEnv, inheritedEnv
+      spawnTarget.ts                 What the PTY is asked to run (Windows: the command resolved over PATH × PATHEXT; a batch file through cmd.exe)
       pcShells.ts                    StandalonePcShells: the registry over standalone's backend
       fileUploads.ts                 Files sent to a terminal: upload directory, sweep, naming
       localFile.ts                   Finding a sent file already on this machine

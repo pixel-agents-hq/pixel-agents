@@ -25,6 +25,7 @@ import {
 } from '../constants.js';
 import type { IPty, PtyModule } from './ptyModule.js';
 import { resolvePtyModule } from './ptyModule.js';
+import { spawnTarget } from './spawnTarget.js';
 import { terminalEnv } from './terminalEnv.js';
 import type {
   CreateTerminalOptions,
@@ -337,11 +338,15 @@ function spawnPty(
   cols: number,
   rows: number,
 ): IPty {
-  return module.spawn(options.command, options.args, {
+  const env = terminalEnv(options.env);
+  // Resolved against the terminal's own PATH: on Windows the PTY finds no
+  // `claude.exe` under a bare `claude` (spawnTarget.ts).
+  const target = spawnTarget(options.command, options.args, env);
+  return module.spawn(target.file, target.args, {
     name: TERMINAL_TERM_NAME,
     cols,
     rows,
     cwd: options.cwd,
-    env: terminalEnv(options.env),
+    env,
   });
 }
