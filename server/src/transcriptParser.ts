@@ -126,24 +126,172 @@ export function formatToolStatus(toolName: string, input: Record<string, unknown
   return hookProvider?.formatToolStatus(toolName, input) ?? `Using ${toolName}`;
 }
 
+/** The marker the CLI writes into the transcript when the user stops a turn (Esc). */
+const INTERRUPT_MARKER = '[Request interrupted by user';
+/** Its variant for a stopped tool call. */
+const TOOL_INTERRUPT_MARKER = '[Request interrupted by user for tool use]';
+/** How the records of a command the CLI runs itself (/model, /compact) begin:
+ *  the caveat before it and its output, then the command, which names itself
+ *  first where a command sent to the model (a skill) leads with its message. */
+const LOCAL_COMMAND_PREFIXES = ['<local-command-', '<command-name>'];
+
+/** What a user record holding text, not tool results, says of the agent's turn. */
+type UserTextMeaning = 'prompt' | 'interrupt' | 'toolInterrupt' | 'none';
+
 /**
- * A user record the CLI wrote for the transcript's reader alone, with no turn
- * asked of the model: the summary a compaction leaves, and a background task's
- * notice recorded without waking the agent (a task found dead after a crash,
- * or one folded into the turn already running). It starts no turn. Read as a
- * prompt, the first two left an agent at rest marked active until its next
- * turn ended, and the third cleared the tools of the turn it landed in.
+ * Reads a user record's text. Most are prompts and start a turn. The rest were
+ * all read as prompts once, which marked the agent active with no turn to end it:
+ *
+ * - **Transcript-only** records, written for the transcript's reader with no
+ *   turn asked of the model: the summary a compaction leaves, and a background
+ *   task's notice recorded without waking the agent (a task found dead after a
+ *   crash, or one folded into the turn already running, whose tools the old
+ *   reading cleared).
+ * - **Local commands**: what the CLI runs itself (/model, /compact) is recorded
+ *   with its output and never sent as a prompt. (A `!` shell line is: the
+ *   model answers its output.)
+ * - **Interrupts**: the user's Esc ends the turn, and no hook or turn-end
+ *   record says so; this marker is the only sign.
+ *
+ * Text the user typed is a prompt whatever it looks like.
  */
-function isTranscriptOnly(record: {
-  isCompactSummary?: unknown;
-  isVisibleInTranscriptOnly?: unknown;
-  queueTranscriptOnly?: unknown;
-}): boolean {
-  return (
+function userTextMeaning(
+  record: {
+    isCompactSummary?: unknown;
+    isVisibleInTranscriptOnly?: unknown;
+    queueTranscriptOnly?: unknown;
+    origin?: { kind?: unknown } | null;
+  },
+  text: string,
+): UserTextMeaning {
+  if (
     record.isCompactSummary === true ||
     record.isVisibleInTranscriptOnly === true ||
     record.queueTranscriptOnly === true
-  );
+  ) {
+    return 'none';
+  }
+  if (record.origin?.kind === 'human') return 'prompt';
+  const start = text.trimStart();
+  if (start.startsWith(TOOL_INTERRUPT_MARKER)) return 'toolInterrupt';
+  if (start.startsWith(INTERRUPT_MARKER)) return 'interrupt';
+  if (LOCAL_COMMAND_PREFIXES.some((prefix) => start.startsWith(prefix))) return 'none';
+  return 'prompt';
+}
+
+function readUserText(
+  agentId: number,
+  agent: AgentState,
+  agents: AgentStateStore,
+  record: Parameters<typeof userTextMeaning>[0],
+  text: string,
+  waitingTimers: Map<number, ReturnType<typeof setTimeout>>,
+  permissionTimers: Map<number, ReturnType<typeof setTimeout>>,
+): void {
+  const meaning = userTextMeaning(record, text);
+  if (meaning === 'none') return;
+  if (meaning === 'prompt') {
+    // New user text prompt — new turn starting
+    cancelWaitingTimer(agentId, waitingTimers);
+    clearAgentActivity(agent, agentId, agents, permissionTimers);
+    agent.hadToolsInTurn = false;
+    agent.promptUnanswered = true;
+    return;
+  }
+  // A tool call stopped to hand the agent a prompt queued behind it: the
+  // prompt is recorded first, and its turn is the one running now.
+  if (meaning === 'toolInterrupt' && agent.promptUnanswered) return;
+  // An agent already at rest has no turn to end (and no second chime to play).
+  if (agent.turnStatus !== 'active') return;
+  cancelWaitingTimer(agentId, waitingTimers);
+  cancelPermissionTimer(agentId, permissionTimers);
+  endTurn(agentId, agent, agents, 'interrupted');
+}
+
+/** Re-sends the agent's background spawns after an `agentToolsClear`, so the
+ *  office keeps their sub-agents. toolName + runInBackground are REQUIRED:
+ *  without them the webview can't recognize the re-sent tool as a subagent
+ *  spawn and never recreates the Subtask sub-character. Tools whose agent was
+ *  promoted to its own character are skipped -- re-sending would spawn a ghost
+ *  Subtask alongside it. */
+function resendBackgroundTools(agentId: number, agent: AgentState, agents: AgentStateStore): void {
+  for (const toolId of agent.backgroundSpawns.keys()) {
+    if (hasPromotedBackgroundAgent(agentId, toolId, agents)) continue;
+    const status = agent.activeToolStatuses.get(toolId);
+    if (status) {
+      agents.broadcast({
+        type: 'agentToolStart',
+        id: agentId,
+        toolId,
+        status,
+        toolName: agent.activeToolNames.get(toolId),
+        runInBackground: true,
+        isTeammateSpawn: agent.teammateSpawnToolIds?.has(toolId) || undefined,
+      });
+    }
+  }
+}
+
+/**
+ * Ends the agent's turn: stale foreground tool state dropped, background
+ * agents kept. `completed` is the CLI's own turn-end record: where hooks flow
+ * the Stop hook already told the offices, so only the state is cleaned up, as
+ * a safety net. `interrupted` is the user's Esc, which no hook reports: it is
+ * always told, tools cleared even where the server holds none (a hook's tool
+ * lives in the offices under an id of its own).
+ */
+function endTurn(
+  agentId: number,
+  agent: AgentState,
+  agents: AgentStateStore,
+  how: 'completed' | 'interrupted',
+): void {
+  const announce = how === 'interrupted' || !agent.hookDelivered;
+  const hasForegroundTools = agent.activeToolIds.size > agent.backgroundSpawns.size;
+  if (hasForegroundTools) {
+    // Remove only non-background tool state
+    for (const toolId of agent.activeToolIds) {
+      if (agent.backgroundSpawns.has(toolId)) continue;
+      agent.activeToolIds.delete(toolId);
+      agent.activeToolStatuses.delete(toolId);
+      const toolName = agent.activeToolNames.get(toolId);
+      agent.activeToolNames.delete(toolId);
+      if (isSubagentTool(toolName)) {
+        agent.activeSubagentToolIds.delete(toolId);
+        agent.activeSubagentToolNames.delete(toolId);
+        // A foreground spawn dropped at turn end without a tool_result:
+        // stop its shadow watch too, or it lingers until sessionEnd.
+        backgroundAgentCompletedCallback?.(agentId, toolId);
+      }
+    }
+    if (announce) {
+      agents.broadcast({ type: 'agentToolsClear', id: agentId });
+    }
+    resendBackgroundTools(agentId, agent, agents);
+  } else if (agent.activeToolIds.size > 0 && agent.backgroundSpawns.size === 0) {
+    agent.activeToolIds.clear();
+    agent.activeToolStatuses.clear();
+    agent.activeToolNames.clear();
+    agent.activeSubagentToolIds.clear();
+    agent.activeSubagentToolNames.clear();
+    if (announce) {
+      agents.broadcast({ type: 'agentToolsClear', id: agentId });
+    }
+  } else if (how === 'interrupted') {
+    agents.broadcast({ type: 'agentToolsClear', id: agentId });
+    resendBackgroundTools(agentId, agent, agents);
+  }
+
+  agent.isWaiting = true;
+  agent.turnActive = false;
+  agent.permissionSent = false;
+  agent.hadToolsInTurn = false;
+  if (how === 'interrupted') agent.currentHookToolId = undefined;
+  // `completed`: skip the status where hooks already told it. The turn is
+  // over either way, so this is "Done".
+  if (announce) {
+    agents.setAgentStatus(agentId, { active: false, awaitingInput: false });
+  }
 }
 
 export function processTranscriptLine(
@@ -203,6 +351,7 @@ export function processTranscriptLine(
     // Resilient content extraction: support both record.message.content and record.content
     // Claude Code may change the JSONL structure across versions
     const assistantContent = record.message?.content ?? record.content;
+    if (record.type === 'assistant') agent.promptUnanswered = false;
 
     if (record.type === 'assistant' && Array.isArray(assistantContent)) {
       const blocks = assistantContent as Array<{
@@ -465,17 +614,14 @@ export function processTranscriptLine(
           if (agent.activeToolIds.size === 0) {
             agent.hadToolsInTurn = false;
           }
-        } else if (!isTranscriptOnly(record)) {
-          // New user text prompt — new turn starting
-          cancelWaitingTimer(agentId, waitingTimers);
-          clearAgentActivity(agent, agentId, agents, permissionTimers);
-          agent.hadToolsInTurn = false;
+        } else {
+          const text = (content as Array<{ type?: unknown; text?: unknown }>)
+            .map((b) => (b?.type === 'text' && typeof b.text === 'string' ? b.text : ''))
+            .join('');
+          readUserText(agentId, agent, agents, record, text, waitingTimers, permissionTimers);
         }
-      } else if (typeof content === 'string' && content.trim() && !isTranscriptOnly(record)) {
-        // New user text prompt — new turn starting
-        cancelWaitingTimer(agentId, waitingTimers);
-        clearAgentActivity(agent, agentId, agents, permissionTimers);
-        agent.hadToolsInTurn = false;
+      } else if (typeof content === 'string' && content.trim()) {
+        readUserText(agentId, agent, agents, record, content, waitingTimers, permissionTimers);
       }
     } else if (spawnNotices) {
       // Background agents finished. A notice names them by spawn tool id, by
@@ -493,70 +639,7 @@ export function processTranscriptLine(
     } else if (record.type === 'system' && record.subtype === 'turn_duration') {
       cancelWaitingTimer(agentId, waitingTimers);
       cancelPermissionTimer(agentId, permissionTimers);
-
-      // Definitive turn-end: clean up any stale tool state, but preserve background agents.
-      // When hooks are active, the Stop hook already handled the status change,
-      // but we still perform state cleanup here as a safety net.
-      const hasForegroundTools = agent.activeToolIds.size > agent.backgroundSpawns.size;
-      if (hasForegroundTools) {
-        // Remove only non-background tool state
-        for (const toolId of agent.activeToolIds) {
-          if (agent.backgroundSpawns.has(toolId)) continue;
-          agent.activeToolIds.delete(toolId);
-          agent.activeToolStatuses.delete(toolId);
-          const toolName = agent.activeToolNames.get(toolId);
-          agent.activeToolNames.delete(toolId);
-          if (isSubagentTool(toolName)) {
-            agent.activeSubagentToolIds.delete(toolId);
-            agent.activeSubagentToolNames.delete(toolId);
-            // A foreground spawn dropped at turn end without a tool_result:
-            // stop its shadow watch too, or it lingers until sessionEnd.
-            backgroundAgentCompletedCallback?.(agentId, toolId);
-          }
-        }
-        if (!agent.hookDelivered) {
-          agents.broadcast({ type: 'agentToolsClear', id: agentId });
-        }
-        // Re-send background agent tools so webview keeps their sub-agents alive.
-        // toolName + runInBackground are REQUIRED: without them the webview can't
-        // recognize the re-sent tool as a subagent spawn and never recreates the
-        // Subtask sub-character. Skip tools whose agent was promoted to its own
-        // character -- re-sending would spawn a ghost Subtask alongside it.
-        for (const toolId of agent.backgroundSpawns.keys()) {
-          if (hasPromotedBackgroundAgent(agentId, toolId, agents)) continue;
-          const status = agent.activeToolStatuses.get(toolId);
-          if (status) {
-            agents.broadcast({
-              type: 'agentToolStart',
-              id: agentId,
-              toolId,
-              status,
-              toolName: agent.activeToolNames.get(toolId),
-              runInBackground: true,
-              isTeammateSpawn: agent.teammateSpawnToolIds?.has(toolId) || undefined,
-            });
-          }
-        }
-      } else if (agent.activeToolIds.size > 0 && agent.backgroundSpawns.size === 0) {
-        agent.activeToolIds.clear();
-        agent.activeToolStatuses.clear();
-        agent.activeToolNames.clear();
-        agent.activeSubagentToolIds.clear();
-        agent.activeSubagentToolNames.clear();
-        if (!agent.hookDelivered) {
-          agents.broadcast({ type: 'agentToolsClear', id: agentId });
-        }
-      }
-
-      agent.isWaiting = true;
-      agent.turnActive = false;
-      agent.permissionSent = false;
-      agent.hadToolsInTurn = false;
-      // Skip status post when hooks already handled it
-      if (!agent.hookDelivered) {
-        // turn_duration = the turn completed, so this is "Done".
-        agents.setAgentStatus(agentId, { active: false, awaitingInput: false });
-      }
+      endTurn(agentId, agent, agents, 'completed');
     } else if (record.type && !agent.seenUnknownRecordTypes.has(record.type)) {
       // Log first occurrence of unrecognized record types to help diagnose issues
       // where Claude Code changes JSONL format. Known types we intentionally skip:
