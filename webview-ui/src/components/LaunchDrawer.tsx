@@ -23,7 +23,8 @@ interface LaunchDrawerProps {
   onSelect: (directory: Directory, palette?: number, worktree?: boolean) => void;
   /** Open the Directory modal empty (the pinned `+ Directory` row). */
   onAddDirectory: () => void;
-  /** Open the Directory modal pre-filled with this entry (user-defined rows). */
+  /** Open the Directory modal on this entry: all of a user-defined one, a
+   *  host row's default characters. */
   onEditDirectory: (directory: Directory) => void;
   /** The character picked from the roster, when the drawer is asking where
    *  to launch it: its heading is pinned above `+ Directory`, and rows show
@@ -49,17 +50,18 @@ export interface RosterPick {
  * alphabetical) and already deduped: the union is built host-side, so every
  * office shows the same list in the same order.
  *
- * Only user-defined rows are editable — host-contributed rows (VS Code's
- * workspace folders, standalone's start directory) are the host's to define,
- * so they carry a badge and no pencil. A row that is a git repo (host rows
- * too) has the worktree button: an agent launched into a new Worktree. The badge is aria-hidden so a
- * row's accessible name stays the bare Directory name.
+ * Host-contributed rows (VS Code's workspace folders, standalone's start
+ * directory) are the host's to define: they carry a badge before their name,
+ * and their pencil opens only their default characters, where a user-defined
+ * row's opens all of it. A row that is a git repo (host rows too) has the
+ * worktree button: an agent launched into a new Worktree. The badge is
+ * aria-hidden so a row's accessible name stays the bare Directory name.
  *
  * A row is the main button (launch in the Directory's order) and its
  * default characters' mug shots (each launches as that character; the "..."
  * silhouette shows them all; the gaps launch in order, like the main button —
- * DirectoryCharacterStrip). A row's buttons (the pencil, on user rows) are
- * not part of the row at all: hovering the row shows them as a small stack
+ * DirectoryCharacterStrip). A row's buttons (the pencil, the worktree
+ * button) are not part of the row at all: hovering the row shows them as a small stack
  * outside the drawer, hanging off its right border level with the row. Where
  * there is no hover a hovered stack is hidden (`pointer-coarse:`, which follows
  * the device, not the viewport) and a long press on the row reveals its stack
@@ -224,12 +226,20 @@ export function LaunchDrawer({
 /** What each of a row's buttons looks like and is called. */
 const ROW_BUTTON_LOOKS: Record<
   RowButtonId,
-  { icon: PixelIconName; title: string; label: (directory: Directory) => string }
+  {
+    icon: PixelIconName;
+    title: (directory: Directory) => string;
+    label: (directory: Directory) => string;
+  }
 > = {
-  edit: { icon: 'pencil', title: 'Edit directory', label: (d) => `Edit ${d.name}` },
+  edit: {
+    icon: 'pencil',
+    title: (d) => (d.source === 'host' ? 'Choose default characters' : 'Edit directory'),
+    label: (d) => `Edit ${d.name}`,
+  },
   worktree: {
     icon: 'worktree',
-    title: 'Launch in a new worktree',
+    title: () => 'Launch in a new worktree',
     label: (d) => `New worktree in ${d.name}`,
   },
 };
@@ -248,7 +258,7 @@ function RowButton({
     <button
       onClick={() => onPress(id, directory)}
       aria-label={look.label(directory)}
-      title={look.title}
+      title={look.title(directory)}
       className="flex items-center px-8 bg-bg border-2 border-border rounded-none shadow-pixel cursor-pointer leading-none text-text-muted hover:text-text"
     >
       <PixelIcon name={look.icon} />
@@ -310,10 +320,7 @@ function DirectoryRow({
       }}
     >
       <DropdownItem onClick={() => launch()} className="flex-1 min-w-0 text-base">
-        <span className="flex items-center justify-between gap-10">
-          <span className="overflow-hidden text-ellipsis" title={directory.path}>
-            {directory.name}
-          </span>
+        <span className="flex items-center gap-8">
           {directory.source === 'host' && (
             <span
               aria-hidden="true"
@@ -322,6 +329,9 @@ function DirectoryRow({
               host
             </span>
           )}
+          <span className="overflow-hidden text-ellipsis" title={directory.path}>
+            {directory.name}
+          </span>
         </span>
       </DropdownItem>
       {hasCharacters && (

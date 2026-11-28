@@ -71,6 +71,20 @@ export interface UserDirectory {
   worktreeBranchPrefix?: string;
 }
 
+/**
+ * A host Directory's default characters, as persisted: the one thing of a host
+ * row the user sets (its name and path are the host's). Kept by path, apart
+ * from `directories`, so the row stays a host row; stored only while it has
+ * characters.
+ */
+export interface HostDirectoryDefaults {
+  path: string;
+  /** Default characters (palette indices), highest priority first. */
+  characters: number[];
+  /** Absent = 'priority'. */
+  characterOrder?: DirectoryCharacterOrder;
+}
+
 export interface PixelAgentsConfig {
   vscode: AdapterSettings;
   standalone: AdapterSettings;
@@ -86,6 +100,9 @@ export interface PixelAgentsConfig {
   /** User-defined Directories. Machine-wide by decision: a Directory defined
    *  from the phone shows up in VS Code and vice versa. */
   directories: UserDirectory[];
+  /** The default characters of host Directories (the start directory, a
+   *  workspace folder), by path. Absent = none. */
+  hostDirectoryDefaults?: HostDirectoryDefaults[];
   /** Characters launched most recently, most recent first (profile indices).
    *  Machine-wide like the profiles themselves, so every office's roster
    *  agrees. See recentCharacters.ts. */
@@ -213,6 +230,35 @@ export function withDirectoryCharacters(
 }
 
 /**
+ * A host Directory's default characters as stored, from a loose object: its
+ * path and the characters that pass `withDirectoryCharacters`, or undefined
+ * when there are none to store.
+ */
+export function hostDirectoryDefaults(
+  dirPath: string,
+  raw: { characters?: unknown; characterOrder?: unknown },
+): HostDirectoryDefaults | undefined {
+  const { characters, characterOrder } = withDirectoryCharacters({ name: '', path: dirPath }, raw);
+  if (!characters) return undefined;
+  return { path: dirPath, characters, ...(characterOrder ? { characterOrder } : {}) };
+}
+
+/** The stored host Directory defaults, from a loose value: entries with no
+ *  path or no characters are dropped, and with none left the field is absent. */
+function hostDirectoryDefaultsOf(raw: unknown): Pick<PixelAgentsConfig, 'hostDirectoryDefaults'> {
+  if (!Array.isArray(raw)) return {};
+  const out: HostDirectoryDefaults[] = [];
+  for (const entry of raw) {
+    if (!entry || typeof entry !== 'object') continue;
+    const dirPath = (entry as { path?: unknown }).path;
+    if (typeof dirPath !== 'string' || dirPath.length === 0) continue;
+    const defaults = hostDirectoryDefaults(dirPath, entry);
+    if (defaults) out.push(defaults);
+  }
+  return out.length > 0 ? { hostDirectoryDefaults: out } : {};
+}
+
+/**
  * `entry` with the Worktree settings in `raw` (a loose object), stored only
  * when they differ from the defaults: base `head`, no branch prefix. The
  * prefix is trimmed; whether git accepts it is the saver's check.
@@ -311,6 +357,7 @@ export function readConfig(): PixelAgentsConfig {
         ? { officeMcpConsent: parsed.officeMcpConsent }
         : {}),
       ...(parsed.officeMcpReadOnly === true ? { officeMcpReadOnly: true } : {}),
+      ...hostDirectoryDefaultsOf(parsed.hostDirectoryDefaults),
     };
   } catch (err) {
     console.error('[Pixel Agents] Failed to read config file:', err);

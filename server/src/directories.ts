@@ -22,6 +22,8 @@ import * as path from 'path';
 import type { StateAdapter } from '../../core/src/adapter.js';
 import type { Directory } from '../../core/src/messages.js';
 import {
+  type HostDirectoryDefaults,
+  hostDirectoryDefaults,
   readConfig,
   type UserDirectory,
   withDirectoryCharacters,
@@ -100,13 +102,17 @@ export function validateDirectoryPath(raw: string): DirectorySaveResult {
  * user's name shadows the host's for the same location). Host rows lead the
  * list — "where this window already is" beats the user's own bookmarks — and
  * each group is ordered alphabetically by name.
+ *
+ * A host row's name and path are the host's; the one setting it has is its
+ * default characters (`hostDefaults`, by path). Its Worktrees take the defaults.
  */
 export function buildDirectoryUnion(
   userDirectories: UserDirectory[],
   hostDirectories: HostDirectoryEntry[],
+  hostDefaults: readonly HostDirectoryDefaults[] = [],
 ): Directory[] {
   // Insertion order is irrelevant here: the result is sorted below.
-  const rows = [...unionByPath(userDirectories, hostDirectories).values()];
+  const rows = [...unionByPath(userDirectories, hostDirectories, hostDefaults).values()];
   return rows
     .map((d) => ({ ...d, ...repoFacts(d.path) }))
     .sort((a, b) => {
@@ -126,14 +132,25 @@ function userDirectory(user: UserDirectory): Directory {
 function unionByPath(
   userDirectories: UserDirectory[],
   hostDirectories: HostDirectoryEntry[],
+  hostDefaults: readonly HostDirectoryDefaults[] = [],
 ): Map<string, Omit<Directory, 'isRepo' | 'hasOrigin'>> {
+  const defaultsByPath = new Map(
+    hostDefaults.map((entry) => [normalizeDirectoryPath(entry.path), entry]),
+  );
   const byPath = new Map<string, Omit<Directory, 'isRepo' | 'hasOrigin'>>();
   for (const host of hostDirectories) {
-    // A host row has no settings of its own: its Worktrees take the defaults.
-    byPath.set(normalizeDirectoryPath(host.path), {
+    const key = normalizeDirectoryPath(host.path);
+    const defaults = defaultsByPath.get(key);
+    byPath.set(key, {
       name: host.name,
       path: host.path,
       source: 'host',
+      ...(defaults
+        ? {
+            characters: defaults.characters,
+            ...(defaults.characterOrder ? { characterOrder: defaults.characterOrder } : {}),
+          }
+        : {}),
     });
   }
   // User entries are applied second, so they overwrite a host entry at the same
@@ -155,7 +172,37 @@ function repoFacts(directoryPath: string): Pick<Directory, 'isRepo' | 'hasOrigin
 
 /** The union for this host, read fresh from the shared config. */
 export function listDirectories(hostDirectories: HostDirectoryEntry[]): Directory[] {
-  return buildDirectoryUnion(readConfig().directories, hostDirectories);
+  const cfg = readConfig();
+  return buildDirectoryUnion(cfg.directories, hostDirectories, cfg.hostDirectoryDefaults);
+}
+
+/** The host row at `rawPath` in this host's union: a host Directory no
+ *  user-defined one shadows. */
+function hostRowAt(rawPath: string, hostDirectories: HostDirectoryEntry[]): Directory | undefined {
+  const key = normalizeDirectoryPath(rawPath);
+  return listDirectories(hostDirectories).find(
+    (directory) => directory.source === 'host' && normalizeDirectoryPath(directory.path) === key,
+  );
+}
+
+/**
+ * Set a host Directory's default characters, the one thing of a host row the
+ * user sets: an empty list forgets them. Returns whether the write succeeded.
+ */
+export function saveHostDirectoryCharacters(
+  hostPath: string,
+  input: { characters?: unknown; characterOrder?: unknown },
+): boolean {
+  const cfg = readConfig();
+  const key = normalizeDirectoryPath(hostPath);
+  const rest = (cfg.hostDirectoryDefaults ?? []).filter(
+    (entry) => normalizeDirectoryPath(entry.path) !== key,
+  );
+  const stored = hostDirectoryDefaults(hostPath, input);
+  const next = stored ? [...rest, stored] : rest;
+  if (next.length > 0) cfg.hostDirectoryDefaults = next;
+  else delete cfg.hostDirectoryDefaults;
+  return writeConfig(cfg);
 }
 
 /** The adapter setting behind Settings → Show host Directories (off by default). */
@@ -300,8 +347,9 @@ export function userDirectoryDefaults(): Array<{
 /**
  * Set user-defined Directories' default characters (palette indices), each
  * keeping its pick order and every other setting, in ONE config write. A path
- * that names no user-defined Directory is skipped (a host Directory has no
- * defaults of its own). Returns whether the write succeeded.
+ * that names no user-defined Directory is skipped (a host Directory's
+ * defaults are set in the office: saveHostDirectoryCharacters). Returns
+ * whether the write succeeded.
  */
 export function setDirectoryCharacters(
   writes: ReadonlyArray<{ path: string; characters: readonly number[] }>,
@@ -374,10 +422,32 @@ export function handleDirectoryClientMessage(
   switch (msg.type) {
     case 'saveDirectory': {
       const submittedPath = typeof msg.path === 'string' ? msg.path : '';
+      const previousPath = typeof msg.previousPath === 'string' ? msg.previousPath : undefined;
+      // An edit of a host row: its name and path are the host's, so only its
+      // default characters are taken, whatever else was sent. It stays a host
+      // row (a user-defined Directory at its path is made with an add).
+      const hostRow =
+        previousPath === undefined ? undefined : hostRowAt(previousPath, deps.hostDirectories());
+      if (hostRow) {
+        if (!saveHostDirectoryCharacters(hostRow.path, msg)) {
+          deps.reply({
+            type: 'directoryRejected',
+            path: submittedPath,
+            reason: DIRECTORY_WRITE_FAILED_REASON,
+          });
+          return true;
+        }
+        broadcastDirectories(deps);
+        deps.reply({
+          type: 'directorySaved',
+          directory: hostRowAt(hostRow.path, deps.hostDirectories()) ?? hostRow,
+        });
+        return true;
+      }
       const result = saveUserDirectory({
         name: typeof msg.name === 'string' ? msg.name : '',
         path: submittedPath,
-        previousPath: typeof msg.previousPath === 'string' ? msg.previousPath : undefined,
+        previousPath,
         characters: msg.characters,
         characterOrder: msg.characterOrder,
         worktreeBase: msg.worktreeBase,
