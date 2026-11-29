@@ -55,6 +55,7 @@ import {
 import type { ColorValue } from '../../../core/src/schemas.js';
 import { areaLabelsText, findArea, floorPatternCount, furnitureState } from './layoutView.js';
 import type { OfficeAssets } from './officeOperations.js';
+import { refuse, runOps } from './opBatch.js';
 
 // ── Input ────────────────────────────────────────────────────
 
@@ -256,13 +257,6 @@ export type LayoutEditResult =
     }
   | { ok: false; index: number; reason: string };
 
-/** A refusal of the op being applied. */
-class OpRefused extends Error {}
-
-function refuse(reason: string): never {
-  throw new OpRefused(reason);
-}
-
 const SIDES: ReadonlyArray<readonly ['top' | 'bottom' | 'left' | 'right', ExpandDirection]> = [
   ['top', 'up'],
   ['bottom', 'down'],
@@ -283,26 +277,21 @@ export function applyLayoutOps(start: LayoutEditStart, ops: readonly LayoutOp[])
     notes.push(`op ${index} (${op.op}): ${text}`);
   };
 
-  for (let index = 0; index < ops.length; index++) {
-    const op = ops[index];
-    try {
-      const step = applyOp(start, layout, mappings, op, (text) => note(index, op, text));
-      layout = step.layout;
-      mappings = step.mappings;
-      if (step.placed) placed.push({ op: index, ...step.placed });
-      if (step.shift) {
-        shift.col += step.shift.col;
-        shift.row += step.shift.row;
-      }
-      if (!origin && step.at) origin = { ...step.at };
-      else if (origin && step.shift) {
-        origin = { col: origin.col + step.shift.col, row: origin.row + step.shift.row };
-      }
-    } catch (err) {
-      if (err instanceof OpRefused) return { ok: false, index, reason: err.message };
-      throw err;
+  const refused = runOps(ops, (op, index) => {
+    const step = applyOp(start, layout, mappings, op, (text) => note(index, op, text));
+    layout = step.layout;
+    mappings = step.mappings;
+    if (step.placed) placed.push({ op: index, ...step.placed });
+    if (step.shift) {
+      shift.col += step.shift.col;
+      shift.row += step.shift.row;
     }
-  }
+    if (!origin && step.at) origin = { ...step.at };
+    else if (origin && step.shift) {
+      origin = { col: origin.col + step.shift.col, row: origin.row + step.shift.row };
+    }
+  });
+  if (refused) return refused;
 
   return {
     ok: true,
