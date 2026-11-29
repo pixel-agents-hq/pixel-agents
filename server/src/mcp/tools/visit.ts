@@ -40,6 +40,7 @@ export const visit = defineTool({
       .optional()
       .describe("Wait there until the agent's next turn instead of wandering off after a while."),
   },
+  group: 'agents',
   changes: true,
   uses: ['agents', 'visits'],
   run: (args, { caller, office, target }) => {

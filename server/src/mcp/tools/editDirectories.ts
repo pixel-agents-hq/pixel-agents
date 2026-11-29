@@ -31,6 +31,7 @@ export const editDirectories = defineTool({
       .max(MAX_DIRECTORY_OPS)
       .describe('Applied in order, all or none.'),
   },
+  group: 'directories',
   changes: true,
   uses: ['directories'],
   run: ({ ops }, { office }) => {

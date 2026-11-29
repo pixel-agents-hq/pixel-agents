@@ -184,7 +184,8 @@ export interface ChoiceOption<T extends string> {
 }
 
 /**
- * One of a small set of options, shown side by side, the chosen one lit. A
+ * One of a small set of options, shown side by side, the chosen one lit
+ * (none lit when `value` is null: a setting none of the options describes). A
  * `radiogroup` named by the row; each option a `radio` named by its label.
  */
 export function ChoiceRow<T extends string>({
@@ -196,7 +197,7 @@ export function ChoiceRow<T extends string>({
 }: {
   name: string;
   description: ReactNode;
-  value: T;
+  value: T | null;
   options: ReadonlyArray<ChoiceOption<T>>;
   onChange: (value: T) => void;
 }) {

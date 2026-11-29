@@ -1,6 +1,10 @@
 import { useSyncExternalStore } from 'react';
 
-import type { OfficeMcpChoice } from '../../../core/src/messages.js';
+import type {
+  OfficeMcpChoice,
+  OfficeMcpToolGroupId,
+  OfficeMcpToolLevel,
+} from '../../../core/src/messages.js';
 import { transport } from '../transport/index.js';
 import {
   dismissOfficeMcpAsk,
@@ -17,7 +21,12 @@ export interface OfficeMcpControls extends OfficeMcpEntry {
   dismiss: () => void;
   /** Settings: on (the switch is the consent) or off (revokes every agent's access). */
   setEnabled: (enabled: boolean) => void;
-  setReadOnly: (readOnly: boolean) => void;
+  /** Settings: one tool group's level; applies at once to running agents. */
+  setToolGroup: (group: OfficeMcpToolGroupId, level: OfficeMcpToolLevel) => void;
+  /** Settings → Set all: every tool group at one level. */
+  setAllToolGroups: (level: OfficeMcpToolLevel) => void;
+  /** Settings: one tool on or off by hand, inside its group. */
+  setTool: (tool: string, on: boolean) => void;
 }
 
 /** The Pixel Office MCP's state and the messages that change it (officeMcpStore.ts). */
@@ -31,6 +40,8 @@ export function useOfficeMcp(): OfficeMcpControls {
     },
     dismiss: dismissOfficeMcpAsk,
     setEnabled: (enabled) => transport.send({ type: 'setOfficeMcpEnabled', enabled }),
-    setReadOnly: (readOnly) => transport.send({ type: 'setOfficeMcpReadOnly', readOnly }),
+    setToolGroup: (group, level) => transport.send({ type: 'setOfficeMcpToolGroup', group, level }),
+    setAllToolGroups: (level) => transport.send({ type: 'setAllOfficeMcpToolGroups', level }),
+    setTool: (tool, on) => transport.send({ type: 'setOfficeMcpTool', tool, on }),
   };
 }

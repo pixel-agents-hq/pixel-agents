@@ -8,7 +8,7 @@ import {
   claudeScenario,
   waitForClaudeHookSetup,
 } from '../../helpers/mock-claude';
-import { clickAddAgent } from '../../helpers/webview';
+import { clickAddAgent, closeSettings, openSettings, settingsRow } from '../../helpers/webview';
 
 /**
  * The Pixel Office MCP's whole loop in a browser: the user allows it in the
@@ -160,5 +160,128 @@ test.describe('Standalone / Pixel Office MCP', () => {
 
     // And the text reached the helper's terminal, tagged with who sent it.
     await expect(helperTerminal).toContainText(`agent 1] ${text}`, { timeout: 15_000 });
+  });
+});
+
+test.describe('Standalone / Pixel Office MCP tool groups', () => {
+  test.skip(process.platform === 'win32', 'PTY spawn of the .cmd mock shim is untested on Windows');
+  // The MCP allowed long ago: no Intro step, Settings shows its groups.
+  test.use({
+    standaloneOptions: { mockClaude: true, seedConfig: { officeMcpConsent: 'granted' } },
+  });
+
+  test("a tool group set to Off in Settings is refused to an agent's call, while the other groups still answer @area:standalone", async ({
+    page,
+    standalone,
+  }) => {
+    test.setTimeout(90_000);
+    const mcpPage = await openSettings(page, 'pixel-office-mcp');
+    const layout = settingsRow(mcpPage, 'Layout');
+    await expect(layout).toContainText('edit the layout');
+    const off = layout.getByRole('radio', { name: 'Off', exact: true });
+    await expect(layout.getByRole('radio', { name: 'Full', exact: true })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    await off.click();
+    // The control follows the server's status, not the click.
+    await expect(off).toHaveAttribute('aria-checked', 'true');
+    // Set all reads no one level now.
+    await expect(settingsRow(mcpPage, 'Set all').getByRole('radio', { checked: true })).toHaveCount(
+      0,
+    );
+    await closeSettings(page);
+
+    await arrangeNextClaudeInvocation(
+      standalone.tmpHome,
+      claudeScenario('office mcp tool groups')
+        .at(1_000)
+        .callOfficeMcp('get_layout', {})
+        .at(2_000)
+        .callOfficeMcp('list_agents', {})
+        .holdOpenFor(60_000)
+        .build(),
+    );
+    await clickAddAgent(page);
+    const card = page.getByTitle('Agent 1', { exact: true });
+    await expect(card).toBeVisible({ timeout: 15_000 });
+    await card.click();
+    const terminal = page.locator('.xterm:visible');
+    await expect(terminal).toContainText('get_layout → error: get_layout is turned off', {
+      timeout: 15_000,
+    });
+    await expect(terminal).toContainText('list_agents → ok', { timeout: 15_000 });
+  });
+  test("a tool switched off by hand inside its group makes the group read Custom and is refused to an agent's call, while its neighbours answer @area:standalone", async ({
+    page,
+    standalone,
+  }) => {
+    test.setTimeout(90_000);
+    const mcpPage = await openSettings(page, 'pixel-office-mcp');
+    const agents = settingsRow(mcpPage, 'Agents');
+    const tools = agents.getByRole('group', { name: 'Agents tools' });
+    await expect(tools).toHaveCount(0);
+    // Tools sits on the levels' own line, at its right end.
+    const toolsButton = agents.getByRole('button', { name: 'Tools' });
+    const [levels, toolsBox, rowBox] = await Promise.all([
+      agents.getByRole('radiogroup', { name: 'Agents' }).boundingBox(),
+      toolsButton.boundingBox(),
+      agents.boundingBox(),
+    ]);
+    expect(
+      Math.abs(levels!.y + levels!.height / 2 - (toolsBox!.y + toolsBox!.height / 2)),
+    ).toBeLessThan(4);
+    expect(toolsBox!.x).toBeGreaterThan(levels!.x + levels!.width);
+    expect(rowBox!.x + rowBox!.width - (toolsBox!.x + toolsBox!.width)).toBeLessThan(24);
+    await toolsButton.click();
+    // Each tool with whether it reads or changes, and its own switch.
+    const listAgents = tools.getByRole('switch', { name: 'List agents' });
+    await expect(listAgents).toHaveAttribute('aria-checked', 'true');
+    await expect(
+      tools.locator('[data-testid="settings-tool"][data-name="list_agents"]'),
+    ).toContainText('Reads');
+    await expect(
+      tools.locator('[data-testid="settings-tool"][data-name="launch_agent"]'),
+    ).toContainText('Changes');
+
+    await listAgents.click();
+    await expect(listAgents).toHaveAttribute('aria-checked', 'false');
+    const custom = agents.getByRole('radio', { name: 'Custom', exact: true });
+    await expect(custom).toHaveAttribute('aria-checked', 'true');
+    await expect(agents.getByRole('radio', { name: 'Full', exact: true })).toHaveAttribute(
+      'aria-checked',
+      'false',
+    );
+    await closeSettings(page);
+
+    await arrangeNextClaudeInvocation(
+      standalone.tmpHome,
+      claudeScenario('office mcp tool by hand')
+        .at(1_000)
+        .callOfficeMcp('list_agents', {})
+        .at(2_000)
+        .callOfficeMcp('read_agent_terminal', {})
+        .holdOpenFor(60_000)
+        .build(),
+    );
+    await clickAddAgent(page);
+    const card = page.getByTitle('Agent 1', { exact: true });
+    await expect(card).toBeVisible({ timeout: 15_000 });
+    await card.click();
+    const terminal = page.locator('.xterm:visible');
+    await expect(terminal).toContainText('list_agents → error: list_agents is turned off', {
+      timeout: 15_000,
+    });
+    await expect(terminal).toContainText('read_agent_terminal → ok', { timeout: 15_000 });
+
+    // Choosing a level on the Custom group clears the hand switch.
+    const again = await openSettings(page, 'pixel-office-mcp');
+    const agentsAgain = settingsRow(again, 'Agents');
+    await agentsAgain.getByRole('radio', { name: 'Full', exact: true }).click();
+    await expect(agentsAgain.getByRole('radio', { name: 'Full', exact: true })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    await expect(agentsAgain.getByRole('radio', { name: 'Custom', exact: true })).toHaveCount(0);
   });
 });

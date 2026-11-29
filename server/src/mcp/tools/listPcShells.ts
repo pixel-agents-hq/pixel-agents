@@ -11,6 +11,7 @@ export const listPcShells = defineTool({
     '`pcs`: every piece of the layout that opens one — its `furniture_uid`, its Area, the Directories a new ' +
     'shell there may open in, and its live `shell_id` if it has one. Open one with open_pc_shell.',
   input: {},
+  group: 'shells',
   changes: false,
   uses: ['shells'],
   run: async (_args, { office }) => {

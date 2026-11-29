@@ -13,7 +13,9 @@
  *
  * Stateless: every request is authenticated afresh and served by a fresh MCP
  * server bound to its caller, so a revoked token is refused on its very next
- * call and the read-only setting is read per call.
+ * call, and the tool settings (toolGroups.ts) are read per request: an agent is
+ * offered only the tools that are on, and a call to one that is off (an older
+ * list) is refused with the reason.
  */
 
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -26,21 +28,25 @@ import * as os from 'os';
 import * as path from 'path';
 import { z } from 'zod';
 
-import type { OfficeMcpConsentRequest, OfficeMcpStatus } from '../../../core/src/messages.js';
+import { isRecord } from '../../../core/src/isRecord.js';
+import type {
+  OfficeMcpConsentRequest,
+  OfficeMcpStatus,
+  OfficeMcpToolGroup,
+} from '../../../core/src/messages.js';
 import type { HookProvider } from '../../../core/src/provider.js';
 import type { AgentStateStore } from '../agentStateStore.js';
 import {
   getOfficeMcpConsent,
-  getOfficeMcpReadOnly,
+  getOfficeMcpTools,
   type OfficeMcpConsentAnswer,
   setOfficeMcpConsent,
-  setOfficeMcpReadOnly,
+  updateOfficeMcpTools,
 } from '../configPersistence.js';
 import {
   OFFICE_MCP_CONFIG_DIR,
   OFFICE_MCP_MAX_BODY_SIZE,
   OFFICE_MCP_PATH,
-  OFFICE_MCP_READ_ONLY_REASON,
   OFFICE_MCP_SERVER_NAME,
   OFFICE_MCP_TOKEN_BYTES,
   PIXEL_AGENTS_DIR,
@@ -50,6 +56,18 @@ import { tutorialMcpInstructions } from '../tutorial/tutorialCopy.js';
 import { OFFICE_MCP_DISCLOSURE, OFFICE_MCP_HEADLINE, OFFICE_MCP_SUMMARY } from './consentCopy.js';
 import type { OfficeCapabilities, OfficeOperations } from './officeOperations.js';
 import type { OfficeTool, ToolContext } from './tool.js';
+import {
+  groupStatusLevel,
+  TOOL_GROUP_COPY,
+  TOOL_GROUPS,
+  type ToolGroup,
+  type ToolLevel,
+  toolOffReason,
+  toolOn,
+  type ToolSettings,
+  withHandSwitch,
+  withLevels,
+} from './toolGroups.js';
 import { OFFICE_TOOLS } from './tools/index.js';
 
 /** What a launch path needs from the MCP: an agent's config file, and taking
@@ -106,7 +124,13 @@ interface Grant {
 export class OfficeMcp implements AgentMcpAccess {
   private readonly office: OfficeOperations;
   private readonly provider: Pick<HookProvider, 'mcpConfigFile' | 'skills'>;
+  /** The tools this office serves. */
   private readonly tools: readonly OfficeTool[];
+  /** Every tool, served here or not (VS Code serves no PC shell tool): a
+   *  level clears the hand switches of its group's tools on every surface. */
+  private readonly allTools: readonly OfficeTool[];
+  /** `tools` by name (names are unique: the MCP SDK refuses duplicates). */
+  private readonly toolByName: ReadonlyMap<string, OfficeTool>;
   private readonly agentOfToken = new Map<string, number>();
   private readonly grants = new Map<number, Grant>();
   /** This server's own folder of config files: `<pid>-<random>`, so another
@@ -118,7 +142,9 @@ export class OfficeMcp implements AgentMcpAccess {
   constructor(options: OfficeMcpOptions) {
     this.office = options.office;
     this.provider = options.provider;
-    this.tools = toolsFor(options.office, options.tools ?? OFFICE_TOOLS);
+    this.allTools = options.tools ?? OFFICE_TOOLS;
+    this.tools = toolsFor(options.office, this.allTools);
+    this.toolByName = new Map(this.tools.map((tool) => [tool.name, tool]));
     const root = path.join(os.homedir(), PIXEL_AGENTS_DIR, OFFICE_MCP_CONFIG_DIR);
     pruneDeadServerDirs(root);
     this.configDir = path.join(root, `${process.pid}-${crypto.randomBytes(4).toString('hex')}`);
@@ -217,15 +243,38 @@ export class OfficeMcp implements AgentMcpAccess {
 
   // ── Consent + settings (docs/adr/0001: each answer is an absolute state) ──
 
-  /** The settings as recorded, for privileged offices. */
+  /** The settings as recorded, for privileged offices: the consent, and each
+   *  tool group this office offers with its level and its tools. */
   statusMessage(): OfficeMcpStatus {
     return {
       type: 'officeMcpStatus',
       consent: getOfficeMcpConsent(),
-      readOnly: getOfficeMcpReadOnly(),
+      toolGroups: this.toolGroups(getOfficeMcpTools()),
       headline: OFFICE_MCP_HEADLINE,
       disclosure: OFFICE_MCP_DISCLOSURE,
     };
+  }
+
+  /** The groups that hold at least one tool this office serves (VS Code: no
+   *  PC shells), in Settings' order. */
+  private toolGroups(settings: ToolSettings): OfficeMcpToolGroup[] {
+    return TOOL_GROUPS.flatMap((group) => {
+      const tools = this.tools.filter((tool) => tool.group === group);
+      if (tools.length === 0) return [];
+      return [
+        {
+          id: group,
+          ...TOOL_GROUP_COPY[group],
+          level: groupStatusLevel(settings, group, tools),
+          tools: tools.map((tool) => ({
+            name: tool.name,
+            title: tool.title,
+            changes: tool.changes,
+            on: toolOn(tool, settings),
+          })),
+        },
+      ];
+    });
   }
 
   /** The Intro's ask, or null once answered. Privileged offices only: the
@@ -253,10 +302,31 @@ export class OfficeMcp implements AgentMcpAccess {
     return this.statusMessage();
   }
 
-  /** Read-only on or off; read per call, so it applies to running agents at once. */
-  setReadOnly(readOnly: boolean): OfficeMcpStatus {
-    setOfficeMcpReadOnly(readOnly);
+  /** Set some tool groups' levels (one group, or every group for Set all),
+   *  clearing their tools' hand switches. Read per request, so it applies to
+   *  running agents at once. */
+  setToolLevels(groups: readonly ToolGroup[], level: ToolLevel): OfficeMcpStatus {
+    updateOfficeMcpTools((current) => withLevels(current, groups, level, this.allTools));
     return this.statusMessage();
+  }
+
+  /** Switch one tool on or off by hand, or null (nothing written) for a name
+   *  that is no setting here: `tutorial`, or a tool this office doesn't serve. */
+  setToolByHand(name: string, on: boolean): OfficeMcpStatus | null {
+    const tool = this.toolByName.get(name);
+    if (!tool || tool.group === null) return null;
+    updateOfficeMcpTools((current) => withHandSwitch(current, tool, on));
+    return this.statusMessage();
+  }
+
+  /** The names among `names` of tools this office serves that are on now
+   *  (the Guide's pre-approved tools). */
+  toolsOn(names: readonly string[]): string[] {
+    const settings = getOfficeMcpTools();
+    return names.filter((name) => {
+      const tool = this.toolByName.get(name);
+      return tool !== undefined && toolOn(tool, settings);
+    });
   }
 
   // ── Requests ──────────────────────────────────────────────
@@ -294,8 +364,17 @@ export class OfficeMcp implements AgentMcpAccess {
       reply.code(code).send(rpcError(who.refused));
       return;
     }
+    // The settings as they are now, for this whole request.
+    const settings = getOfficeMcpTools();
+    const off = this.offToolCalled(request.body, settings);
+    if (off) {
+      reply
+        .code(200)
+        .send({ jsonrpc: '2.0', id: off.id, result: errorResult(toolOffReason(off.tool)) });
+      return;
+    }
     reply.hijack();
-    const server = this.serverFor(who.caller);
+    const server = this.serverFor(who.caller, settings);
     const transport = new StreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
       enableJsonResponse: true,
@@ -316,8 +395,24 @@ export class OfficeMcp implements AgentMcpAccess {
     }
   }
 
-  /** An MCP server for one request, its tools bound to `caller`. */
-  private serverFor(caller: number): McpServer {
+  /** A `tools/call` of a tool this office serves that is off: answered here
+   *  with the reason, since the MCP server below only knows the tools that are
+   *  on (and would answer "not found"). */
+  private offToolCalled(
+    body: unknown,
+    settings: ToolSettings,
+  ): { id: unknown; tool: OfficeTool } | null {
+    if (!isRecord(body) || body.method !== 'tools/call' || !isRecord(body.params)) return null;
+    const name = body.params.name;
+    if (typeof name !== 'string') return null;
+    const tool = this.toolByName.get(name);
+    if (!tool || toolOn(tool, settings)) return null;
+    return { id: body.id ?? null, tool };
+  }
+
+  /** An MCP server for one request, its tools bound to `caller`: only the
+   *  tools that are on under `settings`. */
+  private serverFor(caller: number, settings: ToolSettings): McpServer {
     const server = new McpServer(
       { name: OFFICE_MCP_SERVER_NAME, version: process.env.PIXEL_AGENTS_VERSION ?? '0.0.0' },
       // The tutorial's first message is only its skill's command: this is the fallback.
@@ -330,6 +425,7 @@ export class OfficeMcp implements AgentMcpAccess {
       target: (agentId) => agentId ?? caller,
     };
     for (const tool of this.tools) {
+      if (!toolOn(tool, settings)) continue;
       server.registerTool(
         tool.name,
         {
@@ -345,14 +441,13 @@ export class OfficeMcp implements AgentMcpAccess {
   }
 }
 
-/** Run one tool for its caller: read-only gate, then the tool, every outcome
- *  (a refusal, a throw) turned into a reply the agent can act on. */
+/** Run one tool for its caller, every outcome (a refusal, a throw) turned
+ *  into a reply the agent can act on. */
 async function callTool(
   tool: OfficeTool,
   args: unknown,
   ctx: ToolContext,
 ): Promise<CallToolResult> {
-  if (tool.changes && getOfficeMcpReadOnly()) return errorResult(OFFICE_MCP_READ_ONLY_REASON);
   try {
     const result = await tool.run(args as never, ctx);
     if (!result.ok) return errorResult(result.reason);

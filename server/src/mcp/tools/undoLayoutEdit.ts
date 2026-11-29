@@ -9,6 +9,7 @@ export const undoLayoutEdit = defineTool({
     'changed since that edit (undo never discards newer work), or while someone has unsaved changes ' +
     'in the layout editor.',
   input: {},
+  group: 'layout',
   changes: true,
   uses: ['layout'],
   run: (_args, { office }) => {
