@@ -4,8 +4,16 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 
 import type { StateAdapter } from '../../core/src/adapter.js';
+import { isRecord } from '../../core/src/isRecord.js';
 import type { Directory } from '../../core/src/messages.js';
 import { rosterPick } from '../../core/src/paletteUtils.js';
+import {
+  DEFAULT_PERMISSION_MODE,
+  isPermissionMode,
+  launchPermissions,
+  offeredPermissionModes,
+  type PermissionMode,
+} from '../../core/src/permissionMode.js';
 import type { HookProvider } from '../../core/src/provider.js';
 import { buildAgentDiagnostics } from '../../server/src/agentDiagnostics.js';
 import { agentCreatedMessage } from '../../server/src/agentMessages.js';
@@ -72,6 +80,7 @@ import type { ConsentEffects } from '../../server/src/providers/hook/consentExec
 import { applyConsentChoice } from '../../server/src/providers/hook/consentExecutor.js';
 import {
   hooksConsentRequest,
+  hooksStatusMessage,
   replayIntroAsks,
 } from '../../server/src/providers/hook/consentGate.js';
 import {
@@ -82,6 +91,7 @@ import {
 } from '../../server/src/providers/index.js';
 import { recentCharactersMessage, recordCharacterUse } from '../../server/src/recentCharacters.js';
 import { PixelAgentsServer } from '../../server/src/server.js';
+import { handleSoundMessage, soundSettingsOf } from '../../server/src/soundMessages.js';
 import { applyUsageBridgeChoice, usageSnapshotMessages } from '../../server/src/usageLimits.js';
 import {
   invalidateAttributionDirectories,
@@ -102,12 +112,11 @@ import {
   CONFIG_KEY_AUTO_SHOW_PANEL,
   CONFIG_KEY_AUTO_SPAWN_AGENT,
   GLOBAL_KEY_ALWAYS_SHOW_LABELS,
-  GLOBAL_KEY_BYPASS_PERMISSIONS,
   GLOBAL_KEY_GHOST_HEADLESS_AGENTS,
   GLOBAL_KEY_LAST_SEEN_VERSION,
+  GLOBAL_KEY_PERMISSION_MODE,
   GLOBAL_KEY_SHOW_AREAS,
   GLOBAL_KEY_SHOW_HOST_DIRECTORIES,
-  GLOBAL_KEY_SOUND_ENABLED,
   GLOBAL_KEY_WATCH_ALL_SESSIONS,
   LAYOUT_REVISION_KEY,
 } from './constants.js';
@@ -257,10 +266,9 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
           const id = await this.launchTerminal({
             directory: first ? launchDirectoryFor(first.path) : undefined,
             palette: rosterPick(request.palette, getPaletteCount()),
-            // Claude Code's own prompts, whatever the skip-permissions setting:
-            // the tutorial's ask promises them.
-            bypassPermissions: false,
-            permissionMode: claudeProvider.autoPermissionMode,
+            // The Guide runs in auto whatever the office's mode (the tutorial's
+            // ask promises the CLI still asks).
+            ...launchPermissions(claudeProvider, 'auto'),
             model: claudeProvider.mostCapableModel,
             firstMessage: request.firstMessage,
             nickname: request.nickname,
@@ -329,6 +337,12 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
       this.runtime.dismissalTracker.dismiss(agent.jsonlFile);
       this.runtime.removeAgent(id);
     }
+  }
+
+  /** This window's Permission mode, as persisted: the ONE place a launch reads it. */
+  private permissionMode(): PermissionMode {
+    const mode = this.adapter.getSetting<unknown>(GLOBAL_KEY_PERMISSION_MODE, undefined);
+    return isPermissionMode(mode) ? mode : DEFAULT_PERMISSION_MODE;
   }
 
   /** Start an agent's terminal and register it for hook routing; its id. */
@@ -529,7 +543,7 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
     }
     // Report the truth either way: on failure the entries are still on disk and
     // still firing, and a checkbox stuck "off" over live hooks offers no retry.
-    this.sendOrBuffer({ type: 'hooksStatus', providerId: provider.id, installed });
+    this.sendOrBuffer({ ...hooksStatusMessage(provider, installed) });
   }
 
   /** Broadcast the ACTUAL install state, re-derived from the provider's settings file. Every failure path calls it so
@@ -537,11 +551,7 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
    *  free (it re-derives after every toggle); VS Code has no equivalent seam, so failure paths report explicitly. */
   private async reportHooksStatus(provider: HookProvider): Promise<void> {
     try {
-      this.sendOrBuffer({
-        type: 'hooksStatus',
-        providerId: provider.id,
-        installed: await provider.areHooksInstalled(),
-      });
+      this.sendOrBuffer({ ...hooksStatusMessage(provider, await provider.areHooksInstalled()) });
     } catch {
       // Never let a status broadcast mask the error already surfaced.
     }
@@ -652,13 +662,10 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
         // launchNewTerminal's own fallback — the first workspace folder —
         // exactly as it was.
         const directory = launchDirectoryFor(message.directoryPath);
-        // Permission posture is a persisted per-host setting, never a
+        // The Permission mode is a persisted per-host setting, never a
         // per-launch field: the webview sends only where to launch (and,
         // picked from the roster, which character).
-        const bypassPermissions = this.adapter.getSetting<boolean>(
-          GLOBAL_KEY_BYPASS_PERMISSIONS,
-          false,
-        );
+        const permissions = launchPermissions(claudeProvider, this.permissionMode());
         const directoryPath =
           typeof message.directoryPath === 'string' ? message.directoryPath : undefined;
         // Into the Directory, or into a new Worktree of its repo: the terminal
@@ -676,7 +683,7 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
             cwd: directoryPath,
             ...intoWorktree,
             directory,
-            bypassPermissions,
+            ...permissions,
             palette: picked,
           });
         } catch (err) {
@@ -744,8 +751,16 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
         writeLayoutToFile(message.layout as Record<string, unknown>);
         // An editor save over an agent's edit takes away what its undo would restore.
         this.mcp.layoutSaved();
-      } else if (message.type === 'setSoundEnabled') {
-        this.adapter.setSetting(GLOBAL_KEY_SOUND_ENABLED, message.enabled);
+      } else if (message.type === 'setSoundEnabled' || message.type === 'setSound') {
+        // Shared with the standalone host. Through the store, so offices on the
+        // embedded server's /ws play what this panel's Settings shows; a refused
+        // setting's answer is for the panel alone.
+        handleSoundMessage(
+          message,
+          this.adapter,
+          (m) => this.store.broadcast({ ...m }),
+          (m) => this.sendOrBuffer({ ...m }),
+        );
       } else if (message.type === 'setLastSeenVersion') {
         this.adapter.setSetting(GLOBAL_KEY_LAST_SEEN_VERSION, message.version as string);
       } else if (message.type === 'setAlwaysShowLabels') {
@@ -809,16 +824,13 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
           this.adapter.setSetting(GLOBAL_KEY_SHOW_HOST_DIRECTORIES, message.enabled);
           this.sendDirectories();
         }
-      } else if (message.type === 'setBypassPermissions') {
-        if (typeof message.enabled === 'boolean') {
-          this.adapter.setSetting(GLOBAL_KEY_BYPASS_PERMISSIONS, message.enabled);
+      } else if (message.type === 'setPermissionMode') {
+        if (offeredPermissionModes(claudeProvider).includes(message.mode as PermissionMode)) {
+          this.adapter.setSetting(GLOBAL_KEY_PERMISSION_MODE, message.mode);
           // Through the store, not straight to the webview: the store's
           // broadcast also reaches offices on the embedded server's /ws, which
-          // launch under this same posture.
-          this.store.broadcast({
-            type: 'bypassPermissionsUpdated',
-            enabled: this.adapter.getSetting<boolean>(GLOBAL_KEY_BYPASS_PERMISSIONS, false),
-          });
+          // launch in this same mode.
+          this.store.broadcast({ type: 'permissionModeUpdated', mode: this.permissionMode() });
         }
       } else if (message.type === 'saveAreaMappings') {
         const mappings = message.mappings as Record<string, string[]>;
@@ -887,7 +899,7 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
         // OfficeState.findFreeSeat(directoryName), which depends on `areaMappings`.
         // If we restore agents first, Stage-1 (in-Area) is silently skipped for
         // restored / auto-spawned agents and their preferred Area placement is lost.
-        const soundEnabled = this.adapter.getSetting<boolean>(GLOBAL_KEY_SOUND_ENABLED, true);
+        const { soundEnabled, sound } = soundSettingsOf(this.adapter);
         const lastSeenVersion = this.adapter.getSetting<string>(GLOBAL_KEY_LAST_SEEN_VERSION, '');
         const extensionVersion =
           (this.context.extension.packageJSON as { version?: string }).version ?? '';
@@ -909,10 +921,6 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
         // per-provider list.
         const hooksEnabled = getHooksEnabled(claudeProvider.id);
         const showAreas = this.adapter.getSetting<boolean>(GLOBAL_KEY_SHOW_AREAS, false);
-        const bypassPermissions = this.adapter.getSetting<boolean>(
-          GLOBAL_KEY_BYPASS_PERMISSIONS,
-          false,
-        );
         const showHostDirectories = this.adapter.getSetting<boolean>(
           GLOBAL_KEY_SHOW_HOST_DIRECTORIES,
           false,
@@ -921,6 +929,7 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
         this.webview?.postMessage({
           type: 'settingsLoaded',
           soundEnabled,
+          sound,
           lastSeenVersion,
           extensionVersion,
           watchAllSessions,
@@ -929,7 +938,8 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
           hooksEnabled,
           externalAssetDirectories: config.externalAssetDirectories,
           showAreas,
-          bypassPermissions,
+          permissionMode: this.permissionMode(),
+          offeredPermissionModes: offeredPermissionModes(claudeProvider),
           showHostDirectories,
         });
 
@@ -949,11 +959,7 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
             );
             return false;
           });
-          this.webview?.postMessage({
-            type: 'hooksStatus',
-            providerId: provider.id,
-            installed,
-          });
+          this.webview?.postMessage(hooksStatusMessage(provider, installed));
           const consentRequest = hooksConsentRequest(
             {
               installed,
@@ -1020,9 +1026,11 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
             .getConfiguration()
             .get<boolean>(CONFIG_KEY_AUTO_SHOW_PANEL, false);
           // No directoryPath: the workspace fallback. Auto-spawn is a launch
-          // like any other, so it runs under the same persisted permission
-          // posture.
-          await this.launchTerminal({ bypassPermissions, suppressShow: autoShowPanel });
+          // like any other, so it runs in the same persisted Permission mode.
+          await this.launchTerminal({
+            ...launchPermissions(claudeProvider, this.permissionMode()),
+            suppressShow: autoShowPanel,
+          });
         } else {
           // Mark as attempted even when skipping, so subsequent panel focuses
           // (which retrigger webviewReady) never auto-spawn unexpectedly.
@@ -1177,9 +1185,10 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
           vscode.env.openExternal(vscode.Uri.file(projectDir));
         }
       } else if (message.type === 'exportLayout') {
-        const layout = readLayoutFromFile();
-        if (!layout) {
-          vscode.window.showWarningMessage('Pixel Agents: No saved layout to export.');
+        // The layout on screen, unsaved changes included, not the saved file.
+        const layout = message.layout as unknown;
+        if (!isRecord(layout)) {
+          vscode.window.showWarningMessage('Pixel Agents: No layout to export.');
           return;
         }
         const uri = await vscode.window.showSaveDialog({

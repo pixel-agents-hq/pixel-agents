@@ -2,8 +2,16 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
+import type { Locator, Page } from '@playwright/test';
+
 import { expect, test } from '../../fixtures/standalone';
-import type { TestHooksWindow } from '../../helpers/editor';
+import {
+  enterEditMode,
+  eraseTile,
+  exitEditMode,
+  type TestHooksWindow,
+  TILE,
+} from '../../helpers/editor';
 import { sendHookEvent, sessionStartStartup } from '../../helpers/hooks';
 import { buildSeedLayout } from '../../helpers/layout-seed';
 import {
@@ -11,7 +19,15 @@ import {
   expectOverlayCount,
   expectOverlayVisible,
 } from '../../helpers/office';
-import { openSettingsModal, setSettings } from '../../helpers/webview';
+import { openSettings, setSettings } from '../../helpers/webview';
+
+/** Opens the layout editor's More menu (Export / Import Layout) and returns it. */
+async function openLayoutFileMenu(page: Page): Promise<Locator> {
+  await page.getByRole('button', { name: 'More', exact: true }).click();
+  const menu = page.getByRole('menu');
+  await expect(menu).toBeVisible();
+  return menu;
+}
 
 // The DebugView diagnostics block polls every 2s (see DebugView.tsx); allow a
 // few polling rounds plus IPC/render slop.
@@ -96,13 +112,13 @@ test.describe('Standalone / UI', () => {
     page,
     standalone,
   }) => {
-    const modal = await openSettingsModal(page);
+    const modal = await openSettings(page, 'external-assets');
     await standalone.drainMessages();
 
     await modal
       .locator('input[placeholder="Absolute asset directory path"]')
       .fill(standalone.workspaceDir);
-    await modal.locator('button', { hasText: 'Add' }).click();
+    await modal.getByRole('button', { name: 'Add', exact: true }).click();
 
     // getByTitle matches the title attribute literally; a raw CSS
     // [title="..."] selector would mis-parse the backslashes in a Windows path
@@ -122,22 +138,99 @@ test.describe('Standalone / UI', () => {
       .toBe(true);
   });
 
-  test('browser Export Layout downloads the layout file @area:standalone', async ({
+  test("the layout editor's toolbar has Erase and More, More holding Export Layout and Import Layout @area:standalone", async ({
     page,
     standalone,
   }) => {
     await standalone.drainMessages();
-    const modal = await openSettingsModal(page);
+    await enterEditMode(page.mainFrame());
+
+    await expect(page.getByRole('button', { name: 'Erase', exact: true })).toBeVisible();
+    const more = page.getByRole('button', { name: 'More', exact: true });
+    await expect(more).toBeVisible();
+    // Export and Import are in More's menu, not on the row.
+    for (const name of ['Export Layout', 'Import Layout']) {
+      await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0);
+    }
+    await expect(page.getByRole('menu')).toHaveCount(0);
+
+    await more.click();
+    const menu = page.getByRole('menu');
+    await expect(menu).toBeVisible();
+    await expect(menu.getByRole('menuitem')).toHaveText(['Export Layout', 'Import Layout']);
+    // It opens upward: its foot against More's top.
+    const menuBox = await menu.boundingBox();
+    const moreBox = await more.boundingBox();
+    if (!menuBox || !moreBox) throw new Error('no boxes');
+    expect(menuBox.y + menuBox.height).toBeLessThanOrEqual(moreBox.y + 1);
+
+    // More toggles it.
+    await more.click();
+    await expect(menu).toHaveCount(0);
+
+    // Escape closes only the menu: the editor stays open...
+    await more.click();
+    await expect(menu).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0);
+    await expect(more).toBeVisible();
+    // ...where the next Escape is the editor's own (nothing selected: it closes).
+    await page.keyboard.press('Escape');
+    await expect(more).toHaveCount(0);
+    await enterEditMode(page.mainFrame());
+
+    // A press anywhere else closes it.
+    await more.click();
+    await expect(menu).toBeVisible();
+    await page.getByRole('button', { name: 'Erase', exact: true }).click();
+    await expect(menu).toHaveCount(0);
+
+    // Erase keeps its active state while the tool is selected.
+    const erase = page.getByRole('button', { name: 'Erase', exact: true });
+    await expect(erase).toHaveClass(/border-accent/);
+
+    // Gone from Settings.
+    await exitEditMode(page.mainFrame());
+    const modal = await openSettings(page, 'help');
+    await expect(modal.getByRole('button', { name: 'Export Layout' })).toHaveCount(0);
+    await expect(modal.getByRole('button', { name: 'Import Layout' })).toHaveCount(0);
+  });
+
+  test('browser Export Layout, through More, downloads the layout on screen, unsaved change included @area:standalone', async ({
+    page,
+    standalone,
+  }) => {
+    await standalone.drainMessages();
+    const frame = page.mainFrame();
+    await enterEditMode(frame);
+    await page.getByRole('button', { name: 'Erase', exact: true }).click();
+
+    const readTiles = () =>
+      page.evaluate(() => (window as TestHooksWindow).__pixelAgentsTestHooks?.getTiles?.());
+    await expect.poll(async () => (await readTiles())?.tiles.length ?? 0).toBeGreaterThan(0);
+    const before = await readTiles();
+    if (!before) throw new Error('no tiles');
+    const index = before.tiles.findIndex((t) => t !== TILE.VOID && t !== TILE.WALL);
+    expect(index).toBeGreaterThanOrEqual(0);
+    await eraseTile(frame, index % before.cols, Math.floor(index / before.cols));
+    // The change is on screen and unsaved.
+    await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeVisible();
 
     const [download] = await Promise.all([
       page.waitForEvent('download'),
-      modal.locator('button', { hasText: 'Export Layout' }).click(),
+      openLayoutFileMenu(page).then((menu) =>
+        menu.getByRole('menuitem', { name: 'Export Layout' }).click(),
+      ),
     ]);
-
+    await expect(page.getByRole('menu')).toHaveCount(0);
     expect(download.suggestedFilename()).toBe('pixel-agents-layout.json');
+    const file = await download.path();
+    const exported = JSON.parse(fs.readFileSync(file, 'utf-8')) as { tiles: number[] };
+    expect(exported.tiles[index]).toBe(TILE.VOID);
+    expect(before.tiles[index]).not.toBe(TILE.VOID);
   });
 
-  test('browser Import Layout applies the chosen file @area:standalone', async ({
+  test('browser Import Layout, through More, applies the chosen file @area:standalone', async ({
     page,
     standalone,
   }) => {
@@ -152,11 +245,16 @@ test.describe('Standalone / UI', () => {
     fs.writeFileSync(tmpFile, JSON.stringify(layout));
 
     try {
-      const modal = await openSettingsModal(page);
-      // Set the hidden import input directly rather than clicking "Import
-      // Layout" (which would open the OS file dialog Playwright can't drive).
-      await page.setInputFiles('input[type="file"]', tmpFile);
-      await expect(modal).toBeHidden();
+      await enterEditMode(page.mainFrame());
+      // More's Import Layout opens the browser's file picker; answer it the way
+      // a user does. The menu is gone by then: the picker answers after it.
+      const menu = await openLayoutFileMenu(page);
+      const [chooser] = await Promise.all([
+        page.waitForEvent('filechooser'),
+        menu.getByRole('menuitem', { name: 'Import Layout' }).click(),
+      ]);
+      await expect(page.getByRole('menu')).toHaveCount(0);
+      await chooser.setFiles(tmpFile);
 
       // saveLayout is client→server and unrecorded by drainMessages (Seam A),
       // so assert the applied OfficeState instead of the wire message.

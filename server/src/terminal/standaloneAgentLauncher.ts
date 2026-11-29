@@ -58,8 +58,8 @@ export interface LaunchStandaloneAgentOptions {
    *  the server's cwd (also the Directory standalone contributes as its host
    *  entry). It need not be the Directory's path. */
   cwd?: string;
-  /** What the launch asks for, checked (launchAsks.ts): its permission
-   *  posture (the host's, or the bypass mode that posture allows), Nickname,
+  /** What the launch asks for, checked (launchAsks.ts): its permissions
+   *  (the host's Permission mode, or a mode asked that it allows), Nickname,
    *  model, first message and seat. Absent = none asked, permissions not skipped. */
   asks?: CheckedLaunchAsks;
   /** The character picked from the roster (a palette index). Out of range or

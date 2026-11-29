@@ -122,7 +122,8 @@ components:
         # Settings & config
         - $ref: '#/components/schemas/OfficeAccess'
         - $ref: '#/components/schemas/SettingsLoaded'
-        - $ref: '#/components/schemas/BypassPermissionsUpdated'
+        - $ref: '#/components/schemas/SoundUpdated'
+        - $ref: '#/components/schemas/PermissionModeUpdated'
         - $ref: '#/components/schemas/HooksStatus'
         - $ref: '#/components/schemas/HooksConsentRequest'
         # Pixel Office MCP (consent + settings)
@@ -179,6 +180,7 @@ components:
         - $ref: '#/components/schemas/CharactersEditing'
         - $ref: '#/components/schemas/UndoAgentCharacterEdit'
         - $ref: '#/components/schemas/SetSoundEnabled'
+        - $ref: '#/components/schemas/SetSound'
         - $ref: '#/components/schemas/SetLastSeenVersion'
         - $ref: '#/components/schemas/SetAlwaysShowLabels'
         - $ref: '#/components/schemas/SetGhostHeadlessAgents'
@@ -204,7 +206,7 @@ components:
         - $ref: '#/components/schemas/SaveAreaMappings'
         - $ref: '#/components/schemas/SaveCardOrder'
         - $ref: '#/components/schemas/SetShowAreas'
-        - $ref: '#/components/schemas/SetBypassPermissions'
+        - $ref: '#/components/schemas/SetPermissionMode'
         - $ref: '#/components/schemas/SetShowHostDirectories'
         - $ref: '#/components/schemas/SetUploadDirectory'
         - $ref: '#/components/schemas/ReplayIntro'
@@ -958,6 +960,7 @@ components:
       required:
         - type
         - soundEnabled
+        - sound
         - lastSeenVersion
         - extensionVersion
         - watchAllSessions
@@ -966,13 +969,16 @@ components:
         - hooksEnabled
         - externalAssetDirectories
         - showAreas
-        - bypassPermissions
+        - permissionMode
+        - offeredPermissionModes
         - showHostDirectories
       properties:
         type:
           const: settingsLoaded
         soundEnabled:
           type: boolean
+        sound:
+          $ref: '#/components/schemas/SoundSetting'
         lastSeenVersion:
           type: string
         extensionVersion:
@@ -991,11 +997,16 @@ components:
             type: string
         showAreas:
           type: boolean
-        bypassPermissions:
-          type: boolean
+        permissionMode:
+          $ref: '#/components/schemas/PermissionMode'
+        offeredPermissionModes:
+          type: array
+          items:
+            $ref: '#/components/schemas/PermissionMode'
           description: >-
-            Persistent per-host permission posture. While true, every launch on
-            this host runs the CLI with its skip-permissions flag.
+            The permission modes the launching provider can run, in the order
+            Settings offers them: ask always, auto only when it declares an
+            auto mode, skip only when it declares a skip mode.
         showHostDirectories:
           type: boolean
           description: >-
@@ -1009,21 +1020,53 @@ components:
             path: the user's choice, else the server's own uploads folder.
             Sent by hosts with a terminal (standalone).
 
-    BypassPermissionsUpdated:
+    SoundUpdated:
       description: |
-        The host's skip-permissions posture changed (an accepted
-        `setBypassPermissions`). Broadcast to every connected office, the one
-        that sent it included, so every Settings toggle shows the posture the
-        next launch will actually use. `enabled` is the persisted value read
-        back after the write, not an echo of the request.
+        The chime's settings on this adapter, as stored: broadcast to every
+        connected office after an accepted `setSoundEnabled` or `setSound`, so
+        every office plays what its Settings shows; sent to the sender alone
+        when its `setSound` was refused (a malformed value), so its controls
+        snap back to the stored setting.
       type: object
       additionalProperties: false
-      required: [type, enabled]
+      required: [type, soundEnabled, sound]
       properties:
         type:
-          const: bypassPermissionsUpdated
-        enabled:
+          const: soundUpdated
+        soundEnabled:
           type: boolean
+          description: The master switch (Sound Notifications); off silences every moment.
+        sound:
+          $ref: '#/components/schemas/SoundSetting'
+
+    PermissionMode:
+      description: |
+        How much the agents launched from the office ask before they act,
+        one setting per host for every launch and resume (the Tutorial's
+        Guide excepted, always auto): `ask` is the provider's ask mode, named
+        on the launch (a CLI's own start mode can be looser: Claude Code
+        starts in auto), `auto` is the provider's auto mode (the CLI
+        decides, still asking before risky actions), `skip` its skip mode
+        (never asks). A host that has chosen none runs in `auto` (as `ask`
+        where the provider declares no auto mode).
+      type: string
+      enum: [ask, auto, skip]
+
+    PermissionModeUpdated:
+      description: |
+        The host's permission mode changed (an accepted `setPermissionMode`).
+        Broadcast to every connected office, the one that sent it included,
+        so every Settings window shows the mode the next launch will actually
+        use. `mode` is the persisted value read back after the write, not an
+        echo of the request.
+      type: object
+      additionalProperties: false
+      required: [type, mode]
+      properties:
+        type:
+          const: permissionModeUpdated
+        mode:
+          $ref: '#/components/schemas/PermissionMode'
 
     HooksStatus:
       description: |
@@ -1032,6 +1075,9 @@ components:
         defaults to true while first-run consent is still pending and nothing
         is installed yet. Sent after the connect handshake and whenever the
         install state changes (consent granted, settings toggle, uninstall).
+        Carries the provider's own consent copy (its consentDisclosure(), the
+        terms the Intro's ask shows), which the Settings switch offers behind
+        its Read more.
       type: object
       additionalProperties: false
       required: [type, providerId, installed]
@@ -1047,6 +1093,14 @@ components:
             verdict in particular reads only the provider it asked about.
         installed:
           type: boolean
+        headline:
+          type: string
+          description: The title of the terms behind the Settings switch's Read more.
+        disclosure:
+          type: string
+          description: >-
+            What installing writes, what data moves and how to undo it, for
+            the user to read before allowing it (paragraphs split on blank lines).
 
     CliSignInStatus:
       description: |
@@ -1121,8 +1175,8 @@ components:
           type: string
           description: >-
             What installing writes, what data moves and how to undo it — the
-            provider's own copy, shown before the user confirms (paragraphs
-            split on blank lines).
+            provider's own copy, behind the Settings switch's Read more
+            (paragraphs split on blank lines).
         error:
           type: string
           description: Why the last change failed (sent to the asker only).
@@ -1187,7 +1241,7 @@ components:
         the MCP, `declined` = they don't) and whether it is read-only (agents
         may list and read, nothing else). Sent on connect and broadcast after
         every change, privileged connections of a server that offers the MCP
-        only. Carries the disclosure the Settings switch confirms with.
+        only. Carries the disclosure behind the Settings switch's Read more.
       type: object
       additionalProperties: false
       required: [type, consent, readOnly, headline, disclosure]
@@ -2158,6 +2212,45 @@ components:
         enabled:
           type: boolean
 
+    SetSound:
+      description: |
+        Settings → General: the whole sound setting (volume and moments) under
+        the master switch, which stays `setSoundEnabled`. Refused unless it is
+        a valid `SoundSetting` (core/src/soundSetting.ts), the stored one then
+        re-sent as `soundUpdated`.
+      type: object
+      additionalProperties: false
+      required: [type, sound]
+      properties:
+        type:
+          const: setSound
+        sound:
+          $ref: '#/components/schemas/SoundSetting'
+
+    SoundSetting:
+      description: |
+        The chime's volume and the moments it plays at, per adapter (validated
+        by core/src/soundSetting.ts parseSoundSetting). Absent from an older
+        settings file = every moment on at today's volume.
+      type: object
+      additionalProperties: false
+      required: [volume, turnDone, waitingForInput, permissionRequest]
+      properties:
+        volume:
+          type: integer
+          minimum: 0
+          maximum: 100
+          description: 0 to 100; 50 is the chime's original level.
+        turnDone:
+          type: boolean
+          description: Chime when an agent's turn is done.
+        waitingForInput:
+          type: boolean
+          description: Chime when an agent stops to wait for the user's input.
+        permissionRequest:
+          type: boolean
+          description: Chime when an agent asks for permission.
+
     SetLastSeenVersion:
       type: object
       additionalProperties: false
@@ -2209,9 +2302,9 @@ components:
 
     SetUsageBridgeEnabled:
       description: |
-        Settings → Usage Bars: install the provider's usage bridge (the user
-        confirmed its disclosure — this is the consent) or restore the user's
-        settings. Answered with `usageBridgeStatus`.
+        Settings → Usage Bars: install the provider's usage bridge (the
+        switch, its disclosure behind Read more beside it — this is the
+        consent) or restore the user's settings. Answered with `usageBridgeStatus`.
       type: object
       additionalProperties: false
       required: [type, providerId, enabled]
@@ -2314,9 +2407,11 @@ components:
     StartTutorial:
       description: |
         The user said yes to the tutorial's permission step and the greeter
-        sat down: launch the Guide as a real Claude Code agent (wearing
-        `palette`, the greeter's character, and named after it, in `seatId`,
-        the seat it walked to, when free), given the Pixel Office MCP and the
+        sat down, or pressed Settings → Replay the Tutorial: launch the Guide
+        as a real Claude Code agent (wearing `palette`, the greeter's
+        character or, on a replay, one of the cast at random, and named after
+        it; in `seatId`, the seat the greeter walked to, when free; a replay
+        names none), given the Pixel Office MCP and the
         onboarding skill, its first message that skill's command. Answered with a `tutorialStatus`
         broadcast carrying the run, or `tutorialRejected` to the sender.
         Nothing launches without it.
@@ -2365,8 +2460,8 @@ components:
 
     SetOfficeMcpEnabled:
       description: |
-        Settings → Pixel Office MCP: on (the user confirmed its disclosure —
-        this is the grant) or off (a decline: every running agent's access is
+        Settings → Pixel Office MCP: on (the switch, its disclosure behind
+        Read more beside it — this is the grant) or off (a decline: every running agent's access is
         revoked at once). Answered with an `officeMcpStatus` broadcast.
       type: object
       additionalProperties: false
@@ -2443,13 +2538,19 @@ components:
           type: boolean
 
     ExportLayout:
-      description: Trigger layout export via host-native save dialog.
+      description: |
+        Save the layout on screen, unsaved changes included, through the host-native
+        save dialog (the layout editor's Export Layout). Embedded hosts only; a browser
+        client downloads it itself.
       type: object
       additionalProperties: false
-      required: [type]
+      required: [type, layout]
       properties:
         type:
           const: exportLayout
+        layout:
+          type: object
+          description: The layout to write, as the editor holds it; format owned by the rendering layer.
 
     ExportFile:
       description: |
@@ -2578,18 +2679,19 @@ components:
           type: boolean
           description: The user confirmed closing it with a command running.
 
-    SetBypassPermissions:
+    SetPermissionMode:
       description: >-
-        Persist the host's skip-permissions posture. Applied host-side when
-        building the launch command; never sent per launch.
+        Persist the host's permission mode. Applied host-side when building
+        every launch command; never sent per launch. A mode the launching
+        provider does not offer is ignored.
       type: object
       additionalProperties: false
-      required: [type, enabled]
+      required: [type, mode]
       properties:
         type:
-          const: setBypassPermissions
-        enabled:
-          type: boolean
+          const: setPermissionMode
+        mode:
+          $ref: '#/components/schemas/PermissionMode'
 
     SetShowHostDirectories:
       description: >-

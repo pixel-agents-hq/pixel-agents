@@ -3,14 +3,20 @@
  * (or into a new Worktree of it) and a resume of a past conversation. The
  * drawer and the conversation list (clientMessageHandler) and the Pixel Office
  * MCP's launch_agent all run these, so Directory defaults, characters, the
- * seat preference, the Worktree rules, the resume checks and the permission
- * posture are one set of rules whoever asks.
+ * seat preference, the Worktree rules, the resume checks and the Permission
+ * mode are one set of rules whoever asks.
  */
 
 import * as fs from 'fs';
 import * as path from 'path';
 
+import type { StateAdapter } from '../../../core/src/adapter.js';
 import type { WorktreeBranch } from '../../../core/src/messages.js';
+import {
+  DEFAULT_PERMISSION_MODE,
+  isPermissionMode,
+  type PermissionMode,
+} from '../../../core/src/permissionMode.js';
 import type { AgentStateStore } from '../agentStateStore.js';
 import { LAUNCH_JOIN_SETTLE_MS, LAUNCH_JOIN_TIMEOUT_MS } from '../constants.js';
 import {
@@ -32,8 +38,8 @@ import {
 } from './standaloneAgentLauncher.js';
 import type { TerminalSession, TerminalSessions } from './terminalSessions.js';
 
-/** The host's skip-permissions setting (Settings → the launch posture). */
-export const KEY_BYPASS_PERMISSIONS = 'pixel-agents.bypassPermissions';
+/** The host's Permission mode (Settings → Agents), read by every launch. */
+export const KEY_PERMISSION_MODE = 'pixel-agents.permissionMode';
 
 export interface StandaloneLaunchDeps extends LaunchStandaloneAgentDeps {
   /** This host's own Directories (the start directory), shown or not: a
@@ -52,14 +58,15 @@ export function terminalUnavailableReason(ptyManager: TerminalSessions): string 
     : (ptyManager.unavailableReason() ?? 'The terminal is unavailable.');
 }
 
-/** Whether the office allows skipping permissions (its persisted posture). */
-export function bypassPermissionsAllowed(store: AgentStateStore): boolean {
-  return store.getAdapter()?.getSetting(KEY_BYPASS_PERMISSIONS, false) ?? false;
+/** The office's Permission mode, as persisted: the ONE place a launch reads it. */
+export function permissionModeOf(adapter: StateAdapter | undefined): PermissionMode {
+  const mode = adapter?.getSetting<unknown>(KEY_PERMISSION_MODE, undefined);
+  return isPermissionMode(mode) ? mode : DEFAULT_PERMISSION_MODE;
 }
 
-/** A launch's asks checked against this office's posture (launchAsks.ts). */
+/** A launch's asks checked against this office's Permission mode (launchAsks.ts). */
 function checkedAsks(deps: StandaloneLaunchDeps, asks: LaunchAsks | undefined) {
-  return checkLaunchAsks(deps.provider, bypassPermissionsAllowed(deps.store), asks);
+  return checkLaunchAsks(deps.provider, permissionModeOf(deps.store.getAdapter()), asks);
 }
 
 /** A roster pick moves to the front of every office's roster, once an agent

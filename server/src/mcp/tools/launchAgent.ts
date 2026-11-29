@@ -18,8 +18,11 @@ export const launchAgent = defineTool({
     'Worktree of the Directory (`name`, and `from`: the branch to start from, `origin/<name>` for ' +
     "origin's). `resume_session_id` brings back a past conversation of the Directory (where it ran, " +
     'its own Worktree included). `model` and `permission_mode` go to the CLI; without a ' +
-    "`permission_mode` the office's own setting applies. bypassPermissions is refused unless the user " +
-    'allowed skipping permissions in Settings. Returns once the agent has joined (its CLI is running) ' +
+    "`permission_mode` the office's own Permission mode applies (Settings). A `permission_mode` may never " +
+    "be looser than the office's Permission mode (ask < auto < skip; auto unless the user chose another): with the office at ask, only " +
+    'default, dontAsk and plan (which edits nothing); at auto, also acceptEdits and auto; bypassPermissions only ' +
+    "at skip. A looser one is refused: only the user changes the office's mode, in Settings. " +
+    'Returns once the agent has joined (its CLI is running) ' +
     `with its id, seat (null until an office seats it), character and session id; fails after about ${Math.round(LAUNCH_JOIN_TIMEOUT_MS / 1000)} s.`,
   input: {
     directory: z.string().min(1).describe('A Directory name, or an absolute folder path.'),
@@ -51,7 +54,9 @@ export const launchAgent = defineTool({
       .string()
       .min(1)
       .optional()
-      .describe('A permission mode of the CLI (e.g. default, acceptEdits, plan).'),
+      .describe(
+        "A permission mode of the CLI (e.g. default, acceptEdits, plan), no looser than the office's.",
+      ),
   },
   changes: true,
   uses: ['launch'],

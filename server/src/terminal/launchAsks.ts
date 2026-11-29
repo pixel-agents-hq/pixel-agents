@@ -2,10 +2,19 @@
  * What a launch asks for beyond where and as whom — the Pixel Office MCP's
  * launch_agent options (the drawer asks none of them) — and the ONE check of
  * them: a launch's own words (Nickname, model, first message) and its
- * permission mode against the provider's modes and the office's posture.
+ * permission mode against the provider's modes and the office's Permission
+ * mode, which an asked mode may never be looser than (the MCP is not a way
+ * around the setting).
  * Defined once, passed as one object from the tool to the launcher.
  */
 
+import {
+  effectivePermissionMode,
+  isPermissionModeAtMost,
+  launchPermissions,
+  officeModeNeededFor,
+  type PermissionMode,
+} from '../../../core/src/permissionMode.js';
 import type { HookProvider } from '../../../core/src/provider.js';
 import { NICKNAME_MAX_LENGTH } from '../constants.js';
 
@@ -17,23 +26,27 @@ export interface LaunchAsks {
   firstMessage?: string;
   /** The model the CLI runs (its own names and aliases). */
   model?: string;
-  /** One of the provider's `permissionModes`. */
+  /** One of the provider's `permissionModes` (its own names), instead of the
+   *  office's Permission mode: an agent's request, allowed only where the
+   *  provider ranks it at or below that mode (`permissionModeNeeds`). */
   permissionMode?: string;
+  /** The office's own Permission mode for this launch, in place of the
+   *  setting: the server's choice, never an agent's (launch_agent cannot set
+   *  it), so it is not held to the setting (the tutorial's Guide, in auto
+   *  whatever the user chose). The server only ever sets a mode that is not
+   *  skip: the Guide's ask promises the CLI still asks. */
+  officePermissionMode?: PermissionMode;
   /** A seat id: taken when free, else the office picks one. Wins over a
    *  resumed agent's old seat. */
   seatId?: string;
-  /** Never skip permission prompts, whatever the office's setting: with no
-   *  mode asked the CLI's default mode is used, and its bypass mode is refused
-   *  (the tutorial's Guide, whose ask promises the CLI still asks). */
-  neverSkipPermissions?: boolean;
 }
 
 /** Asks that passed the check: the Nickname trimmed, the permission mode
- *  resolved against the office's posture (`bypassPermissions` is the bypass
- *  mode, `permissionMode` any other). */
+ *  resolved against the office's Permission mode (`bypassPermissions` is the
+ *  bypass mode, `permissionMode` any other). */
 export interface CheckedLaunchAsks extends Omit<
   LaunchAsks,
-  'permissionMode' | 'neverSkipPermissions'
+  'permissionMode' | 'officePermissionMode'
 > {
   bypassPermissions: boolean;
   /** A permission mode of the provider's, the bypass one excepted. */
@@ -47,20 +60,29 @@ const MODEL_NAME = /^[A-Za-z0-9][A-Za-z0-9._:/@[\]-]*$/;
 const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
 
 /**
- * Check a launch's asks. No permission mode asked: the office's posture (skip
- * permissions while its setting is on, `bypassAllowed`). A mode asked: that
- * mode, when the provider has it; its bypass mode only while the office allows
- * it. `neverSkipPermissions` takes the office's allowance away for this launch.
+ * Check a launch's asks. No permission mode asked: the office's Permission
+ * mode (or the launch's own `officePermissionMode`), as the provider maps it
+ * (`launchPermissions`). A mode asked: that mode, when the provider has it and
+ * ranks it at or below the office's mode (a mode it does not rank needs skip);
+ * anything looser is refused.
  */
 export function checkLaunchAsks(
-  provider: Pick<HookProvider, 'displayName' | 'permissionModes' | 'bypassPermissionMode'>,
-  bypassAllowed: boolean,
+  provider: Pick<
+    HookProvider,
+    | 'displayName'
+    | 'permissionModes'
+    | 'bypassPermissionMode'
+    | 'askPermissionMode'
+    | 'autoPermissionMode'
+    | 'permissionModeNeeds'
+  >,
+  officeMode: PermissionMode,
   asks: LaunchAsks = {},
 ): { ok: true; asks: CheckedLaunchAsks } | { ok: false; reason: string } {
   const problem = wordsProblem(asks);
   if (problem) return { ok: false, reason: problem };
-  const { permissionMode: mode, neverSkipPermissions, ...rest } = asks;
-  const allowed = bypassAllowed && !neverSkipPermissions;
+  const { permissionMode: mode, officePermissionMode, ...rest } = asks;
+  const office = effectivePermissionMode(provider, officePermissionMode ?? officeMode);
   const nickname = rest.nickname?.trim();
   const checked = (
     permissions: Pick<CheckedLaunchAsks, 'bypassPermissions' | 'permissionMode'>,
@@ -68,7 +90,7 @@ export function checkLaunchAsks(
     ok: true as const,
     asks: { ...rest, nickname, ...permissions },
   });
-  if (mode === undefined) return checked({ bypassPermissions: allowed });
+  if (mode === undefined) return checked(launchPermissions(provider, office));
   const modes = provider.permissionModes ?? [];
   if (!modes.includes(mode)) {
     return {
@@ -79,14 +101,18 @@ export function checkLaunchAsks(
           : `${provider.displayName} takes no permission mode: leave permission_mode out.`,
     };
   }
-  if (mode === provider.bypassPermissionMode) {
-    return allowed
-      ? checked({ bypassPermissions: true })
-      : {
-          ok: false,
-          reason: `${mode} skips every permission prompt, and this office doesn't allow that: the user turns it on in Settings. Launch with another mode.`,
-        };
+  const needs = officeModeNeededFor(provider, mode);
+  if (!isPermissionModeAtMost(needs, office)) {
+    return {
+      ok: false,
+      reason:
+        `${mode} needs the office's Permission mode at ${needs} or looser (ask < auto < skip), ` +
+        `and this office's Permission mode is ${office}: only the user changes it, in Settings → ` +
+        'Agents → Permission Mode. Launch with a mode at or below it, or leave permission_mode out ' +
+        "to launch in the office's mode.",
+    };
   }
+  if (mode === provider.bypassPermissionMode) return checked({ bypassPermissions: true });
   return checked({ bypassPermissions: false, permissionMode: mode });
 }
 

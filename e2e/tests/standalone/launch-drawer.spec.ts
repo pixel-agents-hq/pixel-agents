@@ -15,16 +15,19 @@ import { appendJsonlRecord, createClaudeTranscript } from '../../helpers/team';
 import { heldTouch } from '../../helpers/touch';
 import {
   addDirectory,
+  closeSettings,
   directoryPencil,
   getDirectoryModal,
   getDirectorySuggestions,
   getLaunchDrawer,
   getSettingChecked,
+  getSettingChoice,
   openDirectoryModal,
   openLaunchDrawer,
+  openSettingsRow,
+  PERMISSION_MODE_LABEL,
   setSettings,
   SHOW_START_DIRECTORY_LABEL,
-  SKIP_PERMISSIONS_LABEL,
   submitDirectoryModal,
 } from '../../helpers/webview';
 
@@ -380,64 +383,67 @@ test.describe('Standalone / host Directory setting', () => {
   });
 });
 
-test.describe('Standalone / permission posture', () => {
-  test('the skip-permissions setting lands on disk and survives a reload @area:standalone', async ({
+test.describe('Standalone / permission mode', () => {
+  test('the permission mode lands on disk and survives a reload @area:standalone', async ({
     page,
     standalone,
   }) => {
-    // Off by default, and nothing in the launch flow offers it any more — the
-    // hover gesture belongs to the Directory drawer now.
-    expect(await getSettingChecked(page, SKIP_PERMISSIONS_LABEL)).toBe(false);
+    // Auto by default, the three modes offered, and nothing in the launch flow
+    // offers a mode any more — the hover gesture belongs to the Directory drawer.
+    expect(await getSettingChoice(page, PERMISSION_MODE_LABEL)).toBe('Auto');
     await expect(page.getByText('Skip permissions mode')).toHaveCount(0);
+    const row = await openSettingsRow(page, PERMISSION_MODE_LABEL);
+    await expect(row.getByRole('radio')).toHaveText(['Ask', 'Auto', 'Skip']);
+    await closeSettings(page);
 
-    await setSettings(page, { bypassPermissions: true });
+    await setSettings(page, { permissionMode: 'skip' });
 
-    // It is the host's persisted posture, in its own namespace.
+    // It is the host's persisted mode, in its own namespace.
     const configPath = path.join(standalone.tmpHome, '.pixel-agents', 'config.json');
     await expect
       .poll(
         () => {
           try {
             const cfg = JSON.parse(fs.readFileSync(configPath, 'utf8')) as {
-              standalone?: { bypassPermissions?: boolean };
+              standalone?: { permissionMode?: string };
             };
-            return cfg.standalone?.bypassPermissions ?? false;
+            return cfg.standalone?.permissionMode ?? null;
           } catch {
-            return false;
+            return null;
           }
         },
         { timeout: 10_000 },
       )
-      .toBe(true);
+      .toBe('skip');
 
-    // Reload: the toggle comes back from that persisted config, not from
+    // Reload: the choice comes back from that persisted config, not from
     // anything the page kept in memory.
     await page.reload();
     await expect(page.getByRole('button', { name: 'Settings', exact: true })).toBeVisible({
       timeout: 30_000,
     });
-    expect(await getSettingChecked(page, SKIP_PERMISSIONS_LABEL)).toBe(true);
+    expect(await getSettingChoice(page, PERMISSION_MODE_LABEL)).toBe('Skip');
   });
 
-  test('turning skip-permissions on in one office shows it on in another already open @area:standalone', async ({
+  test('choosing a permission mode in one office shows it in another already open @area:standalone', async ({
     page,
     standalone: _standalone,
   }) => {
-    // A second tokened office, open BEFORE the change: it loaded "off" and
-    // must not keep showing that while every launch now skips permissions.
+    // A second tokened office, open BEFORE the change: it loaded "Auto" (the
+    // default) and must not keep showing that while every launch now runs in ask.
     const other = await page.context().newPage();
     await other.goto(page.url());
     await expect(other.getByRole('button', { name: 'Settings', exact: true })).toBeVisible({
       timeout: 30_000,
     });
-    expect(await getSettingChecked(other, SKIP_PERMISSIONS_LABEL)).toBe(false);
+    expect(await getSettingChoice(other, PERMISSION_MODE_LABEL)).toBe('Auto');
 
-    await setSettings(page, { bypassPermissions: true });
+    await setSettings(page, { permissionMode: 'ask' });
 
     // No reload: the change has to reach the open office by itself.
     await expect
-      .poll(() => getSettingChecked(other, SKIP_PERMISSIONS_LABEL), { timeout: 10_000 })
-      .toBe(true);
+      .poll(() => getSettingChoice(other, PERMISSION_MODE_LABEL), { timeout: 10_000 })
+      .toBe('Ask');
     await other.close();
   });
 });

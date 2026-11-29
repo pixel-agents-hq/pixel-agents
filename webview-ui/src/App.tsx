@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 
 import { toMajorMinor } from './changelogData.js';
 import { castStore } from './characters/castStore.js';
+import { replayPalette } from './characters/profiles.js';
 import { CharactersView } from './characters/ui/CharactersView.js';
 import { AgentCardBar } from './components/AgentCardBar.js';
 import { AgentEditUndoBar } from './components/AgentEditUndoBar.js';
@@ -16,7 +17,6 @@ import { IntroDialog } from './components/IntroDialog.js';
 import { LoadingScene } from './components/LoadingScene.js';
 import { MigrationNotice } from './components/MigrationNotice.js';
 import { NewWorktreeModal } from './components/NewWorktreeModal.js';
-import { SettingsModal } from './components/SettingsModal.js';
 import { TerminalDrawer } from './components/TerminalDrawer.js';
 import { TerminalHideRibbon } from './components/TerminalHideRibbon.js';
 import { VersionIndicator } from './components/VersionIndicator.js';
@@ -58,7 +58,6 @@ import { ToolOverlay } from './office/components/ToolOverlay.js';
 import { EditorState } from './office/editor/editorState.js';
 import { EditorToolbar } from './office/editor/EditorToolbar.js';
 import { OfficeState } from './office/engine/officeState.js';
-import { exportLayoutToFile } from './office/layout/exportLayout.js';
 import { isRotatable } from './office/layout/furnitureCatalog.js';
 import { migrateLayoutColors } from './office/layout/layoutSerializer.js';
 import { overlayProjection } from './office/projection.js';
@@ -71,7 +70,8 @@ import { PcShellCloseDialog } from './pcShells/PcShellCloseDialog.js';
 import { PcShellRejectedModal } from './pcShells/PcShellRejectedModal.js';
 import { closePcShell } from './pcShells/pcShellStore.js';
 import { usePcShellPanels } from './pcShells/usePcShellPanels.js';
-import { isBrowserRuntime, isE2E } from './runtime.js';
+import { isBrowserRuntime, isE2E, officeRunsTerminals } from './runtime.js';
+import { SettingsWindow } from './settings/SettingsWindow.js';
 import { installTestHooks } from './testHooks.js';
 import { transport } from './transport/index.js';
 import { TutorialPanel } from './tutorial/TutorialPanel.js';
@@ -156,14 +156,16 @@ function App() {
     setGhostHeadlessAgents,
     hooksInstalled,
     hooksStatusSeq,
+    hooksDisclosure,
     consentRequest,
     dismissConsentRequest,
     areaMappings,
     setAreaMappings,
     showAreas,
     setShowAreas,
-    bypassPermissions,
-    setBypassPermissions,
+    permissionMode,
+    setPermissionMode,
+    offeredPermissionModes,
     showHostDirectories,
     setShowHostDirectories,
     uploadDirectory,
@@ -357,10 +359,13 @@ function App() {
   // office that finished the Intro before it existed) and its Settings rows.
   const officeMcp = useOfficeMcp();
   const dismissOfficeMcpAsk = officeMcp.dismiss;
-  // The tutorial: offered at the Intro's end (or alone, from Settings), its
-  // checklist while a run is under way.
+  // The tutorial: offered at the Intro's end, started again from Settings,
+  // its checklist while a run is under way.
   const tutorial = useTutorial();
-  const [tutorialRequested, setTutorialRequested] = useState(false);
+  // The Intro that is up was asked for (Settings → Replay the Intro): it can
+  // be closed at any time and its greeter is one of the cast at random. The
+  // first run's cannot, and is always the greeter's own character.
+  const [introReplayed, setIntroReplayed] = useState(false);
   // What was on as the Intro's asks arrived (first run, Settings → Replay the
   // Intro): the choices' boxes start there.
   const [introReplay, setIntroReplay] = useState<{
@@ -389,7 +394,7 @@ function App() {
   const handleTourClose = useCallback(() => {
     handleIntroClose();
     dismissOfficeMcpAsk();
-    setTutorialRequested(false);
+    setIntroReplayed(false);
     setIntroReplay(null);
   }, [handleIntroClose, dismissOfficeMcpAsk]);
 
@@ -410,7 +415,12 @@ function App() {
   // The Intro is up: what could take the user out of it mid-way is hidden or
   // inert (the bottom toolbar, the PCs' panels; the canvas locks its own pieces
   // while the greeter stands).
-  const introShowing = !!(intro || (officeMcp.ask && !consentRequest) || tutorialRequested);
+  const introShowing = !!(intro || (officeMcp.ask && !consentRequest));
+  // A replayed tour that leaves without its close (its ask mooted under it)
+  // takes its "replayed" with it, so a later tour is not taken for one.
+  useEffect(() => {
+    if (!introShowing) setIntroReplayed(false);
+  }, [introShowing]);
 
   // Mutate Directory→Area mappings locally + send to server. Updates OfficeState in
   // the same tick so a follow-up agentCreated picks up the new mapping.
@@ -624,9 +634,8 @@ function App() {
   const areasAvailable =
     (officeState.getLayout().areas?.length ?? 0) > 0 || areaDirectories.length > 0;
 
-  const handleExportLayout = useCallback(() => {
-    exportLayoutToFile(getOfficeState().getLayout());
-  }, []);
+  // Export Layout writes the layout on screen, unsaved changes included.
+  const getLayoutOnScreen = useCallback(() => getOfficeState().getLayout(), []);
 
   const handleImportLayout = useCallback(
     (file: File) => {
@@ -830,6 +839,8 @@ function App() {
                   onRenameArea={editor.handleRenameArea}
                   onAreaColorChange={editor.handleAreaColorChange}
                   onAreaMappingChange={handleAreaMappingChange}
+                  getLayout={getLayoutOnScreen}
+                  onImportLayout={handleImportLayout}
                 />
               );
             })()}
@@ -952,6 +963,7 @@ function App() {
           onClose={handleTourClose}
           tutorial={tutorialSteps}
           replay={introReplay ?? undefined}
+          replayed={introReplayed}
           escapeSuppressed={
             isSettingsOpen ||
             isCharactersOpen ||
@@ -1142,66 +1154,85 @@ function App() {
         <CharactersView phone={isMobile} onClose={closeCharacters} />
       )}
 
-      <SettingsModal
-        isOpen={isSettingsOpen}
-        onClose={() => setIsSettingsOpen(false)}
-        isDebugMode={isDebugMode}
-        onToggleDebugMode={handleToggleDebugMode}
-        alwaysShowOverlay={alwaysShowOverlay}
-        onToggleAlwaysShowOverlay={handleToggleAlwaysShowOverlay}
-        ghostHeadlessAgents={ghostHeadlessAgents}
-        onToggleGhostHeadlessAgents={handleToggleGhostHeadlessAgents}
-        externalAssetDirectories={externalAssetDirectories}
-        watchAllSessions={watchAllSessions}
-        onToggleWatchAllSessions={() => {
-          const newVal = !watchAllSessions;
-          setWatchAllSessions(newVal);
-          transport.send({ type: 'setWatchAllSessions', enabled: newVal });
-        }}
-        hooksInstalled={claudeHooksInstalled}
-        onToggleHooksEnabled={() => {
-          // Toggle the DISPLAYED state (actual install), not the preference: when the two disagree — preference on,
-          // nothing installed while consent is pending — toggling the preference would turn hooks OFF for a user
-          // asking for ON. No optimistic local update either; both backends answer with the truthful hooksStatus this
-          // checkbox renders, so it lands correct instead of flickering when an install fails. The providerId is
-          // ECHOED from that row (never originated here), so nothing sends until the row has arrived.
-          const [rowProviderId] =
-            Object.entries(hooksInstalled).find(([id]) => id === 'claude') ?? [];
-          if (rowProviderId !== undefined) {
-            transport.send({
-              type: 'setHooksEnabled',
-              providerId: rowProviderId,
-              enabled: !claudeHooksInstalled,
-            });
-          }
-        }}
-        showAreas={showAreas}
-        onToggleShowAreas={onToggleShowAreas}
-        showAreasAvailable={areasAvailable}
-        bypassPermissions={bypassPermissions}
-        onToggleBypassPermissions={() => {
-          const newVal = !bypassPermissions;
-          setBypassPermissions(newVal);
-          transport.send({ type: 'setBypassPermissions', enabled: newVal });
-        }}
-        showHostDirectories={showHostDirectories}
-        onToggleShowHostDirectories={() => {
-          const newVal = !showHostDirectories;
-          setShowHostDirectories(newVal);
-          transport.send({ type: 'setShowHostDirectories', enabled: newVal });
-        }}
-        uploadDirectory={terminalAvailable ? uploadDirectory : null}
-        onExportLayout={handleExportLayout}
-        onImportLayout={handleImportLayout}
-        onPlayTutorial={
-          tutorial.status && !tutorial.status.run ? () => setTutorialRequested(true) : undefined
-        }
-        onReplayIntro={
-          !officeReadOnly && !introUnfinished
-            ? () => transport.send({ type: 'replayIntro' })
-            : undefined
-        }
-      />
+      {/* A read-only office has no Settings: every change would be refused. */}
+      {!officeReadOnly && (
+        <SettingsWindow
+          isOpen={isSettingsOpen}
+          onClose={() => setIsSettingsOpen(false)}
+          env={{
+            general: {
+              showAreas: areasAvailable ? { on: showAreas, toggle: onToggleShowAreas } : null,
+              watchAllSessions: {
+                on: watchAllSessions,
+                toggle: () => {
+                  const newVal = !watchAllSessions;
+                  setWatchAllSessions(newVal);
+                  transport.send({ type: 'setWatchAllSessions', enabled: newVal });
+                },
+              },
+              ghostHeadlessAgents: officeRunsTerminals(terminalAvailable)
+                ? { on: ghostHeadlessAgents, toggle: handleToggleGhostHeadlessAgents }
+                : null,
+              showHostDirectories: {
+                on: showHostDirectories,
+                toggle: () => {
+                  const newVal = !showHostDirectories;
+                  setShowHostDirectories(newVal);
+                  transport.send({ type: 'setShowHostDirectories', enabled: newVal });
+                },
+              },
+            },
+            agents: {
+              permissionMode: {
+                mode: permissionMode,
+                offered: offeredPermissionModes,
+                choose: (mode) => {
+                  setPermissionMode(mode);
+                  transport.send({ type: 'setPermissionMode', mode });
+                },
+              },
+              uploadDirectory: terminalAvailable ? uploadDirectory : null,
+              alwaysShowLabels: { on: alwaysShowOverlay, toggle: handleToggleAlwaysShowOverlay },
+            },
+            provider: {
+              hooksInstalled: claudeHooksInstalled,
+              hooksStatusSeq: hooksStatusSeq['claude'] ?? 0,
+              hooksDisclosure: hooksDisclosure['claude'] ?? null,
+              setHooksEnabled: (enabled) => {
+                // Sets the DISPLAYED state (actual install), not the preference: when the two disagree — preference
+                // on, nothing installed while consent is pending — toggling the preference would turn hooks OFF for a
+                // user asking for ON. No optimistic local update either; both backends answer with the truthful
+                // hooksStatus the switch renders, so it lands correct instead of flickering when an install fails.
+                // Nothing sends until the provider's row has arrived.
+                if (!Object.hasOwn(hooksInstalled, 'claude')) return false;
+                transport.send({ type: 'setHooksEnabled', providerId: 'claude', enabled });
+                return true;
+              },
+            },
+            externalAssets: { directories: externalAssetDirectories },
+            help: {
+              replayIntro: !introUnfinished
+                ? () => {
+                    setIntroReplayed(true);
+                    transport.send({ type: 'replayIntro' });
+                  }
+                : undefined,
+              // No ask and no greeter: the Guide joins seated, as any agent
+              // does, and its terminal opens focused like a + launch.
+              tutorial: tutorial.status && {
+                status: tutorial.status,
+                rejected: tutorial.rejected,
+                start: () => {
+                  expectLaunch();
+                  startTutorial(replayPalette(castStore.getState().profiles, Math.random()));
+                },
+              },
+              debugView: { on: isDebugMode, toggle: handleToggleDebugMode },
+            },
+            about: { version: extensionVersion },
+          }}
+        />
+      )}
 
       {showMigrationNotice && (
         <MigrationNotice onDismiss={() => setMigrationNoticeDismissed(true)} />

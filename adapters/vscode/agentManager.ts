@@ -69,7 +69,8 @@ export interface LaunchTerminalOptions {
   /** The folder the terminal runs in; absent = the Directory's path, else the
    *  first workspace folder, else home. It need not be the Directory's path. */
   cwd?: string;
-  /** The host's persisted permission posture (never a per-launch choice). */
+  /** Skip every permission prompt: the host's persisted Permission mode skip
+   *  (never a per-launch choice). */
   bypassPermissions?: boolean;
   /** Keep the panel on Pixel Agents instead of showing the terminal. */
   suppressShow?: boolean;
@@ -88,7 +89,9 @@ export interface LaunchTerminalOptions {
   mcp?: AgentMcpAccess;
   /** The Guide's asks: its first message (the CLI's starting
    *  prompt), Nickname, permission mode, and the Pixel Office MCP tools it may
-   *  call without a prompt (only with the MCP given). The drawer asks none. */
+   *  call without a prompt (only with the MCP given). The drawer asks none;
+   *  its `bypassPermissions` / `permissionMode` are the host's Permission mode
+   *  as core's `launchPermissions` maps it. */
   firstMessage?: string;
   nickname?: string;
   permissionMode?: string;

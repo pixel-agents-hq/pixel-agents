@@ -240,6 +240,10 @@ export const PERMISSION_NOTE_1_START_SEC = 0;
 export const PERMISSION_NOTE_2_START_SEC = 0.12;
 export const PERMISSION_NOTE_DURATION_SEC = 0.15;
 export const PERMISSION_VOLUME = 0.12;
+/** A volume moved with no pointer held (the keyboard) waits this long after
+ *  the last step before it plays the chime at the new volume and saves it:
+ *  one chime per setting, not per step. A drag does both when it lets go. */
+export const SOUND_VOLUME_SETTLE_MS = 250;
 
 // ── Furniture Animation ─────────────────────────────────────
 export const FURNITURE_ANIM_INTERVAL_SEC = 0.2;
@@ -763,6 +767,17 @@ export const CHARACTER_PAINT_FALLBACK = '#000000';
  *  this many steps. */
 export const CAST_OFFICE_SYNC_MS = 150;
 export const CAST_HISTORY = { mergeMs: 500, limit: 100 } as const;
+
+// ── Settings window (settings/) ─────────────────────────────
+/** The side-panel form's size: the category list beside the chosen page. */
+export const SETTINGS_WINDOW_WIDTH_PX = 680;
+export const SETTINGS_WINDOW_HEIGHT_PX = 540;
+export const SETTINGS_NAV_WIDTH_PX = 190;
+/** Below this much width (a phone, a narrow VS Code panel) the window fills
+ *  the screen instead: the category list, then the chosen page with Back. */
+export const SETTINGS_SIDE_PANEL_MIN_WIDTH_PX = 600;
+/** The provider category's title before the server names the provider. */
+export const DEFAULT_PROVIDER_NAME = 'Claude Code';
 
 // ── Pixel icons ─────────────────────────────────────────────
 /** Screen pixels per icon pixel (whole number, so the icon stays crisp). */

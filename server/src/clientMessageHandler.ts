@@ -1,6 +1,7 @@
 import type { StateAdapter } from '../../core/src/adapter.js';
-import type { Directory } from '../../core/src/messages.js';
+import type { Directory, SetSound, SetSoundEnabled } from '../../core/src/messages.js';
 import { rosterPick } from '../../core/src/paletteUtils.js';
+import { offeredPermissionModes, type PermissionMode } from '../../core/src/permissionMode.js';
 import type { HookProvider } from '../../core/src/provider.js';
 import { resendAgentActivity } from './agentActivityResend.js';
 import { buildAgentDiagnostics } from './agentDiagnostics.js';
@@ -47,15 +48,21 @@ import { getPaletteCount } from './paletteAssigner.js';
 import { handlePcShellMessage, type PcShellRegistry, type PcShellView } from './pcShells.js';
 import type { ConsentEffects } from './providers/hook/consentExecutor.js';
 import { applyConsentChoice } from './providers/hook/consentExecutor.js';
-import { hooksConsentRequest, replayIntroAsks } from './providers/hook/consentGate.js';
+import {
+  hooksConsentRequest,
+  hooksStatusMessage,
+  replayIntroAsks,
+} from './providers/hook/consentGate.js';
 import { claudeProvider, hookProviderById, hookProviders } from './providers/index.js';
 import { recentCharactersMessage } from './recentCharacters.js';
+import { handleSoundMessage, soundSettingsOf } from './soundMessages.js';
 import { parseUploadDirectory, resolveUploadDirectory } from './terminal/fileUploads.js';
 import { closeStandaloneAgent } from './terminal/standaloneClose.js';
 import {
-  KEY_BYPASS_PERMISSIONS,
+  KEY_PERMISSION_MODE,
   launchIntoDirectory,
   type LaunchOutcome,
+  permissionModeOf,
   resumeInDirectory,
   type StandaloneLaunchDeps,
 } from './terminal/standaloneLaunches.js';
@@ -138,7 +145,6 @@ export interface ClientMessageContext {
 }
 
 // ── Setting key constants (mirror adapters/vscode/constants.ts) ──
-const KEY_SOUND_ENABLED = 'pixel-agents.soundEnabled';
 const KEY_LAST_SEEN_VERSION = 'pixel-agents.lastSeenVersion';
 const KEY_ALWAYS_SHOW_LABELS = 'pixel-agents.alwaysShowLabels';
 const KEY_GHOST_HEADLESS_AGENTS = 'pixel-agents.ghostHeadlessAgents';
@@ -262,7 +268,7 @@ export function handleClientMessage(
     case 'launchAgent': {
       // Standalone can launch: the agent runs in a server-side PTY streamed to
       // the browser drawer (a shell running as the operator -- privileged, like
-      // every message past the read-only gate above). Permission posture is a
+      // every message past the read-only gate above). The Permission mode is a
       // persisted per-host setting, never a per-launch field: the client sends
       // only where to launch (no directoryPath = the server cwd).
       if (!runtime || !ctx.ptyManager) break;
@@ -457,7 +463,14 @@ export function handleClientMessage(
       break;
 
     case 'setSoundEnabled':
-      adapter?.setSetting(KEY_SOUND_ENABLED, msg.enabled);
+    case 'setSound':
+      // Every office plays what its own Settings shows, so every office hears of it.
+      handleSoundMessage(
+        msg as unknown as SetSoundEnabled | SetSound,
+        adapter,
+        (m) => store.broadcast({ ...m }),
+        (m) => send({ ...m }),
+      );
       break;
 
     case 'setLastSeenVersion':
@@ -582,16 +595,15 @@ export function handleClientMessage(
       break;
     }
 
-    case 'setBypassPermissions': {
-      if (typeof msg.enabled !== 'boolean' || !adapter) break;
-      adapter.setSetting(KEY_BYPASS_PERMISSIONS, msg.enabled);
-      // Every launch reads the persisted posture, so every office must show it:
-      // a second tab still reading "off" would launch with the flag regardless.
+    case 'setPermissionMode': {
+      // Only a mode the launching provider offers (no auto for a CLI without one).
+      if (!adapter || !offeredPermissionModes(claudeProvider).includes(msg.mode as PermissionMode))
+        break;
+      adapter.setSetting(KEY_PERMISSION_MODE, msg.mode);
+      // Every launch reads the persisted mode, so every office must show it:
+      // a second tab still reading "ask" would launch in skip regardless.
       // Published as read back, so a failed write shows the truth, not the ask.
-      store.broadcast({
-        type: 'bypassPermissionsUpdated',
-        enabled: adapter.getSetting(KEY_BYPASS_PERMISSIONS, false),
-      });
+      store.broadcast({ type: 'permissionModeUpdated', mode: permissionModeOf(adapter) });
       break;
     }
 
@@ -666,7 +678,7 @@ async function applyHooksPreference(
     }
     // Always report the ACTUAL install state — the toggle expresses intent,
     // not outcome (the installer refuses to touch an unparseable file).
-    send({ type: 'hooksStatus', providerId: provider.id, installed });
+    send({ ...hooksStatusMessage(provider, installed) });
   } catch (err) {
     console.error('[Pixel Agents] Applying the hooks preference failed:', err);
   }
@@ -705,11 +717,7 @@ function standaloneConsentEffects(
     },
     reportHooksStatus: async () => {
       try {
-        send({
-          type: 'hooksStatus',
-          providerId: provider.id,
-          installed: await provider.areHooksInstalled(),
-        });
+        send({ ...hooksStatusMessage(provider, await provider.areHooksInstalled()) });
       } catch {
         // Never let a status broadcast mask the error already surfaced.
       }
@@ -814,7 +822,7 @@ function handleWebviewReady(send: WsSend, ctx: ClientMessageContext): void {
         return false;
       })
       .then((installed) => {
-        send({ type: 'hooksStatus', providerId: provider.id, installed });
+        send({ ...hooksStatusMessage(provider, installed) });
         // 4a-bis. First-run consent, asked in the app: this connect is the moment the user can be asked, so the ask
         // rides the handshake and consentGate owns every condition (VS Code calls the same function). The record is
         // re-read here rather than taken from startup — another tab may have answered while this one loaded.
@@ -954,7 +962,7 @@ function handleWebviewReady(send: WsSend, ctx: ClientMessageContext): void {
 function settingsSnapshot(adapter: StateAdapter | undefined) {
   return {
     type: 'settingsLoaded',
-    soundEnabled: adapter?.getSetting(KEY_SOUND_ENABLED, true) ?? true,
+    ...soundSettingsOf(adapter),
     lastSeenVersion: adapter?.getSetting(KEY_LAST_SEEN_VERSION, '') ?? '',
     extensionVersion: process.env.PIXEL_AGENTS_VERSION ?? '',
     watchAllSessions: adapter?.getSetting(KEY_WATCH_ALL_SESSIONS, false) ?? false,
@@ -966,7 +974,8 @@ function settingsSnapshot(adapter: StateAdapter | undefined) {
     hooksEnabled: getHooksEnabled(claudeProvider.id),
     externalAssetDirectories: readConfig().externalAssetDirectories,
     showAreas: adapter?.getSetting(KEY_SHOW_AREAS, false) ?? false,
-    bypassPermissions: adapter?.getSetting(KEY_BYPASS_PERMISSIONS, false) ?? false,
+    permissionMode: permissionModeOf(adapter),
+    offeredPermissionModes: offeredPermissionModes(claudeProvider),
     showHostDirectories: adapter?.getSetting(KEY_SHOW_HOST_DIRECTORIES, false) ?? false,
     uploadDirectory: uploadDirectoryOf(adapter),
   } as const;
@@ -1006,15 +1015,16 @@ function refuseReadOnly(
       if (!provider) return;
       void provider
         .areHooksInstalled()
-        .then((installed) => send({ type: 'hooksStatus', providerId: provider.id, installed }));
+        .then((installed) => send({ ...hooksStatusMessage(provider, installed) }));
       return;
     }
     case 'setSoundEnabled':
+    case 'setSound':
     case 'setAlwaysShowLabels':
     case 'setGhostHeadlessAgents':
     case 'setWatchAllSessions':
     case 'setShowAreas':
-    case 'setBypassPermissions':
+    case 'setPermissionMode':
     case 'setShowHostDirectories':
     case 'setUploadDirectory':
       send(settingsSnapshot(ctx.store.getAdapter()));

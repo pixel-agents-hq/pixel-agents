@@ -3,6 +3,7 @@ import * as os from 'os';
 import * as path from 'path';
 
 import { normalizeProjectPath } from '../../../../../core/src/normalizeProjectPath.js';
+import type { PermissionMode } from '../../../../../core/src/permissionMode.js';
 import type {
   AgentEvent,
   HookProvider,
@@ -140,6 +141,34 @@ const CLAUDE_PERMISSION_MODES = [
   'dontAsk',
   'bypassPermissions',
 ] as const;
+
+/**
+ * The least office Permission mode (ask < auto < skip) under which a launch
+ * may ask for each of Claude Code's modes by name (Claude Code's permission
+ * modes docs). The rule: a mode sits under an office mode when it never lets
+ * the agent do, without asking the user, something that office mode would
+ * have asked about. plan is the one decided exception.
+ * - default: asks before edits and commands, as the office's ask does.
+ * - dontAsk: denies whatever would prompt instead of asking, so it does less
+ *   unasked than default, never more.
+ * - acceptEdits: file edits and common filesystem commands (mkdir, touch, mv,
+ *   cp) without asking, which ask would ask about; auto lets edits in the
+ *   working directory through unasked too and asks about none of these.
+ * - plan: edits nothing, so it sits with ask, by the user's decision
+ *   (2026-11-26), made knowing it runs without asking the commands the CLI's
+ *   own classifier approves (useAutoModeDuringPlan, on by default), which ask
+ *   would have asked about.
+ * - auto: the office's auto itself.
+ * - bypassPermissions: skips every prompt: skip only.
+ */
+const CLAUDE_PERMISSION_MODE_NEEDS = {
+  default: 'ask',
+  dontAsk: 'ask',
+  acceptEdits: 'auto',
+  plan: 'ask',
+  auto: 'auto',
+  bypassPermissions: 'skip',
+} as const satisfies Record<(typeof CLAUDE_PERMISSION_MODES)[number], PermissionMode>;
 
 function buildLaunchCommand(
   sessionId: string,
@@ -471,6 +500,11 @@ export const claudeProvider: HookProvider = {
   isInheritedSessionEnv: isInheritedClaudeSessionEnv,
   permissionModes: CLAUDE_PERMISSION_MODES,
   bypassPermissionMode: 'bypassPermissions',
+  permissionModeNeeds: CLAUDE_PERMISSION_MODE_NEEDS,
+  // Asks before edits and commands. Named on every ask launch: a session
+  // started with no mode is in auto since Claude Code v2.1.283 (`manual` is
+  // the same mode's newer name, v2.1.200+; `default` is taken by every version).
+  askPermissionMode: 'default',
   // Auto mode: safe actions go through, risky ones still ask.
   autoPermissionMode: 'auto',
   // The CLI's alias for its newest Opus.
