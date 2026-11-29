@@ -47,7 +47,7 @@ import { getPaletteCount } from './paletteAssigner.js';
 import { handlePcShellMessage, type PcShellRegistry, type PcShellView } from './pcShells.js';
 import type { ConsentEffects } from './providers/hook/consentExecutor.js';
 import { applyConsentChoice } from './providers/hook/consentExecutor.js';
-import { hooksConsentRequest } from './providers/hook/consentGate.js';
+import { hooksConsentRequest, replayIntroAsks } from './providers/hook/consentGate.js';
 import { claudeProvider, hookProviderById, hookProviders } from './providers/index.js';
 import { recentCharactersMessage } from './recentCharacters.js';
 import { parseUploadDirectory, resolveUploadDirectory } from './terminal/fileUploads.js';
@@ -507,6 +507,11 @@ export function handleClientMessage(
       // The Intro's sign-in step. Shared with the VS Code adapter; a sign-in
       // belongs to the connection that started it, so it needs a connection.
       if (ctx.client) cliSignIns.handle(msg, ctx.client, (m) => send({ ...m }));
+      break;
+
+    case 'replayIntro':
+      // The Intro's asks again, to this office alone. Shared with the VS Code adapter.
+      replayIntroAsks(hookProviders, ctx.officeMcp, send);
       break;
 
     case 'hooksConsentResponse': {
