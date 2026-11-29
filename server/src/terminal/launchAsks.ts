@@ -33,9 +33,9 @@ export interface LaunchAsks {
   /** The office's own Permission mode for this launch, in place of the
    *  setting: the server's choice, never an agent's (launch_agent cannot set
    *  it), so it is not held to the setting (the tutorial's Guide, in auto
-   *  whatever the user chose). The server only ever sets a mode that is not
-   *  skip: the Guide's ask promises the CLI still asks. */
-  officePermissionMode?: PermissionMode;
+   *  whatever the user chose). Never skip, and the type carries that promise:
+   *  the CLI still asks before anything a skip would let through. */
+  officePermissionMode?: Exclude<PermissionMode, 'skip'>;
   /** A seat id: taken when free, else the office picks one. Wins over a
    *  resumed agent's old seat. */
   seatId?: string;

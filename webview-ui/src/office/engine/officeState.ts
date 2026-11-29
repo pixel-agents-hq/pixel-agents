@@ -1,4 +1,6 @@
+import { findPath, getWalkableTiles, isWalkable } from '../../../../core/src/layout/tileMap.js';
 import { spotBeside } from '../../../../core/src/layout/visitSpot.js';
+import { pairWorkstations } from '../../../../core/src/layout/workstations.js';
 import type { AgentWorktree, LayoutBuildout } from '../../../../core/src/messages.js';
 import { chooseLook } from '../../../../core/src/paletteUtils.js';
 import {
@@ -16,11 +18,7 @@ import {
   WAITING_BUBBLE_DURATION_SEC,
 } from '../../constants.js';
 import { contextUsedShare } from '../contextGauge.js';
-import {
-  getAnimationFrames,
-  getCatalogEntry,
-  getStateVariant,
-} from '../layout/furnitureCatalog.js';
+import { activeCatalog, getAnimationFrames, getStateVariant } from '../layout/furnitureCatalog.js';
 import {
   createDefaultLayout,
   getBlockedTiles,
@@ -28,8 +26,6 @@ import {
   layoutToSeats,
   layoutToTileMap,
 } from '../layout/layoutSerializer.js';
-import { findPath, getWalkableTiles, isWalkable } from '../layout/tileMap.js';
-import { pairWorkstations } from '../layout/workstations.js';
 import { getPetCount, getPetName } from '../sprites/petSpriteData.js';
 import { getLoadedCharacterCount } from '../sprites/spriteData.js';
 import type {
@@ -120,11 +116,18 @@ export class OfficeState {
     this.selectionListeners.add(listener);
     return () => this.selectionListeners.delete(listener);
   }
-  cameraFollowId: number | null = null;
-  /** The piece of interactive furniture the camera centres on (the last one
-   *  clicked), as it follows a clicked character. A followed character
-   *  outranks it; a manual pan or a click anywhere else lets go of it. */
-  cameraPieceUid: string | null = null;
+  /** What the camera centres on: a followed agent's character, or the piece of
+   *  interactive furniture clicked last (centred on as a clicked character is
+   *  followed). One at a time; a manual pan or a click anywhere else lets go. */
+  cameraTarget: { kind: 'agent'; id: number } | { kind: 'piece'; uid: string } | null = null;
+  /** The agent the camera follows, or null. */
+  get cameraFollowId(): number | null {
+    return this.cameraTarget?.kind === 'agent' ? this.cameraTarget.id : null;
+  }
+  /** The piece the camera centres on, or null. */
+  get cameraPieceUid(): string | null {
+    return this.cameraTarget?.kind === 'piece' ? this.cameraTarget.uid : null;
+  }
   hoveredAgentId: number | null = null;
   hoveredTile: { col: number; row: number } | null = null;
   /** Maps "parentId:toolId" → sub-agent character ID (negative) */
@@ -163,7 +166,7 @@ export class OfficeState {
 
   /** World-space point the camera drifts to while the greeter is up
    *  (the Intro's dialog recomputes it every frame: the greeter, centred in what the
-   *  dialog leaves of the office). An explicit cameraFollowId outranks it. */
+   *  dialog leaves of the office). An explicit cameraTarget outranks it. */
   greeterCameraTarget: { x: number; y: number } | null = null;
   /** Latched by a manual pan during the ask: the user took the camera, so the
    *  overlay's per-frame updates stop re-centering. Reset on spawn/despawn. */
@@ -242,7 +245,7 @@ export class OfficeState {
     this.layout = layout || createDefaultLayout();
     this.tileMap = layoutToTileMap(this.layout);
     this.seats = layoutToSeats(this.layout.furniture);
-    this.seatWorkstations = pairWorkstations(this.seats, this.layout.furniture, getCatalogEntry);
+    this.seatWorkstations = pairWorkstations(activeCatalog(), this.seats, this.layout.furniture);
     this.blockedTiles = getBlockedTiles(this.layout.furniture);
     this.furniture = layoutToFurnitureInstances(this.layout.furniture);
     this.walkableTiles = getWalkableTiles(this.tileMap, this.blockedTiles);
@@ -258,7 +261,7 @@ export class OfficeState {
     this.layout = layout;
     this.tileMap = layoutToTileMap(layout);
     this.seats = layoutToSeats(layout.furniture);
-    this.seatWorkstations = pairWorkstations(this.seats, layout.furniture, getCatalogEntry);
+    this.seatWorkstations = pairWorkstations(activeCatalog(), this.seats, layout.furniture);
     this.blockedTiles = getBlockedTiles(layout.furniture);
     this.rebuildFurnitureInstances();
     this.walkableTiles = getWalkableTiles(this.tileMap, this.blockedTiles);
@@ -785,9 +788,18 @@ export class OfficeState {
   /** Every manual pan (mouse, wheel, touch) takes the camera back from both
    *  automatic drivers: character follow and the greeter's ask. */
   breakCameraFollow(): void {
-    this.cameraFollowId = null;
-    this.cameraPieceUid = null;
+    this.clearCameraTarget();
     this.cancelGreeterCamera();
+  }
+
+  /** Have the camera follow an agent's character (letting go of any piece). */
+  followAgent(id: number): void {
+    this.cameraTarget = { kind: 'agent', id };
+  }
+
+  /** The camera follows nothing (the greeter's point, if any, takes over). */
+  clearCameraTarget(): void {
+    this.cameraTarget = null;
   }
 
   /** Select an agent's character and have the camera follow it — what a card
@@ -795,8 +807,7 @@ export class OfficeState {
   selectAndFollow(id: number): void {
     if (!this.characters.has(id)) return;
     this.selectedAgentId = id;
-    this.cameraFollowId = id;
-    this.cameraPieceUid = null;
+    this.followAgent(id);
   }
 
   /** Have the camera centre on a piece of furniture — what a click on one does to
@@ -804,8 +815,7 @@ export class OfficeState {
    *  selectAndFollow, so no character stays selected or followed. */
   followPiece(uid: string): void {
     this.selectedAgentId = null;
-    this.cameraFollowId = null;
-    this.cameraPieceUid = uid;
+    this.cameraTarget = { kind: 'piece', uid };
   }
 
   /** The agent that owns `id`'s terminal: a sub-agent's parent, else itself. */
@@ -834,7 +844,7 @@ export class OfficeState {
   /** Stop selecting and following a character that is leaving. */
   private forgetSelection(id: number): void {
     if (this.selectedAgentId === id) this.selectedAgentId = null;
-    if (this.cameraFollowId === id) this.cameraFollowId = null;
+    if (this.cameraFollowId === id) this.cameraTarget = null;
   }
 
   /** The seat paired with a workstation piece (the chair in front of a PC), or null. */

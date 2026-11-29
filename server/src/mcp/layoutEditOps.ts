@@ -352,7 +352,7 @@ function applyOp(
         note('already there');
         return { ...same, at: item };
       }
-      const plan = planFurnitureMove(catalog, layout, op.uid, op.col, op.row)!;
+      const plan = planFurnitureMove(catalog, layout, [op.uid], op.col, op.row)!;
       if (!plan.valid) {
         const group = new Set(plan.items.map((f) => f.uid));
         const blocked = plan.items.find(

@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import type {
   ExternalAsset,
@@ -9,17 +9,11 @@ import { Button } from '../../components/ui/Button.js';
 import { PixelText } from '../../components/ui/PixelText.js';
 import { isBrowserRuntime } from '../../runtime.js';
 import { transport } from '../../transport/index.js';
-import { ActionRow, SettingRow } from '../rows.js';
-import type { SettingsPageProps } from '../settingsEnv.js';
+import { useExternalAssets } from '../externalAssetsStore.js';
+import { ActionRow, ConfirmLine, SettingRow, TextFieldRow } from '../rows.js';
 import { BrowserImportRow, HostImportRow, ImportDropZone } from './ExternalAssetImport.js';
 import { ExternalAssetThumbnails } from './ExternalAssetThumbnails.js';
 import { useBrowserImport } from './useBrowserImport.js';
-
-/** External assets' part of the office. */
-export interface ExternalAssetsEnv {
-  /** The external assets added, as the server lists them. */
-  assets: ExternalAsset[];
-}
 
 /** How an entry names its kind and origin on the tab. */
 const KIND_LABEL: Record<ExternalAssetKind, string> = {
@@ -73,8 +67,8 @@ function useAddRefusal(): [Refusal | null, () => void] {
  * its own Reload and Remove. A path that is none of the three is refused, with
  * the reason shown under the Add control.
  */
-export function ExternalAssetsPage({ env }: SettingsPageProps) {
-  const { assets } = env.externalAssets;
+export function ExternalAssetsPage() {
+  const assets = useExternalAssets();
   const [refusal, clearRefusal] = useAddRefusal();
   const importer = useBrowserImport();
   return (
@@ -187,23 +181,13 @@ function AssetEntry({ asset }: { asset: ExternalAsset }) {
             )}
           </div>
           {confirming && (
-            <div
-              role="alert"
-              data-testid="external-asset-remove-confirm"
-              className="flex flex-wrap items-center gap-6 text-sm"
-            >
-              <span className="leading-snug">
-                Removing it deletes the office&apos;s copy of {name}.
-              </span>
-              <span className="flex items-center gap-4">
-                <Button size="sm" variant="accent" onClick={remove}>
-                  Delete
-                </Button>
-                <Button size="sm" onClick={() => setConfirming(false)}>
-                  Cancel
-                </Button>
-              </span>
-            </div>
+            <ConfirmLine
+              testId="external-asset-remove-confirm"
+              message={`Removing it deletes the office's copy of ${name}.`}
+              accept="Delete"
+              onAccept={remove}
+              onCancel={() => setConfirming(false)}
+            />
           )}
           <ExternalAssetThumbnails asset={asset} />
           {asset.problems.length > 0 && (
@@ -228,7 +212,6 @@ function AddByPathRow({
   refusal: Refusal | null;
   clearRefusal: () => void;
 }) {
-  const id = useId();
   const [draft, setDraft] = useState('');
   // A refused path comes back to the field, to be corrected.
   useEffect(() => {
@@ -242,36 +225,15 @@ function AddByPathRow({
     setDraft('');
   };
   return (
-    <SettingRow
+    <TextFieldRow
       name="Link Asset"
-      controlId={`${id}-path`}
-      descriptionId={`${id}-description`}
       description={LINK_ASSET_DOES}
-      below={
-        <div className="flex flex-col gap-4">
-          <div className="flex items-center gap-4">
-            <input
-              id={`${id}-path`}
-              type="text"
-              value={draft}
-              placeholder="Full path on the host"
-              aria-describedby={`${id}-description`}
-              autoCapitalize="off"
-              autoCorrect="off"
-              spellCheck={false}
-              onChange={(e) => setDraft(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') add();
-              }}
-              className="flex-1 min-w-0 text-sm py-2 px-4 bg-bg-dark border-2 border-border rounded-none text-text"
-            />
-            <Button variant="default" size="sm" onClick={add} className="shrink-0">
-              Add
-            </Button>
-          </div>
-          {refusal && <RefusalLine refusal={refusal} />}
-        </div>
-      }
+      value={draft}
+      onChange={setDraft}
+      onSubmit={add}
+      action="Add"
+      placeholder="Full path on the host"
+      below={refusal && <RefusalLine refusal={refusal} />}
     />
   );
 }

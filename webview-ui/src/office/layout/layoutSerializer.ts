@@ -11,9 +11,9 @@ import {
   layoutToSeats as coreLayoutToSeats,
 } from '../../../../core/src/layout/layoutSerializer.js';
 import { getColorizedSprite } from '../colorize.js';
-import type { FurnitureInstance, PlacedFurniture, Seat } from '../types.js';
+import type { FurnitureInstance, PlacedFurniture } from '../types.js';
 import { TILE_SIZE } from '../types.js';
-import { activeCatalog, getCatalogEntry, getOrientationInGroup } from './furnitureCatalog.js';
+import { bindToCatalog, getCatalogEntry, getOrientationInGroup } from './furnitureCatalog.js';
 
 export {
   createDefaultLayout,
@@ -102,22 +102,10 @@ export function layoutToFurnitureInstances(furniture: PlacedFurniture[]): Furnit
 
 /** Get all tiles blocked by furniture footprints, optionally excluding a set of tiles.
  *  Skips top backgroundTiles rows so characters can walk through them. */
-export function getBlockedTiles(
-  furniture: PlacedFurniture[],
-  excludeTiles?: Set<string>,
-): Set<string> {
-  return coreGetBlockedTiles(activeCatalog(), furniture, excludeTiles);
-}
+export const getBlockedTiles = bindToCatalog(coreGetBlockedTiles);
 
 /** Get tiles blocked for placement purposes — skips top backgroundTiles rows per item. */
-export function getPlacementBlockedTiles(
-  furniture: PlacedFurniture[],
-  excluded?: ReadonlySet<string>,
-): Set<string> {
-  return coreGetPlacementBlockedTiles(activeCatalog(), furniture, excluded);
-}
+export const getPlacementBlockedTiles = bindToCatalog(coreGetPlacementBlockedTiles);
 
 /** Generate seats from chair furniture (core's layoutToSeats over the webview's catalogue). */
-export function layoutToSeats(furniture: PlacedFurniture[]): Map<string, Seat> {
-  return coreLayoutToSeats(activeCatalog(), furniture);
-}
+export const layoutToSeats = bindToCatalog(coreLayoutToSeats);

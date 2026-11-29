@@ -311,8 +311,6 @@ export const FURNITURE_LABEL_HOVER_GRACE_MS = 450;
 export const FURNITURE_LABEL_SELECTOR = '[data-testid="furniture-label"]';
 /** The Directory selector stands this far above its PC (a label hugs it; a menu of buttons needs air). */
 export const PC_DIRECTORY_SELECTOR_GAP_PX = 8;
-/** A PC shell's card draws its furniture in this state: a shell means the PC is on. */
-export const PC_SHELL_CARD_STATE = 'on';
 /** How a Furniture label names an agent that has no Nickname, character name or Directory. */
 export const UNNAMED_AGENT_LABEL = 'An agent';
 /** The Intro's dialog box: its width cap (CSS px), the gap kept from the

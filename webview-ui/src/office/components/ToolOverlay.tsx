@@ -1,11 +1,7 @@
 import { Fragment, useEffect, useLayoutEffect, useRef } from 'react';
 
-import type {
-  AgentLabelSetting,
-  AgentLabelStatus,
-} from '../../../../core/src/agentLabelSetting.js';
+import type { AgentLabelSetting } from '../../../../core/src/agentLabelSetting.js';
 import {
-  AGENT_ACTIVITY_TEXT,
   BUBBLE_FADE_DURATION_SEC,
   BUBBLE_SITTING_OFFSET_PX,
   BUBBLE_VERTICAL_OFFSET_PX,
@@ -20,8 +16,8 @@ import {
 } from '../../constants.js';
 import type { SubagentCharacter } from '../../hooks/useExtensionMessages.js';
 import { useFrameTick } from '../../hooks/useFrameTick.js';
+import { agentLabelFactsOf } from '../agentLabelFacts.js';
 import {
-  type AgentLabelFacts,
   agentLabelView,
   speechBubbleKind,
   speechBubbleShown,
@@ -31,9 +27,10 @@ import type { OfficeState } from '../engine/officeState.js';
 import { overlayProjection } from '../projection.js';
 import { getCachedSprite } from '../sprites/spriteCache.js';
 import { speechBubbleSprite } from '../sprites/spriteData.js';
-import type { Character, ToolActivity } from '../types.js';
+import type { ToolActivity } from '../types.js';
 import { CharacterState } from '../types.js';
 import { AgentLabel } from './AgentLabel.js';
+import { CachedSpriteCanvas } from './CachedSpriteCanvas.js';
 
 interface ToolOverlayProps {
   officeState: OfficeState;
@@ -51,134 +48,6 @@ interface ToolOverlayProps {
   editing: boolean;
   /** The name of the character a palette wears (the cast's), for the name part. */
   characterNameOf: (palette: number) => string | undefined;
-}
-
-/** Derive a short human-readable activity string from tools/status */
-function getActivityText(
-  agentId: number,
-  agentTools: Record<number, ToolActivity[]>,
-  isActive: boolean,
-  bubbleType: 'permission' | 'waiting' | null,
-  waitingAwaitingInput: boolean,
-): string {
-  if (bubbleType === 'permission') return AGENT_ACTIVITY_TEXT.needsApproval;
-  // Only the idle case ("Waiting for input") gets a dedicated label. A finished
-  // turn (Stop, waitingAwaitingInput=false) falls through so the checkmark alone
-  // signals "done", same as the original behavior.
-  if (bubbleType === 'waiting' && waitingAwaitingInput) return AGENT_ACTIVITY_TEXT.waitingForInput;
-
-  const tools = agentTools[agentId];
-  if (tools && tools.length > 0) {
-    // Find the latest non-done tool
-    const activeTool = [...tools].reverse().find((t) => !t.done);
-    if (activeTool) {
-      if (activeTool.permissionWait) return AGENT_ACTIVITY_TEXT.needsApproval;
-      return activeTool.status;
-    }
-    // All tools done but agent still active (mid-turn) — keep showing last tool status
-    if (isActive) {
-      const lastTool = tools[tools.length - 1];
-      if (lastTool) return lastTool.status;
-    }
-  }
-
-  return AGENT_ACTIVITY_TEXT.idle;
-}
-
-/** What the label over character `id` is about, as the label rule reads it. */
-function labelFactsOf(
-  id: number,
-  ch: Character,
-  isSelected: boolean,
-  agentTools: Record<number, ToolActivity[]>,
-  subagentTools: Record<number, Record<string, ToolActivity[]>>,
-  subagentCharacters: SubagentCharacter[],
-  characterNameOf: (palette: number) => string | undefined,
-): AgentLabelFacts {
-  const isSub = ch.isSubagent;
-  const hasWaitingBubble = ch.bubbleType === 'waiting';
-  const subHasPermission = isSub && ch.bubbleType === 'permission';
-  let activity: string;
-  if (hasWaitingBubble && ch.waitingAwaitingInput) {
-    // Idle, waiting on the user -> dedicated label. A finished turn (Stop)
-    // shows only the checkmark and falls through to the normal idle text.
-    activity = AGENT_ACTIVITY_TEXT.waitingForInput;
-  } else if (isSub) {
-    if (subHasPermission) {
-      activity = AGENT_ACTIVITY_TEXT.needsApproval;
-    } else {
-      // Hover shows the subtask title; SELECTING the sub reveals its live
-      // tool activity (watched sub-agents stream it via subagentToolStart).
-      const sub = subagentCharacters.find((s) => s.id === id);
-      const rows = sub ? subagentTools[sub.parentAgentId]?.[sub.parentToolId] : undefined;
-      const activeRow = isSelected && rows ? [...rows].reverse().find((t) => !t.done) : undefined;
-      activity = activeRow?.status ?? (sub?.label || 'Subtask');
-    }
-  } else {
-    activity = getActivityText(
-      id,
-      agentTools,
-      ch.isActive,
-      ch.bubbleType,
-      ch.waitingAwaitingInput ?? false,
-    );
-  }
-
-  const tools = agentTools[id];
-  const hasPermission = subHasPermission || !!tools?.some((t) => t.permissionWait && !t.done);
-  const hasActiveTools = tools?.some((t) => !t.done);
-  let dot: AgentLabelFacts['dot'] = null;
-  if (hasPermission || hasWaitingBubble) dot = 'attention';
-  else if (ch.isActive && hasActiveTools) dot = 'active';
-
-  // The glossary's status. Waiting for input lasts until the next turn (the
-  // bubble's fade doesn't end it); an agent that never took a turn is Done.
-  let status: AgentLabelStatus = 'done';
-  if (hasPermission || ch.bubbleType === 'permission') status = 'permissionRequest';
-  else if (ch.isActive) status = 'active';
-  else if (waitsForInput(ch)) status = 'waitingForInput';
-
-  const teamRole = ch.isTeamLead ? 'LEAD' : ch.agentName || null;
-  return {
-    status,
-    isSubagent: isSub,
-    activity,
-    dot,
-    teamRole: teamRole ? { text: teamRole, lead: !!ch.isTeamLead } : null,
-    directory: ch.directoryName || null,
-    nickname: ch.nickname || null,
-    characterName: characterNameOf(ch.palette) || null,
-    branch: ch.worktree?.branch ?? null,
-    // Every agent gets one — lead, teammate, adopted, headless — as soon as the
-    // server reports its context (a cleared session's 0 included: a full
-    // gauge). Sub-agents never do: no session of their own, nothing reported.
-    gauge:
-      !isSub && ch.contextReported === true
-        ? { tokens: ch.contextTokens, maxTokens: ch.maxContextTokens }
-        : null,
-    checkmarkShowing: hasWaitingBubble && !ch.waitingAwaitingInput,
-  };
-}
-
-/** A speech-bubble sprite blitted into a DOM canvas. Bubbles live in the DOM
- *  (not the office canvas) so they can stack ABOVE the status label panels —
- *  canvas content can never out-paint the DOM overlay. */
-function OverlayBubble({ cached, dpr }: { cached: HTMLCanvasElement; dpr: number }) {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    canvas.width = cached.width;
-    canvas.height = cached.height;
-    canvas.getContext('2d')?.drawImage(cached, 0, 0);
-  }, [cached]);
-  return (
-    <canvas
-      ref={canvasRef}
-      className="block"
-      style={{ width: cached.width / dpr, height: cached.height / dpr }}
-    />
-  );
 }
 
 /** A Message's gist as a speech bubble: text in a pixel panel, wrapping at
@@ -230,7 +99,7 @@ export function ToolOverlay({
 
   const el = containerRef.current;
   if (!el) return null;
-  // dpr is also needed to size the bubble canvases in CSS px (OverlayBubble).
+  // dpr is also needed to size the bubble canvases in CSS px (CachedSpriteCanvas).
   const dpr = window.devicePixelRatio || 1;
   const project = overlayProjection(
     officeState.getLayout(),
@@ -328,20 +197,19 @@ export function ToolOverlay({
               data-bubble={bubbleKind}
               data-agent-id={id}
             >
-              <OverlayBubble cached={cachedBubble} dpr={dpr} />
+              <CachedSpriteCanvas source={cachedBubble} dpr={dpr} />
             </div>
           );
         }
 
-        const facts = labelFactsOf(
+        const facts = agentLabelFactsOf(ch, {
           id,
-          ch,
-          isSelected,
+          selected: isSelected,
           agentTools,
           subagentTools,
           subagentCharacters,
           characterNameOf,
-        );
+        });
         const view = agentLabelView(agentLabel, facts, {
           hovered: isHovered,
           selected: isSelected,

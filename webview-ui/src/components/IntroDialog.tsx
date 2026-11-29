@@ -13,7 +13,6 @@ import {
   CLAUDE_CODE_INSTALL_COMMAND,
   CLAUDE_CODE_URL,
   INTRO_DIALOG_BOTTOM_PX,
-  INTRO_DIALOG_CAMERA_BOX_PX,
   INTRO_DIALOG_EDGE_MARGIN_PX,
   INTRO_DIALOG_MAX_WIDTH_PX,
   INTRO_DIALOG_MENU_GAP_PX,
@@ -31,12 +30,22 @@ import { tutorialOffered } from '../tutorial/tutorialOffer.js';
 import { useUsageBridge } from '../usage/useUsageBridge.js';
 import { CharacterMugShot } from './CharacterMugShot.js';
 import { type IntroChoiceId, type IntroChoiceOption, IntroChoices } from './IntroChoices.js';
-import { dialogLetterBudget, dialogMessages, introCameraTarget } from './introDialogRules.js';
+import {
+  currentStep,
+  dialogLetterBudget,
+  dialogMessages,
+  introSteps,
+  stepBefore as stepBeforeOf,
+  type StepId,
+  stepLines,
+  stepTitle,
+} from './introDialogRules.js';
 import { IntroDiscordOption, IntroOption, IntroOptions, IntroPanel } from './IntroOptions.js';
 import { IntroBelowSlot, IntroOptionsSlot } from './introOptionsSlot.js';
 import { IntroSignIn } from './IntroSignIn.js';
 import { Button } from './ui/Button.js';
 import { PixelIcon } from './ui/PixelIcon.js';
+import { useIntroCamera } from './useIntroCamera.js';
 
 interface IntroDialogProps {
   officeState: OfficeState;
@@ -93,10 +102,11 @@ interface IntroDialogProps {
     rejected: { reason: string; seq: number } | null;
     onStart: (palette: number) => void;
   };
-  /** Settings → Replay the Intro: what is on now, the choices' boxes as they
-   *  start (a first run starts them all off). The usage bars box is offered
-   *  whether or not the bars are on, and unticking it turns them off. */
-  replay?: Record<IntroChoiceId, boolean>;
+  /** The choices' boxes as they start: what was on as the tour's asks
+   *  arrived (a first run: all off; Settings → Replay the Intro: the
+   *  machine's settings). The usage bars box is offered whether or not the
+   *  bars are on, and unticking it turns them off. */
+  startChoices?: Record<IntroChoiceId, boolean>;
   /** This tour was asked for (Settings → Replay the Intro), not the first
    *  run: it can be closed at any time (the x beside the greeter's name, Escape),
    *  and its greeter is one of the cast drawn at random. */
@@ -105,8 +115,6 @@ interface IntroDialogProps {
 
 /** What has the keyboard for itself: a key typed there is not the tour's. */
 const KEYBOARD_OWNERS = 'input, textarea, select, [contenteditable], .xterm';
-
-type StepId = 'welcome' | 'claudeCode' | 'signIn' | 'choices' | 'closing';
 
 /** Each box's name in the choices step (the server writes the line and the terms). */
 const CHOICE_LABELS: Record<IntroChoiceId, string> = {
@@ -175,7 +183,7 @@ export function IntroDialog({
   onClose,
   escapeSuppressed,
   tutorial,
-  replay,
+  startChoices,
   replayed,
 }: IntroDialogProps) {
   const stackRef = useRef<HTMLDivElement>(null);
@@ -183,10 +191,6 @@ export function IntroDialog({
   const [optionsSlot, setOptionsSlot] = useState<HTMLDivElement | null>(null);
   // Under the dialog box: where a step's error is said.
   const [belowSlot, setBelowSlot] = useState<HTMLDivElement | null>(null);
-  // The office's width (the messages are cut to the box's) and whether the
-  // greeter has finished appearing, both read off the frame tick below.
-  const [officeWidth, setOfficeWidth] = useState(0);
-  const [greeterReady, setGreeterReady] = useState(false);
   const [chosenStep, setStep] = useState<StepId>(hooksAsk ? 'welcome' : 'choices');
 
   // The usage bridge's install state (usageBridgeStatus), undefined until the
@@ -229,18 +233,14 @@ export function IntroDialog({
     hooksAsk !== null && signIn.status?.signedIn === false && !signIn.status.cliMissing;
   // Continue was pressed on the install step and its fresh answer has not come.
   const [leavingInstall, setLeavingInstall] = useState(false);
-  const signInShownRef = useRef(false);
-  if (signedOut) signInShownRef.current = true;
-  const signInShown = signInShownRef.current;
-  const steps: StepId[] = hooksAsk
-    ? [
-        'welcome',
-        ...(hooksAsk.cliInstalled ? [] : (['claudeCode'] as const)),
-        ...(signInShown ? (['signIn'] as const) : []),
-        'choices',
-        'closing',
-      ]
-    : ['choices', 'closing'];
+  // Latched in the very render `signedOut` turns true, and kept.
+  const [signInLatched, setSignInLatched] = useState(false);
+  if (signedOut && !signInLatched) setSignInLatched(true);
+  const steps = introSteps({
+    hooksAsk: hooksAsk !== null,
+    cliInstalled: hooksAsk?.cliInstalled === true,
+    signInShown: signedOut || signInLatched,
+  });
 
   // The choices step's boxes (all off to start; kept across Back, so a revision starts from them).
   const options: IntroChoiceOption[] = [
@@ -263,13 +263,13 @@ export function IntroDialog({
       : []),
   ].map((o) => ({ ...o, label: CHOICE_LABELS[o.id] }));
   const [choices, setChoices] = useState<Record<IntroChoiceId, boolean>>(
-    replay ?? { usage: false, hooks: false, mcp: false },
+    startChoices ?? { usage: false, hooks: false, mcp: false },
   );
   // Continue was pressed and its answers have not all settled: the step holds.
   const [applying, setApplying] = useState(false);
   // The usage bars this tour turned on (a revision turns only those back off).
   // (A replay owns the bars that were on: unticking them there means off.)
-  const usageByTour = useRef(replay?.usage === true);
+  const usageByTour = useRef(startChoices?.usage === true);
   const applyChoices = (): void => {
     setApplying(true);
     if (hooksAsk) onChoice(choices.hooks ? 'install' : 'never');
@@ -284,11 +284,13 @@ export function IntroDialog({
       }
     }
   };
-  // A step the tour no longer has (an ask mooted under it) falls back to the first.
-  const wanted = steps.includes(chosenStep) ? chosenStep : steps[0];
-  // The choices never open over a CLI that reports no login: back to the sign-in.
-  const step = signedOut && steps.indexOf(wanted) > steps.indexOf('signIn') ? 'signIn' : wanted;
+  // A step the tour no longer has (an ask mooted under it) falls back to the
+  // first; the choices never open over a CLI that reports no login.
+  const step = currentStep(steps, chosenStep, signedOut);
   const stepIndex = steps.indexOf(step);
+  // Where Back goes from a step's first message (see `back`): a sign-in step
+  // that has nothing left to ask is passed over.
+  const stepBefore = stepBeforeOf(steps, stepIndex, signIn.status?.signedIn === true);
 
   // Leaving for the choices waits for the server's word on the sign-in: its
   // first answer, and a fresh one after the install step (the CLI may be
@@ -344,42 +346,10 @@ export function IntroDialog({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [onClose, escapeSuppressed, closable, startUnderWay]);
 
-  // Per-frame tick: feed the camera target. It is one fixed point (the spot
-  // the greeter appears on, over the dialog box at its plain height), so the
-  // camera is there before the greeter shows and never moves with a menu or
-  // with the greeter's walk to a seat; ignored after a manual pan
-  // (cancelGreeterCamera).
-  useEffect(() => {
-    let rafId = 0;
-    const tick = () => {
-      const ch = officeState.greeterAnchor();
-      const container = containerRef.current;
-      if (container) {
-        const rect = container.getBoundingClientRect();
-        setOfficeWidth(rect.width);
-        const home = officeState.greeterHome;
-        if (ch && home) {
-          officeState.setGreeterCameraTarget(
-            introCameraTarget({
-              layout: officeState.getLayout(),
-              containerRect: rect,
-              zoom,
-              pan: panRef.current,
-              dpr: window.devicePixelRatio || 1,
-              greeter: home,
-              coveredHeight:
-                INTRO_DIALOG_BOTTOM_PX + INTRO_DIALOG_CAMERA_BOX_PX + INTRO_SPEAKER_HEIGHT_PX,
-            }),
-          );
-        }
-      }
-      // Let the materialization effect finish before the greeter "speaks".
-      setGreeterReady(!ch || ch.matrixEffect !== 'spawn');
-      rafId = requestAnimationFrame(tick);
-    };
-    rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
-  }, [officeState, zoom, containerRef, panRef]);
+  // The camera on the greeter's spot, and what the frame tick reads off the
+  // office: its width (the messages are cut to the box's) and whether the
+  // greeter has finished appearing.
+  const { officeWidth, greeterReady } = useIntroCamera(officeState, containerRef, zoom, panRef);
 
   // Every answer settled: on to the closing step — unless the usage bars were
   // asked for and didn't install, so the step stays to say why.
@@ -401,39 +371,8 @@ export function IntroDialog({
   // The closing step's second part: the invite read, the tutorial's ask up.
   const asking = step === 'closing' && invited && offerTutorial && !!tutorial.status;
 
-  const titles: Record<StepId, string> = {
-    welcome: 'Welcome to Pixel Agents!',
-    claudeCode: 'First, get Claude Code',
-    signIn: 'Sign in to Claude Code',
-    choices: 'Pick what to turn on',
-    closing: installFailed ? "Hooks couldn't be installed" : "You're all set!",
-  };
   // The greeter's lines for the step, each cut to the box below.
-  const lines: readonly string[] = farewell
-    ? ['Enjoy your new office!']
-    : step === 'welcome'
-      ? [
-          `Hi, I'm ${greeterName}. Welcome to Pixel Agents!`,
-          'In this office, your AI agents become tiny pixel characters.',
-          "They type at their desks while they work, wander off when they're done, and speak up when they need you.",
-        ]
-      : step === 'claudeCode'
-        ? [
-            "We currently only support Claude Code, and I couldn't find it installed on this computer. Install it with this command, then press Continue.",
-          ]
-        : step === 'choices'
-          ? ['Pick what to turn on. You can change any of these later in Settings.']
-          : step === 'closing' && !asking
-            ? [
-                ...(installFailed
-                  ? [
-                      "I'm sorry, for some reason hooks couldn't be installed.",
-                      'The office will watch your sessions the slower way instead. Everything still works, and you can retry any time from Settings!',
-                    ]
-                  : ["You're all set!"]),
-                'Questions, ideas, or pixel art to show off? Come hang out in our Discord.',
-              ]
-            : spoken;
+  const lines = stepLines(step, { farewell, asking, installFailed, greeterName, spoken });
 
   const boxWidth = Math.max(
     0,
@@ -480,11 +419,6 @@ export function IntroDialog({
   // whole; from a step's first, the step before, on its last (where its menu
   // is). A sign-in step that has nothing left to ask is passed over. Not
   // offered while something sent is still settling.
-  const before = stepIndex - 1;
-  const stepBefore =
-    steps[
-      before === steps.indexOf('signIn') && signIn.status?.signedIn === true ? before - 1 : before
-    ];
   const canGoBack =
     (page > 0 || asking || stepBefore !== undefined) &&
     !applying &&
@@ -559,7 +493,7 @@ export function IntroDialog({
     <div
       ref={stackRef}
       role="dialog"
-      aria-label={titles[step]}
+      aria-label={stepTitle(step, installFailed)}
       // Nothing in the Intro is selected by a press (a click on the box goes on,
       // and double clicks would select the words); the install command keeps
       // its select-all, and fields their own selection.

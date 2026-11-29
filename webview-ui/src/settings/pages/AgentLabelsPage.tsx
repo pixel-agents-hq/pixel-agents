@@ -3,7 +3,6 @@ import { useId } from 'react';
 import type {
   AgentLabelOpacity,
   AgentLabelPart,
-  AgentLabelSetting,
   AgentLabelSize,
   AgentLabelStatus,
 } from '../../../../core/src/agentLabelSetting.js';
@@ -16,15 +15,8 @@ import {
 } from '../../../../core/src/agentLabelSetting.js';
 import { Checkbox } from '../../components/ui/Checkbox.js';
 import { ActionRow, ChoiceRow, SettingRow, SubRows, SwitchRow } from '../rows.js';
-import type { SettingsPageProps } from '../settingsEnv.js';
+import { changeAgentLabel, useSettings } from '../useSettings.js';
 import { AgentLabelPreview } from './AgentLabelPreview.js';
-
-/** The agent label setting, as the office holds it and changes it. */
-export interface AgentLabelEnv {
-  setting: AgentLabelSetting;
-  /** The whole new setting: drawn at once, saved for this adapter. */
-  change: (next: AgentLabelSetting) => void;
-}
 
 /** The line the statuses' switches sit under, each a case of it. */
 const STATUS_ROWS_TITLE = 'Show agent labels when:';
@@ -55,7 +47,7 @@ const SIZE_OPTIONS = AGENT_LABEL_SIZES.map((size) => ({
 }));
 
 const OPACITY_OPTIONS = AGENT_LABEL_OPACITIES.map((opacity) => ({
-  value: String(opacity) as `${AgentLabelOpacity}`,
+  value: opacity,
   label: `${opacity}%`,
 }));
 
@@ -71,12 +63,11 @@ function toggled<T>(order: readonly T[], values: readonly T[], value: T, on: boo
  * selected), whether the permission request's speech bubble shows, the parts of each form, the size and how faint a resting
  * label is. A hovered or selected label is always opaque.
  */
-export function AgentLabelsPage({ env }: SettingsPageProps) {
-  const label = env.agents.agentLabel;
-  const setting = label.setting;
+export function AgentLabelsPage() {
+  const setting = useSettings().agentLabel;
   const { statuses } = setting.resting;
   const setShown = (status: AgentLabelStatus, on: boolean) =>
-    label.change({
+    changeAgentLabel({
       ...setting,
       resting: {
         ...setting.resting,
@@ -85,7 +76,7 @@ export function AgentLabelsPage({ env }: SettingsPageProps) {
     });
   return (
     <>
-      <AgentLabelPreview setting={label.setting} />
+      <AgentLabelPreview setting={setting} />
       <SubRows title={STATUS_ROWS_TITLE}>
         {AGENT_LABEL_STATUSES.map((status) => (
           <SwitchRow
@@ -100,7 +91,7 @@ export function AgentLabelsPage({ env }: SettingsPageProps) {
         name="Show Permission Bubble"
         description="The “…” speech bubble over an agent that asks for permission."
         checked={setting.permissionBubble}
-        onChange={(permissionBubble) => label.change({ ...setting, permissionBubble })}
+        onChange={(permissionBubble) => changeAgentLabel({ ...setting, permissionBubble })}
       />
       <PartsRow
         name="Resting Parts"
@@ -110,35 +101,35 @@ export function AgentLabelsPage({ env }: SettingsPageProps) {
             : 'What a label shows at rest.'
         }
         parts={setting.resting.parts}
-        onChange={(parts) => label.change({ ...setting, resting: { ...setting.resting, parts } })}
+        onChange={(parts) =>
+          changeAgentLabel({ ...setting, resting: { ...setting.resting, parts } })
+        }
       />
       <PartsRow
         name="Hovered Parts"
         description="What a label shows while its character is hovered or selected."
         parts={setting.hovered.parts}
-        onChange={(parts) => label.change({ ...setting, hovered: { parts } })}
+        onChange={(parts) => changeAgentLabel({ ...setting, hovered: { parts } })}
       />
       <ChoiceRow<AgentLabelSize>
         name="Label Size"
         description="The size of every label's text, sub-agents' included."
         value={setting.size}
         options={SIZE_OPTIONS}
-        onChange={(size) => label.change({ ...setting, size })}
+        onChange={(size) => changeAgentLabel({ ...setting, size })}
       />
-      <ChoiceRow<`${AgentLabelOpacity}`>
+      <ChoiceRow<AgentLabelOpacity>
         name="Resting Opacity"
         description="How faint a label is at rest."
-        value={`${setting.restingOpacity}`}
+        value={setting.restingOpacity}
         options={OPACITY_OPTIONS}
-        onChange={(value) =>
-          label.change({ ...setting, restingOpacity: Number(value) as AgentLabelOpacity })
-        }
+        onChange={(restingOpacity) => changeAgentLabel({ ...setting, restingOpacity })}
       />
       <ActionRow
         name="Reset Agent Labels"
         description="Back to the defaults: no label at rest, every part, normal size, 75%, the permission bubble on."
         action="Reset"
-        onAction={() => label.change(DEFAULT_AGENT_LABEL)}
+        onAction={() => changeAgentLabel(DEFAULT_AGENT_LABEL)}
       />
     </>
   );

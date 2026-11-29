@@ -8,8 +8,8 @@ import assert from 'node:assert/strict';
 
 import { describe, test } from 'vitest';
 
+import { restyleSection, sectionAt, sectionStyleAt } from '../../core/src/layout/sections.js';
 import { paintWall } from '../src/office/editor/editorActions.js';
-import { restyleSection, sectionAt, sectionStyleAt } from '../src/office/editor/tileSections.js';
 import type { ColorValue, OfficeLayout } from '../src/office/types.js';
 import { TileType } from '../src/office/types.js';
 

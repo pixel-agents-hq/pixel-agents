@@ -1,7 +1,7 @@
 import type { ColorValue } from './components/ui/types.js';
 import { OfficeState } from './office/engine/officeState.js';
-import { isGhostHeadlessAgentsEnabled } from './office/engine/renderer.js';
 import { carpetJunctionCase } from './office/sprites/carpetTiles.js';
+import { officeSettings } from './settings/settingsStore.js';
 
 declare global {
   interface Window {
@@ -171,9 +171,10 @@ export function installTestHooks(officeStateRef: { current: OfficeState | null }
     }));
   };
 
-  // The ghost setting lives in the renderer module (read every rAF frame), not
-  // in OfficeState, so e2e reads it from there to assert what is actually drawn.
-  hooks.getGhostHeadlessAgents = () => isGhostHeadlessAgentsEnabled();
+  // The ghost setting lives in the settings store (the renderer reads it every
+  // rAF frame), not in OfficeState, so e2e reads it from there to assert what
+  // is actually drawn.
+  hooks.getGhostHeadlessAgents = () => officeSettings().ghostHeadlessAgents;
 
   hooks.getCameraFollowId = () => officeStateRef.current?.cameraFollowId ?? null;
   hooks.getCameraPieceUid = () => officeStateRef.current?.cameraPieceUid ?? null;

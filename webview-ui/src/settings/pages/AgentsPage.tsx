@@ -1,30 +1,27 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useState } from 'react';
 
-import { Button } from '../../components/ui/Button.js';
 import { transport } from '../../transport/index.js';
-import { SettingRow } from '../rows.js';
+import { TextFieldRow } from '../rows.js';
 import type { SettingsPageProps } from '../settingsEnv.js';
-import type { AgentLabelEnv } from './AgentLabelsPage.js';
-import { type PermissionModeChoice, PermissionModeRow } from './PermissionModeRow.js';
+import { useSettings } from '../useSettings.js';
+import { PermissionModeRow } from './PermissionModeRow.js';
 
 /** Agents' part of the office. */
 export interface AgentsEnv {
-  /** The Permission mode the host applies to every launch from here. */
-  permissionMode: PermissionModeChoice;
-  /** Where the host saves files sent to a terminal; null leaves the row out
-   *  (no terminal here to send files to). */
-  uploadDirectory: { path: string } | null;
-  /** How agents' labels are shown over their characters (its own page, Agents → Labels). */
-  agentLabel: AgentLabelEnv;
+  /** Whether the office has a terminal to send files to (else the Save Sent
+   *  Files To row is left out). */
+  terminalAvailable: boolean;
 }
 
 /** Agents: how agents launch, where their files go (their labels: Agents → Labels). */
 export function AgentsPage({ env }: SettingsPageProps) {
-  const a = env.agents;
+  const { uploadDirectory } = useSettings();
   return (
     <>
-      <PermissionModeRow choice={a.permissionMode} />
-      {a.uploadDirectory && <UploadDirectoryRow stored={a.uploadDirectory} />}
+      <PermissionModeRow />
+      {env.agents.terminalAvailable && uploadDirectory && (
+        <UploadDirectoryRow stored={uploadDirectory} />
+      )}
     </>
   );
 }
@@ -39,44 +36,18 @@ export function AgentsPage({ env }: SettingsPageProps) {
  * shows — a refused path snaps back.
  */
 function UploadDirectoryRow({ stored }: { stored: { path: string } }) {
-  const id = useId();
   const [draft, setDraft] = useState(stored.path);
   useEffect(() => setDraft(stored.path), [stored]);
-  const save = () => transport.send({ type: 'setUploadDirectory', path: draft.trim() });
   return (
-    <SettingRow
+    <TextFieldRow
       name="Save Sent Files To"
-      controlId={`${id}-path`}
-      descriptionId={`${id}-description`}
       description="Where files dropped on a terminal are saved on the host. Empty: Pixel Agents' own folder, where they are deleted after 7 days. A folder you choose is never cleaned."
-      below={
-        <div className="flex items-center gap-4">
-          <input
-            id={`${id}-path`}
-            type="text"
-            value={draft}
-            placeholder="Pixel Agents' own folder"
-            aria-describedby={`${id}-description`}
-            autoCapitalize="off"
-            autoCorrect="off"
-            spellCheck={false}
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') save();
-            }}
-            className="flex-1 min-w-0 text-sm py-2 px-4 bg-bg-dark border-2 border-border rounded-none text-text"
-          />
-          <Button
-            variant="default"
-            size="sm"
-            onClick={save}
-            disabled={draft.trim() === stored.path}
-            className="shrink-0"
-          >
-            Save
-          </Button>
-        </div>
-      }
+      value={draft}
+      onChange={setDraft}
+      onSubmit={() => transport.send({ type: 'setUploadDirectory', path: draft.trim() })}
+      action="Save"
+      actionDisabled={draft.trim() === stored.path}
+      placeholder="Pixel Agents' own folder"
     />
   );
 }

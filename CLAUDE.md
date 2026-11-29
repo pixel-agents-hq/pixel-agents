@@ -131,7 +131,7 @@ server/                              Lifecycle runtime + Fastify HTTP/WS server
       localFile.ts                   Finding a sent file already on this machine
       trustPrompt.ts                 --trust-directories: answering the CLI's trust question for launched agents
     usageLimits.ts                   Usage bars: last report per provider, PRIVILEGED_BROADCAST_TYPES
-    soundMessages.ts                 setSoundEnabled / setSound → soundUpdated, both surfaces
+    adapterSettings.ts               Per-adapter settings, both surfaces: keys, reads, the set messages, settingsSnapshot
     cardOrder.ts                     The agent cards' order
     cliSignIn.ts                     CliSignIns: the Intro's sign-in messages, one sign-in per provider, both surfaces
     conversations.ts                 The sidebar's recent conversations
@@ -140,7 +140,6 @@ server/                              Lifecycle runtime + Fastify HTTP/WS server
     pcShellPlace.ts                  Where a PC shell opens
     visits.ts                        Visits: start/end, snapshot, ending on the next turn
     agentMessages.ts                 agentCreatedMessage
-    agentLabels.ts                   The agent label setting per adapter; setAgentLabel for both surfaces
     recentCharacters.ts              The roster's recency
     characterRemap.ts                Renumbering after a save that inserts or deletes characters
     characterProfilesPersistence.ts  The ONE owner of characters.json + wardrobe-items.json
@@ -189,12 +188,13 @@ webview-ui/                          React 19 + Canvas UI (depends only on core/
     testHooks.ts                     window globals exposed for e2e
     main.tsx, App.tsx                React entry; composition root
     constants.ts                     Webview magic numbers/strings
-    notificationSound.ts             Web Audio API chime: the sound settings, playChime(moment), the slider's preview
+    notificationSound.ts             Web Audio API chime: playChime(moment), the slider's preview
     changelogData.ts                 Changelog modal content; About's links and contributors
     components/                      React UI (toolbars, modals, settings)
       IntroDialog.tsx, IntroChoices.tsx, IntroSignIn.tsx  The Intro (the greeter's dialog box), its choices step and its sign-in step
       IntroOptions.tsx, introOptionsSlot.ts  The Intro's menu pieces: the options (stacked, or inline in the dialog box), a panel
-      introDialogRules.ts, introSpeech.ts  The dialog's messages and camera target (pure); a menu's lines for the greeter (`useSay`)
+      introDialogRules.ts, introSpeech.ts  The dialog's steps, titles, lines, messages and camera target (pure); a menu's lines for the greeter (`useSay`)
+      useIntroCamera.ts              The Intro's camera tick (greeter spot, office width, greeter ready)
       LoadingScene.tsx + loadingScene*.ts  The loading screen (dev preview: /loading.html)
       ui/                            Button, Switch, ReadMore, pixelIcons (8×8), pixelGrid, PixelSvg, PixelIcon, PixelText, pixelFont
       AgentCard.tsx, PcShellCard.tsx One card per agent / PC shell
@@ -211,7 +211,10 @@ webview-ui/                          React 19 + Canvas UI (depends only on core/
       SettingsWindow.tsx             Frame: category list + page, side panel or full-screen list-then-page by width
       settingsCategories.ts          SETTINGS_CATEGORIES: the categories as data (id, title, exists, parent, Page)
       settingsEnv.ts                 What each page needs from App, one part per page
-      rows.tsx                       SettingRow + the primitives: SwitchRow, ChoiceRow, ActionRow; SubRows
+      settingsStore.ts, useSettings.ts  Per-adapter settings (sound, agent labels, Permission mode, General's switches, upload folder): store, hook, changes
+      externalAssetsStore.ts         The external assets list, for its page
+      hooksStatusStore.ts            Each provider's hooksStatus (install state, arrivals, terms), for the Intro and the provider page
+      rows.tsx                       SettingRow + the primitives: SwitchRow, ChoiceRow (on ChoiceButtons), TextFieldRow, ActionRow, ConfirmLine; SubRows
       pages/                         One file per category: General, Sound, Agents, Provider, OfficeMcp, ExternalAssets, Help
       pages/PermissionModeRow.tsx    Agents → Permission Mode: ask / auto / skip
       pages/AgentLabelsPage.tsx      Agents → Labels, the Agent Labels page: statuses, parts, size, opacity
@@ -225,6 +228,7 @@ webview-ui/                          React 19 + Canvas UI (depends only on core/
       useUsageBarsShown.ts           Whether the bars are drawn: bridge on, account has plan limits
     signIn/                          The CLI sign-in in the office: signInStore, useCliSignIn
     conversations/                   ConversationList, sidebar, phone panel, search
+    worktrees/                       Worktrees in the office: worktreesStore, decision + list rules (pure), the new-worktree ask
     music/                           The office radio: composer (pure, seeded), moods, song codes, musicEngine, player UI
     mobile/                          The phone shell: MobileShell, MobileMenu, useMobileShell, edgeSwipe, keyboardViewport
     touch/                           touchPrimitives (findTouch, withinTapSlop), trackpad
@@ -258,12 +262,13 @@ webview-ui/                          React 19 + Canvas UI (depends only on core/
       toolUtils.ts                   STATUS_TO_TOOL, extractToolName
       projection.ts                  World→screen math for renderer + DOM overlays
       agentLabelView.ts              What an agent label shows (the pure rule)
+      agentLabelFacts.ts             What a label is about: a character's status, activity, dot, parts (pure)
       colorize.ts                    Colorize + Adjust
       floorTiles.ts, wallTiles.ts    Floor sprites; wall auto-tile
       contextGauge.ts, ContextBar.tsx  The context gauge
       sprites/                       spriteData.ts (pixel data), spriteCache.ts
-      editor/                        editorActions, editorState, tileSections, editorRenderState, EditorToolbar, LayoutFileMenu
-      layout/                        furnitureCatalog, layoutSerializer, tileMap, workstations (bound to the webview's catalogue)
+      editor/                        editorActions, editorState, editorRenderState, EditorToolbar, LayoutFileMenu
+      layout/                        furnitureCatalog, layoutSerializer (bound to the webview's catalogue)
       engine/
         officeState.ts               Game world
         characters.ts                Character FSM + wander AI, updateVisit
@@ -273,6 +278,7 @@ webview-ui/                          React 19 + Canvas UI (depends only on core/
         greeterHandoff.ts            The greeter's walk to the Guide's seat
         blink.ts                     Blink clocks
         gameLoop.ts, renderer.ts     rAF loop; canvas rendering
+        editorOverlay.ts             The layout editor's overlays over a frame
         selectionButtons.ts          The selected item's rotate/delete buttons
         matrixEffect.ts, matrixEffectState.ts  Spawn/despawn rain
       components/
@@ -280,6 +286,7 @@ webview-ui/                          React 19 + Canvas UI (depends only on core/
         useCanvasTouchGestures.ts    Touch pan / pinch / tap
         ToolOverlay.tsx              Agent labels + speech bubbles over the characters
         AgentLabel.tsx               The agent label, drawn from plain facts
+        CachedSpriteCanvas.tsx       A cached sprite canvas shown in the DOM
         FurnitureLabel.tsx           The Furniture labels (the piece's line; a clicked piece also takes the camera: `cameraPieceUid`)
 
 e2e/                                 Playwright suite (real VS Code + mock-claude scenarios)
@@ -618,7 +625,7 @@ An optional hands-on tour on top of the Pixel Office MCP (glossary: **Tutorial**
 - **Agent labels**: what a label shows is ONE pure rule (`office/agentLabelView.ts`: setting + plain facts + hovered/selected → form and parts, or nothing), drawn by ONE component (`office/components/AgentLabel.tsx`) with no office state; the resting form shows only in the statuses switched on in Settings → Agents.
 - **Visits, Message shows and Buildouts** take a character out of its usual FSM through its errand stack (`engine/visitsController.ts`); the server's Visit wins over local errands.
 - **Mobile shell** (standalone only, `mobile/`): `useIsMobile` is gated on `isBrowserRuntime` — a narrow VS Code panel must never get it. Gestures are pure reducers with thin DOM adapters, tracking ONE finger by identifier. Viewport overlays mount at App's top level, never inside the sliding track.
-- **Settings is a window of categories** (`settings/`): the categories are data (`settingsCategories.ts`), each page its own file built from three row primitives (`rows.tsx`: switch, choice, action) with a visible one-line description per row. Its form follows the available width, never the adapter (a narrow VS Code panel gets the full-screen list-then-page form without the mobile shell). Specs reach a setting only through `e2e/helpers/webview.ts` (`openSettings`, `setSettings`).
+- **Settings is a window of categories** (`settings/`): the categories are data (`settingsCategories.ts`), each page its own file built from four row primitives (`rows.tsx`: switch, choice, text field, action) with a visible one-line description per row. Its form follows the available width, never the adapter (a narrow VS Code panel gets the full-screen list-then-page form without the mobile shell). Specs reach a setting only through `e2e/helpers/webview.ts` (`openSettings`, `setSettings`).
 - **Terminal copy is verbatim by default**; re-flow is opt-in (Alt+C, "Copy as text").
 - **The office radio**: the order of every random draw in the composer is part of the song-code format (`musicComposer.test.ts` pins it).
 
@@ -643,9 +650,9 @@ Toggle via "Layout" button. Tools: SELECT (default), Floor paint, Wall paint, Er
 
 **Walls**: painted like floors — pick a wall set (Plain, Brick, Wood planks, Stone, Wainscot, Office panel, Glass partition, Half panel, Cubicle: `WALL_SET_LABELS`) and an HSBC colour (Colorize mode); both are baked per tile (`tileColors` + `wallSets`), so any number of kinds and colours stand side by side, and the sliders only set the brush (walls already standing keep theirs). A stroke's first tile decides its direction (`wallDragAdding`, `wallStrokeAdds`): starting on the very wall it would paint (same set and colour) removes walls back to floor, anywhere else it paints — restyling any wall it crosses (`paintWall`). Copy (`WALL_PICK`) and the floor eyedropper on a wall take its set + colour. Furniture cannot be placed on wall tiles, but background rows may overlap walls.
 
-**Sections** (`tileSections.ts`): the Floor and Walls panels' **Select** picks a section — every tile reachable edge to edge through tiles of the same material (floor: pattern + colour; wall: set + colour). The section under the cursor previews with a faint outline, picked ones get a solid one (both hidden for `EDIT_OUTLINE_HIDE_MS` after each restyle, so the colour being edited reads clean); Shift+click adds a section (or drops a picked one). A pick seeds the panel's brush with its look and keeps the colour sliders open; while sections are picked, the sliders and pattern / set thumbnails restyle all of them live (`restyleSection`, undo session `` `section:<n>` `` — one entry per pick). Picked tiles are fixed at the pick (a section restyled into its neighbour's look doesn't swallow it); undo / redo re-find them from the clicked tiles (`anchors`). Esc drops the pick, then closes the tool; a tool change drops it too.
+**Sections** (`core/src/layout/sections.ts`): the Floor and Walls panels' **Select** picks a section — every tile reachable edge to edge through tiles of the same material (floor: pattern + colour; wall: set + colour). The section under the cursor previews with a faint outline, picked ones get a solid one (both hidden for `EDIT_OUTLINE_HIDE_MS` after each restyle, so the colour being edited reads clean); Shift+click adds a section (or drops a picked one). A pick seeds the panel's brush with its look and keeps the colour sliders open; while sections are picked, the sliders and pattern / set thumbnails restyle all of them live (`restyleSection`, undo session `` `section:<n>` `` — one entry per pick). Picked tiles are fixed at the pick (a section restyled into its neighbour's look doesn't swallow it); undo / redo re-find them from the clicked tiles (`anchors`). Esc drops the pick, then closes the tool; a tool change drops it too.
 
-**Furniture**: Ghost preview (green/red validity); `buildEditorRenderState` (`office/editor/`) builds the frame's `ghosts[]` + one `ghostValid`. R key rotates, T key toggles on/off state — a selected placed item wins over the catalog type. Drag-to-move in SELECT; **Alt-drag drops a copy** (cursor `copy`, Alt sampled live so it can flip mid-drag; the copy is left selected). The canvas only reports the gesture (`onDrop(uid, col, row, { duplicate })`); `handleDrop` → pure `dropFurniture` validates, commits and sets selection. **Desks carry their riders**: surface items standing on an `isDesk` item (`getSurfaceRiders`) move, rotate (spot swung round the desk top) and get copied with it; the whole group must fit or nothing happens. Delete button (red X) + rotate button (blue arrow) on selected items. **Dragging on empty floor draws a box** that selects every item whose footprint touches it (`furnitureInBox`, `editorState.marquee`; Shift adds to the selection; a click without a drag deselects). **Shift+click selects several items** (`selectedFurnitureUid` leads — its colour fills the sliders — plus `extraSelectedUids`; the buttons centre above the box round them all, `selectionBox`): the colour sliders and colour Copy, R, T, Delete and the buttons act on all of them (`setFurnitureColors`, `rotateFurnitureGroup` — the selection turns as one arrangement: each item turns and its spot swings round the centre of the box round their solid footprints, riders going with their desk, nothing turning unless all fit; a desk with one orientation only (`TABLE_FRONT`) keeps its shape but still turns what rides on it, alone or in a selection; electronics step the orientation cycle the other way (`turnedType`: a screen's orientation is the way its user looks, so front → right → back → left turns it clockwise on screen, a chair counter-clockwise) — `toggleFurnitureStates`, `removeFurnitureGroup`); dragging a selected item carries the selection and their riders as one group (`planFurnitureMove` `with`, `dragCompanions`), Alt-drag copies it and selects the copies, a moved selection stays selected; a plain click narrows it to the clicked item. The selection highlights hide for `EDIT_OUTLINE_HIDE_MS` after each colour change, so the colour reads clean. **Selecting a placed item closes the open tool tab and opens its HSBC colour sliders** (Reset + Copy buttons); color stored per-item in `PlacedFurniture.color?`. Hit-testing is ONE `furnitureAt` (surface items win over the desk under them) — select, drag, cursor and both Copy tools agree. Placement state is `editorState.placing: { type, color? }`: the Copy tool's lifted colour styles that copy only — `color: null` is a copied ABSENCE of colour, so an uncoloured item's copy stays uncoloured under a palette colour; `undefined` (a plain catalog pick) takes `pickedFurnitureColor` (`placementColor()`); palette sliders override either. Colour Copy takes the clicked item's colour into whichever sliders armed it, then returns to that tool.
+**Furniture**: Ghost preview (green/red validity); `buildEditorRenderState` (`office/editor/`) builds the frame's `ghosts[]` + one `ghostValid`. R key rotates, T key toggles on/off state — a selected placed item wins over the catalog type. Drag-to-move in SELECT; **Alt-drag drops a copy** (cursor `copy`, Alt sampled live so it can flip mid-drag; the copy is left selected). The canvas only reports the gesture (`onDrop(uid, col, row, { duplicate })`); `handleDrop` → pure `dropFurniture` validates, commits and sets selection. **Desks carry their riders**: surface items standing on an `isDesk` item (`getSurfaceRiders`) move, rotate (spot swung round the desk top) and get copied with it; the whole group must fit or nothing happens. Delete button (red X) + rotate button (blue arrow) on selected items. **Dragging on empty floor draws a box** that selects every item whose footprint touches it (`furnitureInBox`, `editorState.marquee`; Shift adds to the selection; a click without a drag deselects). **Shift+click selects several items** (`selectedFurnitureUid` leads — its colour fills the sliders — plus `extraSelectedUids`; the buttons centre above the box round them all, `selectionBox`): the colour sliders and colour Copy, R, T, Delete and the buttons act on all of them (`setFurnitureColors`, `rotateFurnitureGroup` — the selection turns as one arrangement: each item turns and its spot swings round the centre of the box round their solid footprints, riders going with their desk, nothing turning unless all fit; a desk with one orientation only (`TABLE_FRONT`) keeps its shape but still turns what rides on it, alone or in a selection; electronics step the orientation cycle the other way (`turnedType`: a screen's orientation is the way its user looks, so front → right → back → left turns it clockwise on screen, a chair counter-clockwise) — `toggleFurnitureStates`, `removeFurnitureGroup`); dragging a selected item carries the selection and their riders as one group (`planFurnitureMove` takes the group's uids, the dragged item first: `dragGroup`), Alt-drag copies it and selects the copies, a moved selection stays selected; a plain click narrows it to the clicked item. The selection highlights hide for `EDIT_OUTLINE_HIDE_MS` after each colour change, so the colour reads clean. **Selecting a placed item closes the open tool tab and opens its HSBC colour sliders** (Reset + Copy buttons); color stored per-item in `PlacedFurniture.color?`. Hit-testing is ONE `furnitureAt` (surface items win over the desk under them) — select, drag, cursor and both Copy tools agree. Placement state is `editorState.placing: { type, color? }`: the Copy tool's lifted colour styles that copy only — `color: null` is a copied ABSENCE of colour, so an uncoloured item's copy stays uncoloured under a palette colour; `undefined` (a plain catalog pick) takes `pickedFurnitureColor` (`placementColor()`); palette sliders override either. Colour Copy takes the clicked item's colour into whichever sliders armed it, then returns to that tool.
 
 **Undo/Redo**: 50-level, Ctrl+Z/Y. EditActionBar (top-center when dirty): Undo, Redo, Save, Reset. **Stroke-scoped undo**: every edit goes through `commitLayout(layout, session)`; edits sharing `editorState.undoSession` collapse into one entry — `'stroke'` (one floor / wall / erase / carpet click-drag), `` `color:<uid>` `` (a slider run on one item), `` `section:<n>` `` (restyles of one section pick). `null` = discrete edit (its own entry; a colour eyedrop is one). Mouse up / leave, tool change, Esc, selection changes and undo/redo end the session (`endStroke`). Area paint stays per-tile.
 

@@ -2,7 +2,7 @@ import { type DragEvent, type ReactNode, useRef, useState } from 'react';
 
 import { Button } from '../../components/ui/Button.js';
 import { PixelText } from '../../components/ui/PixelText.js';
-import { ActionRow, SettingRow } from '../rows.js';
+import { ActionRow, ConfirmLine, SettingRow } from '../rows.js';
 import { filesOfDrop, filesOfInput } from './importSending.js';
 import {
   type BrowserImport,
@@ -148,6 +148,7 @@ function ImportRefusalLine({ reason }: { reason: string }) {
   );
 }
 
+/** An import whose name is taken: replace the one there, or not. */
 function CollisionLine({
   name,
   onReplace,
@@ -158,21 +159,13 @@ function CollisionLine({
   onCancel: () => void;
 }) {
   return (
-    <div
-      role="alert"
-      data-testid="external-asset-import-collision"
-      className="flex flex-wrap items-center gap-6 text-sm"
-    >
-      <span className="leading-snug">An imported asset is already named {name}. Replace it?</span>
-      <span className="flex items-center gap-4">
-        <Button size="sm" variant="accent" onClick={onReplace}>
-          Replace
-        </Button>
-        <Button size="sm" onClick={onCancel}>
-          Cancel
-        </Button>
-      </span>
-    </div>
+    <ConfirmLine
+      testId="external-asset-import-collision"
+      message={`An imported asset is already named ${name}. Replace it?`}
+      accept="Replace"
+      onAccept={onReplace}
+      onCancel={onCancel}
+    />
   );
 }
 

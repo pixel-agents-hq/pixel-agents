@@ -1,9 +1,9 @@
 /**
  * The VS Code window's side of Worktrees, out of the view provider: this
  * window holds the Worktrees its agents run in, sweeps crash leftovers a
- * moment after activation, answers the office's Worktree messages, prepares
- * a launch into a new Worktree (and retires one whose terminal never
- * started), and stops retiring on deactivation. Everything git-side is the
+ * moment after activation, answers the office's Worktree messages, launches
+ * into a new Worktree (worktreeLaunch.ts `launchIntoNewWorktree`), and stops
+ * retiring on deactivation. Everything git-side is the
  * server's (worktreeLaunch.ts, worktreeLeave.ts).
  */
 
@@ -11,8 +11,7 @@ import type { Directory } from '../../core/src/messages.js';
 import type { AgentStateStore } from '../../server/src/agentStateStore.js';
 import { WORKTREE_SHUTDOWN_WAIT_MS, WORKTREE_SWEEP_DELAY_MS } from '../../server/src/constants.js';
 import {
-  prepareWorktreeLaunch,
-  retireUnlaunched,
+  launchIntoNewWorktree,
   worktreeRejectedMessage,
   type WorktreeTerminalLaunch,
 } from '../../server/src/worktreeLaunch.js';
@@ -88,28 +87,24 @@ export class VscodeWorktrees {
     sendWorktreesSnapshot(this.store, this.send);
   }
 
-  /** A launch into a new Worktree of `directory`'s repo: where to run, or
-   *  null when it can't be made (the office was told why). */
-  async prepareLaunch(
+  /** A launch into a new Worktree of `directory`'s repo with `launch` (which
+   *  catches its own failure as null): the agent's id, or null when it can't
+   *  be made or its terminal never started (the office was told why, and a
+   *  Worktree made for it is retired). */
+  async launch(
     directoryPath: string | undefined,
     directory: Directory | undefined,
     message: Record<string, unknown>,
-  ): Promise<WorktreeTerminalLaunch | null> {
-    const prepared = await prepareWorktreeLaunch({
-      directoryPath: directoryPath ?? '',
-      directory,
-      ...launchWorktreeChoices(message),
-    });
-    if (prepared.ok) return prepared.where;
-    this.send({ ...worktreeRejectedMessage(directoryPath ?? '', prepared.reason) });
+    launch: (where: WorktreeTerminalLaunch) => Promise<number | null>,
+  ): Promise<number | null> {
+    const launched = await launchIntoNewWorktree(
+      this.store,
+      { directoryPath: directoryPath ?? '', directory, ...launchWorktreeChoices(message) },
+      launch,
+    );
+    if (launched.ok) return launched.id;
+    this.send({ ...worktreeRejectedMessage(directoryPath ?? '', launched.reason) });
     return null;
-  }
-
-  /** The prepared launch's terminal never started: retire its Worktree now
-   *  and tell the office. */
-  unlaunched(directoryPath: string | undefined, where: WorktreeTerminalLaunch): void {
-    const reason = retireUnlaunched(this.store, where);
-    this.send({ ...worktreeRejectedMessage(directoryPath ?? '', reason) });
   }
 
   /** Deactivation: retire no Worktree from here on (a window reload keeps

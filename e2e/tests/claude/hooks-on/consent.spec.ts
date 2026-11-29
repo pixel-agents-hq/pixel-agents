@@ -226,7 +226,9 @@ test.describe('Hooks consent gate', () => {
 
     // The checkbox reflects ACTUAL install state, fed by the hooksStatus message.
     await expect
-      .poll(() => getSettingChecked(frame, 'Instant Detection (Hooks)'), { timeout: 15_000 })
+      .poll(() => getSettingChecked(frame, 'claude-code', 'Instant Detection (Hooks)'), {
+        timeout: 15_000,
+      })
       .toBe(true);
     narrator.check('Settings shows Instant Detection ON');
   });
@@ -253,7 +255,7 @@ test.describe('Hooks consent gate', () => {
     expect(readConsent(tmpHome)).toBe(false);
     narrator.check('hooksEnabled persisted false, settings.json never created');
 
-    expect(await getSettingChecked(frame, 'Instant Detection (Hooks)')).toBe(false);
+    expect(await getSettingChecked(frame, 'claude-code', 'Instant Detection (Hooks)')).toBe(false);
     narrator.check('Settings shows Instant Detection OFF — the checkbox tells the truth');
   });
 
@@ -322,7 +324,7 @@ test.describe('Hooks consent gate', () => {
 
     await finishIntro(dialog);
     // The checkbox tells the truth about the revised state.
-    expect(await getSettingChecked(frame, 'Instant Detection (Hooks)')).toBe(false);
+    expect(await getSettingChecked(frame, 'claude-code', 'Instant Detection (Hooks)')).toBe(false);
     narrator.check('Settings shows Instant Detection OFF');
   });
 
@@ -450,7 +452,9 @@ test.describe('Hooks consent gate / pre-consent install', () => {
 
     // Migrated hooks are live, and the checkbox says so.
     await expect
-      .poll(() => getSettingChecked(frame, 'Instant Detection (Hooks)'), { timeout: 15_000 })
+      .poll(() => getSettingChecked(frame, 'claude-code', 'Instant Detection (Hooks)'), {
+        timeout: 15_000,
+      })
       .toBe(true);
     narrator.check('Settings shows Instant Detection ON');
   });
@@ -468,7 +472,7 @@ test.describe('Hooks consent gate / pre-consent install', () => {
     // The silent migration lands first, so the toggle below is a genuine state
     // change over live hooks rather than a no-op click.
     await expect.poll(() => ourHookEvents(tmpHome).length, { timeout: 30_000 }).toBe(12);
-    expect(await getSettingChecked(frame, 'Instant Detection (Hooks)')).toBe(true);
+    expect(await getSettingChecked(frame, 'claude-code', 'Instant Detection (Hooks)')).toBe(true);
     narrator.check('migrated hooks installed and the checkbox reads ON');
 
     narrator.step('toggling Instant Detection (Hooks) OFF');
@@ -482,7 +486,7 @@ test.describe('Hooks consent gate / pre-consent install', () => {
     expect(readConsent(tmpHome)).toBe(true);
     narrator.check('our entries gone, third-party hook kept, hooks persisted off');
 
-    expect(await getSettingChecked(frame, 'Instant Detection (Hooks)')).toBe(false);
+    expect(await getSettingChecked(frame, 'claude-code', 'Instant Detection (Hooks)')).toBe(false);
     narrator.check('Settings shows Instant Detection OFF');
   });
 });
@@ -521,7 +525,7 @@ test.describe('Hooks consent gate / toggle-off failure', () => {
     // Startup installed for real (consent seeded), so the checkbox is ON and
     // the toggle below is a genuine state change rather than a no-op click.
     await expect.poll(() => ourHookEvents(tmpHome).length, { timeout: 30_000 }).toBe(12);
-    expect(await getSettingChecked(frame, 'Instant Detection (Hooks)')).toBe(true);
+    expect(await getSettingChecked(frame, 'claude-code', 'Instant Detection (Hooks)')).toBe(true);
     narrator.check('hooks installed and the checkbox reads ON');
 
     const before = fs.readFileSync(settingsPath(tmpHome), 'utf8');

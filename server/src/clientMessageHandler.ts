@@ -1,11 +1,16 @@
 import type { StateAdapter } from '../../core/src/adapter.js';
-import type { Directory, SetSound, SetSoundEnabled } from '../../core/src/messages.js';
+import type { Directory } from '../../core/src/messages.js';
 import { rosterPick } from '../../core/src/paletteUtils.js';
-import { offeredPermissionModes, type PermissionMode } from '../../core/src/permissionMode.js';
 import type { HookProvider } from '../../core/src/provider.js';
+import {
+  type AdapterSettingEffects,
+  handleAdapterSettingMessage,
+  KEY_UPLOAD_DIRECTORY,
+  KEY_WATCH_ALL_SESSIONS,
+  settingsSnapshot,
+} from './adapterSettings.js';
 import { resendAgentActivity } from './agentActivityResend.js';
 import { buildAgentDiagnostics } from './agentDiagnostics.js';
-import { setAgentLabel, storedAgentLabel } from './agentLabels.js';
 import { existingAgentNicknames, existingAgentWorktrees } from './agentMessages.js';
 import type { AgentRuntime } from './agentRuntime.js';
 import type { AgentStateStore } from './agentStateStore.js';
@@ -24,9 +29,10 @@ import { cliSignIns } from './cliSignIn.js';
 import {
   getHooksConsent,
   getHooksEnabled,
+  readAreaMappings,
   readConfig,
   setHooksEnabled,
-  writeConfig,
+  writeAreaMappings,
 } from './configPersistence.js';
 import { MAX_CHARACTER_REPEAT, TERMINAL_REQUIRES_TOKEN_REASON } from './constants.js';
 import {
@@ -61,14 +67,11 @@ import {
 } from './providers/hook/consentGate.js';
 import { claudeProvider, hookProviderById, hookProviders } from './providers/index.js';
 import { recentCharactersMessage } from './recentCharacters.js';
-import { handleSoundMessage, soundSettingsOf } from './soundMessages.js';
-import { parseUploadDirectory, resolveUploadDirectory } from './terminal/fileUploads.js';
+import { parseUploadDirectory } from './terminal/fileUploads.js';
 import { closeStandaloneAgent } from './terminal/standaloneClose.js';
 import {
-  KEY_PERMISSION_MODE,
   launchIntoDirectory,
   type LaunchOutcome,
-  permissionModeOf,
   resumeInDirectory,
   type StandaloneLaunchDeps,
 } from './terminal/standaloneLaunches.js';
@@ -140,13 +143,6 @@ export interface ClientMessageContext {
   /** This connection, as the editing lock keys its report (dropped when it closes). */
   client?: object;
 }
-
-// ── Setting key constants (mirror adapters/vscode/constants.ts) ──
-const KEY_LAST_SEEN_VERSION = 'pixel-agents.lastSeenVersion';
-const KEY_GHOST_HEADLESS_AGENTS = 'pixel-agents.ghostHeadlessAgents';
-const KEY_WATCH_ALL_SESSIONS = 'pixel-agents.watchAllSessions';
-const KEY_SHOW_AREAS = 'pixel-agents.showAreas';
-const KEY_UPLOAD_DIRECTORY = 'pixel-agents.uploadDirectory';
 
 /** The provider whose conversations the sidebar lists and resumes: the first
  *  that names them and can launch (HookProvider.conversationTitle). */
@@ -255,6 +251,19 @@ export function handleClientMessage(
     refuseReadOnly(msg, send, ctx);
     return;
   }
+
+  // The Pixel Office MCP's own messages (its consent, its switches, the editing
+  // locks and undo, and the tutorial that runs on it): it says which are its.
+  if (ctx.officeMcp?.handleMessage(msg, ctx.client, (m) => send({ ...m }))) return;
+
+  // The settings messages, shared with the VS Code provider (adapterSettings.ts).
+  // Every office shows (and, for the Permission mode, launches with) what is
+  // stored, so every office hears of a change; a refusal's answer is the sender's.
+  const settingEffects: AdapterSettingEffects = {
+    broadcast: (m) => store.broadcast({ ...m }),
+    reply: (m) => send({ ...m }),
+  };
+  if (handleAdapterSettingMessage(msg, adapter, settingEffects)) return;
 
   switch (msg.type) {
     case 'webviewReady':
@@ -385,23 +394,6 @@ export function handleClientMessage(
       }
       break;
 
-    case 'layoutEditing':
-    case 'undoAgentLayoutEdit':
-    case 'charactersEditing':
-    case 'undoAgentCharacterEdit':
-    case 'officeMcpConsentResponse':
-    case 'setOfficeMcpEnabled':
-    case 'setOfficeMcpToolGroup':
-    case 'setAllOfficeMcpToolGroups':
-    case 'setOfficeMcpTool':
-    case 'startTutorial':
-    case 'skipTutorialQuest':
-    case 'quitTutorial':
-      // The Pixel Office MCP's consent, its switches, the editing lock and undo,
-      // and the tutorial that runs on it.
-      ctx.officeMcp?.handleMessage(msg, ctx.client, (m) => send({ ...m }));
-      break;
-
     case 'saveCharacterProfiles':
       // Shared with the VS Code adapter. A save that lands is broadcast to every office
       // (each draws agents from the profiles); a refused one is answered to this client.
@@ -458,32 +450,6 @@ export function handleClientMessage(
         // Kept per session, so a resumed conversation comes back as it was.
         recordConversationLooks(store, seats);
       }
-      break;
-
-    case 'setSoundEnabled':
-    case 'setSound':
-      // Every office plays what its own Settings shows, so every office hears of it.
-      handleSoundMessage(
-        msg as unknown as SetSoundEnabled | SetSound,
-        adapter,
-        (m) => store.broadcast({ ...m }),
-        (m) => send({ ...m }),
-      );
-      break;
-
-    case 'setLastSeenVersion':
-      adapter?.setSetting(KEY_LAST_SEEN_VERSION, msg.version as string);
-      break;
-
-    case 'setAgentLabel':
-      setAgentLabel(adapter, msg.agentLabel, {
-        broadcast: (m) => store.broadcast({ ...m }),
-        reply: (m) => send({ ...m }),
-      });
-      break;
-
-    case 'setGhostHeadlessAgents':
-      adapter?.setSetting(KEY_GHOST_HEADLESS_AGENTS, msg.enabled);
       break;
 
     case 'setWatchAllSessions': {
@@ -566,29 +532,9 @@ export function handleClientMessage(
       if (!rawMappings || typeof rawMappings !== 'object') {
         break;
       }
-      const cfg = readConfig();
-      cfg.standalone.areaMappings = rawMappings as Record<string, string[]>;
-      writeConfig(cfg);
+      writeAreaMappings('standalone', rawMappings as Record<string, string[]>);
       // Mappings an agent's edit wrote, changed by hand: its undo no longer applies.
       ctx.officeMcp?.layoutSaved();
-      break;
-    }
-
-    case 'setShowAreas': {
-      const enabled = msg.enabled as boolean;
-      adapter?.setSetting(KEY_SHOW_AREAS, enabled);
-      break;
-    }
-
-    case 'setPermissionMode': {
-      // Only a mode the launching provider offers (no auto for a CLI without one).
-      if (!adapter || !offeredPermissionModes(claudeProvider).includes(msg.mode as PermissionMode))
-        break;
-      adapter.setSetting(KEY_PERMISSION_MODE, msg.mode);
-      // Every launch reads the persisted mode, so every office must show it:
-      // a second tab still reading "ask" would launch in skip regardless.
-      // Published as read back, so a failed write shows the truth, not the ask.
-      store.broadcast({ type: 'permissionModeUpdated', mode: permissionModeOf(adapter) });
       break;
     }
 
@@ -606,7 +552,7 @@ export function handleClientMessage(
       if (stored !== null && adapter) adapter.setSetting(KEY_UPLOAD_DIRECTORY, stored);
       // The field shows the folder as it now stands: the new one resolved, the
       // default after a reset, the old one when the path was refused.
-      send(settingsSnapshot(adapter));
+      send({ ...standaloneSettings(adapter) });
       break;
     }
 
@@ -775,9 +721,9 @@ function handleWebviewReady(send: WsSend, ctx: ClientMessageContext): void {
 
   // 4. Settings (from adapter, with sensible defaults when adapter is absent)
   const cfg = readConfig();
-  const settings = settingsSnapshot(adapter);
+  const settings = standaloneSettings(adapter);
   const { watchAllSessions, hooksEnabled } = settings;
-  send(settings);
+  send({ ...settings });
 
   // 4a. Actual install state, distinct from the hooksEnabled preference —
   // hooksEnabled defaults true while first-run consent is still pending. The
@@ -931,35 +877,15 @@ function handleWebviewReady(send: WsSend, ctx: ClientMessageContext): void {
 }
 
 /**
- * The settingsLoaded snapshot: sent on connect, and re-sent to a read-only
- * client whose setting change was refused (refuseReadOnly), so its optimistic
- * toggle snaps back to the truth.
+ * The settingsLoaded snapshot as this surface sends it (adapterSettings.ts):
+ * on connect, and re-sent to a read-only client whose setting change was
+ * refused (refuseReadOnly), so its optimistic toggle snaps back to the truth.
  */
-function settingsSnapshot(adapter: StateAdapter | undefined) {
-  return {
-    type: 'settingsLoaded',
-    ...soundSettingsOf(adapter),
-    lastSeenVersion: adapter?.getSetting(KEY_LAST_SEEN_VERSION, '') ?? '',
+function standaloneSettings(adapter: StateAdapter | undefined) {
+  return settingsSnapshot(adapter, {
     extensionVersion: process.env.PIXEL_AGENTS_VERSION ?? '',
-    watchAllSessions: adapter?.getSetting(KEY_WATCH_ALL_SESSIONS, false) ?? false,
-    agentLabel: storedAgentLabel(adapter),
-    ghostHeadlessAgents: adapter?.getSetting(KEY_GHOST_HEADLESS_AGENTS, false) ?? false,
-    // A single boolean carrying the CLAUDE provider's preference until the
-    // Settings UI grows a per-provider list -- its sole webview reader is the
-    // hooks tooltip gate.
-    hooksEnabled: getHooksEnabled(claudeProvider.id),
-    showAreas: adapter?.getSetting(KEY_SHOW_AREAS, false) ?? false,
-    permissionMode: permissionModeOf(adapter),
-    offeredPermissionModes: offeredPermissionModes(claudeProvider),
-    showHostDirectories: adapter?.getSetting(KEY_SHOW_HOST_DIRECTORIES, false) ?? false,
-    uploadDirectory: uploadDirectoryOf(adapter),
-  } as const;
-}
-
-/** Where files sent to a terminal are saved on this host, absolute: the
- *  user's setting, else our own uploads folder (terminal/fileUploads.ts). */
-export function uploadDirectoryOf(adapter: StateAdapter | undefined): string {
-  return resolveUploadDirectory(adapter?.getSetting(KEY_UPLOAD_DIRECTORY, '') ?? '');
+    uploadDirectory: true,
+  });
 }
 
 /** Message types already reported as refused, so a read-only client that keeps
@@ -1002,14 +928,14 @@ function refuseReadOnly(
     case 'setPermissionMode':
     case 'setShowHostDirectories':
     case 'setUploadDirectory':
-      send(settingsSnapshot(ctx.store.getAdapter()));
+      send({ ...standaloneSettings(ctx.store.getAdapter()) });
       return;
     case 'saveCardOrder':
       // The bar showed the reorder already: put it back.
       send(cardOrderMessage(ctx.store.getAdapter()));
       return;
     case 'saveAreaMappings':
-      send({ type: 'areaMappingsLoaded', mappings: readConfig().standalone.areaMappings ?? {} });
+      send({ type: 'areaMappingsLoaded', mappings: readAreaMappings('standalone') });
       return;
     case 'saveCharacterProfiles':
       // Answered like any refused save, so the editor drops the edit instead of keeping it.

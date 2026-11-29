@@ -1,21 +1,21 @@
 import { useCallback, useEffect, useReducer, useRef } from 'react';
 
 import type { HooksConsentRequest } from '../../../core/src/messages.js';
+import { useHooksStatus } from '../settings/hooksStatusStore.js';
 import { transport } from '../transport/index.js';
 import type { ConsentChoice } from './introTourState.js';
 import { INTRO_TOUR_IDLE, reduceIntroTour } from './introTourState.js';
 
 /**
- * Everything the App needs to run the Intro, off the wire state useExtensionMessages already tracks. The semantics —
- * which asks survive being mooted, when a hooksStatus is this tour's verdict — live in the pure reducer
- * (introTourState.ts); this only turns props into events and choices into sends. The verdict is driven by
- * `hooksStatusSeq` per provider, not `hooksInstalled`: a FAILED install re-reports the `false` already held, so only
- * the message's ARRIVAL says the server answered, and another provider's status never settles this tour.
+ * Everything the App needs to run the Intro, off the wire state useExtensionMessages and the hooks status store
+ * (settings/hooksStatusStore.ts) already track. The semantics — which asks survive being mooted, when a hooksStatus
+ * is this tour's verdict — live in the pure reducer (introTourState.ts); this only turns props into events and
+ * choices into sends. The verdict is driven by the store's `seq` per provider, not `installed`: a FAILED install
+ * re-reports the `false` already held, so only the message's ARRIVAL says the server answered, and another
+ * provider's status never settles this tour.
  */
 export function useIntroTour(args: {
   consentRequest: HooksConsentRequest | null;
-  hooksInstalled: Record<string, boolean>;
-  hooksStatusSeq: Record<string, number>;
   dismissConsentRequest: (providerId: string | null) => void;
 }): {
   /** The ask to render, or null while no tour should be up. */
@@ -33,6 +33,7 @@ export function useIntroTour(args: {
   onClose: () => void;
 } {
   const [state, dispatch] = useReducer(reduceIntroTour, INTRO_TOUR_IDLE);
+  const hooks = useHooksStatus();
 
   useEffect(() => {
     dispatch({ kind: 'requestChanged', request: args.consentRequest });
@@ -46,20 +47,20 @@ export function useIntroTour(args: {
   // per ARRIVAL, and only for the provider whose seq moved.
   const prevSeqRef = useRef<Record<string, number>>({});
   useEffect(() => {
-    for (const [providerId, seq] of Object.entries(args.hooksStatusSeq)) {
+    for (const [providerId, seq] of Object.entries(hooks.seq)) {
       if (seq !== (prevSeqRef.current[providerId] ?? 0)) {
         dispatch({
           kind: 'statusArrived',
           providerId,
-          installed: args.hooksInstalled[providerId] === true,
+          installed: hooks.installed[providerId] === true,
         });
       }
     }
-    prevSeqRef.current = args.hooksStatusSeq;
-    // hooksInstalled is read on the seq bump, deliberately not a dependency:
+    prevSeqRef.current = hooks.seq;
+    // installed is read on the seq bump, deliberately not a dependency:
     // only the ARRIVAL of a hooksStatus may settle the verdict (see above).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [args.hooksStatusSeq]);
+  }, [hooks.seq]);
 
   // The snapshot's provider is what a choice answers about — captured in a
   // ref so onChoice stays referentially stable across the per-frame renders.

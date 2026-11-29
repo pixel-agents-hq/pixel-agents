@@ -11,9 +11,9 @@ import assert from 'node:assert/strict';
 
 import { beforeAll, describe, test } from 'vitest';
 
+import { restyleSection } from '../../core/src/layout/sections.js';
 import type { ColorValue } from '../src/components/ui/types.js';
 import { EditorState, sectionKindOf } from '../src/office/editor/editorState.js';
-import { restyleSection } from '../src/office/editor/tileSections.js';
 import { buildDynamicCatalog } from '../src/office/layout/furnitureCatalog.js';
 import type { OfficeLayout } from '../src/office/types.js';
 import { EditTool, TileType } from '../src/office/types.js';

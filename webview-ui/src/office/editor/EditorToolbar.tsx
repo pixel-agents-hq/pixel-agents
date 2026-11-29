@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import { useEffect, useMemo, useState } from 'react';
 
+import type { SectionKind } from '../../../../core/src/layout/sections.js';
 import { Button } from '../../components/ui/Button.js';
 import { ColorPicker } from '../../components/ui/ColorPicker.js';
 import { Dropdown, DropdownItem } from '../../components/ui/Dropdown.js';
@@ -42,7 +43,6 @@ import { EditTool } from '../types.js';
 import { getWallSetCount, getWallSetPreviewSprites } from '../wallTiles.js';
 import { sectionKindOf } from './editorState.js';
 import { LayoutFileMenu } from './LayoutFileMenu.js';
-import type { SectionKind } from './tileSections.js';
 
 /** Synthetic category id used to show the carpet sub-panel inside the Furniture tab. */
 const CARPET_CATEGORY_ID = '__carpet__' as const;
