@@ -5,7 +5,7 @@
  */
 
 import type { FurnitureCatalog } from '../catalog.js';
-import { catalogEntry, rotatedType, toggledType } from '../catalog.js';
+import { catalogEntry, footprintTiles, rotatedType, toggledType } from '../catalog.js';
 import { getPlacementBlockedTiles } from '../layoutSerializer.js';
 import type { ColorValue, OfficeLayout, PlacedFurniture } from '../types.js';
 import { TileType } from '../types.js';
@@ -114,16 +114,8 @@ export function removeFurnitureAt(
 }
 
 /** Footprint tiles of a placed item, as `"col,row"` keys (background rows included). */
-function footprintTiles(catalog: FurnitureCatalog, item: PlacedFurniture): Set<string> {
-  const entry = catalogEntry(catalog, item.type);
-  const tiles = new Set<string>();
-  if (!entry) return tiles;
-  for (let dr = 0; dr < entry.footprintH; dr++) {
-    for (let dc = 0; dc < entry.footprintW; dc++) {
-      tiles.add(`${item.col + dc},${item.row + dr}`);
-    }
-  }
-  return tiles;
+function footprintKeys(catalog: FurnitureCatalog, item: PlacedFurniture): Set<string> {
+  return new Set(footprintTiles(catalog, item).map(({ col, row }) => `${col},${row}`));
 }
 
 /**
@@ -139,7 +131,7 @@ function hostDeskUid(
 ): string | null {
   const entry = catalogEntry(catalog, item.type);
   if (!entry?.canPlaceOnSurfaces) return null;
-  const tiles = footprintTiles(catalog, item);
+  const tiles = footprintKeys(catalog, item);
   if (tiles.size === 0) return null;
 
   let bestUid: string | null = null;
@@ -149,7 +141,7 @@ function hostDeskUid(
     const deskEntry = catalogEntry(catalog, desk.type);
     if (!deskEntry?.isDesk) continue;
     let overlap = 0;
-    for (const key of footprintTiles(catalog, desk)) {
+    for (const key of footprintKeys(catalog, desk)) {
       if (tiles.has(key)) overlap++;
     }
     if (overlap > bestOverlap) {

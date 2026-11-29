@@ -81,7 +81,7 @@ test('layout ready: adds restored agents immediately with their seat metadata', 
   };
   const directoryNames: Record<number, string> = { 5: 'alpha' };
 
-  const addedDirectly = reconcileExistingAgents(os, [5], meta, directoryNames, true, pending);
+  const addedDirectly = reconcileExistingAgents(os, [5], meta, { directoryNames }, true, pending);
 
   assert.equal(addedDirectly, true);
   assert.equal(pending.length, 0, 'nothing should be buffered once the layout is ready');
@@ -110,7 +110,7 @@ test('layout not ready: buffers restored agents for the later layoutLoaded flush
   };
   const directoryNames: Record<number, string> = { 5: 'alpha' };
 
-  const addedDirectly = reconcileExistingAgents(os, [5], meta, directoryNames, false, pending);
+  const addedDirectly = reconcileExistingAgents(os, [5], meta, { directoryNames }, false, pending);
 
   assert.equal(addedDirectly, false);
   assert.equal(os.calls.length, 0, 'no agent should be added before the layout is ready');
@@ -172,7 +172,7 @@ test('layout ready: marks restored headless agents and leaves the others alone',
   const os = fakeOffice();
   const pending: PendingAgent[] = [];
 
-  reconcileExistingAgents(os, [5, 6], {}, {}, true, pending, { 5: true });
+  reconcileExistingAgents(os, [5, 6], {}, { headless: { 5: true } }, true, pending);
 
   assert.deepEqual(os.headless, [5]);
 });
@@ -181,7 +181,7 @@ test('layout not ready: the headless flag rides along on the buffered agent', ()
   const os = fakeOffice();
   const pending: PendingAgent[] = [];
 
-  reconcileExistingAgents(os, [5, 6], {}, {}, false, pending, { 5: true });
+  reconcileExistingAgents(os, [5, 6], {}, { headless: { 5: true } }, false, pending);
 
   assert.equal(os.headless.length, 0, 'nothing is marked before the layout flush');
   assert.deepEqual(
@@ -223,11 +223,11 @@ test('a restored Worktree agent wears its Worktree, buffered or added at once', 
   os.setAgentWorktree = (id, wt) => set.push({ id, worktree: wt });
 
   const pending: PendingAgent[] = [];
-  reconcileExistingAgents(os, [5, 6], {}, {}, false, pending, {}, { 5: worktree });
+  reconcileExistingAgents(os, [5, 6], {}, { worktrees: { 5: worktree } }, false, pending);
   assert.deepEqual(pending[0].worktree, worktree);
   assert.equal(pending[1].worktree, undefined);
 
-  reconcileExistingAgents(os, [5, 6], {}, {}, true, [], {}, { 5: worktree });
+  reconcileExistingAgents(os, [5, 6], {}, { worktrees: { 5: worktree } }, true, []);
   assert.deepEqual(set, [{ id: 5, worktree }]);
 });
 
@@ -237,7 +237,7 @@ test('a reconnect re-applies each shown agent its Worktree, or none', () => {
   const os = fakeOffice([5, 6]);
   os.setAgentWorktree = (id, wt) => set.push({ id, worktree: wt });
 
-  reconcileExistingAgents(os, [5, 6], {}, {}, true, [], {}, { 5: worktree });
+  reconcileExistingAgents(os, [5, 6], {}, { worktrees: { 5: worktree } }, true, []);
   assert.deepEqual(set, [
     { id: 5, worktree },
     { id: 6, worktree: undefined },

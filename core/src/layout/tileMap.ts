@@ -1,5 +1,6 @@
 /** Walkability and BFS pathfinding on the tile grid (layoutToTileMap + getBlockedTiles). */
 
+import type { TilePos } from './types.js';
 import { TileType } from './types.js';
 
 /** Check if a tile is walkable (floor, carpet, or doorway, and not blocked by furniture) */
@@ -105,3 +106,35 @@ export function findPath(
   // No path found
   return [];
 }
+
+/** Steps from `from` to every walkable tile it reaches (BFS, 4-connected, as findPath walks),
+ *  keyed `"col,row"`. `from` itself may be blocked — a seat is a chair tile. */
+export function walkDistances(
+  from: TilePos,
+  tileMap: TileType[][],
+  blockedTiles: Set<string>,
+): Map<string, number> {
+  const key = (tile: TilePos) => `${tile.col},${tile.row}`;
+  const distances = new Map<string, number>([[key(from), 0]]);
+  const queue: TilePos[] = [from];
+  for (let i = 0; i < queue.length; i++) {
+    const at = queue[i];
+    const d = distances.get(key(at))!;
+    for (const [dc, dr] of STEPS) {
+      const next = { col: at.col + dc, row: at.row + dr };
+      const k = key(next);
+      if (distances.has(k)) continue;
+      if (!isWalkable(next.col, next.row, tileMap, blockedTiles)) continue;
+      distances.set(k, d + 1);
+      queue.push(next);
+    }
+  }
+  return distances;
+}
+
+const STEPS: ReadonlyArray<[number, number]> = [
+  [0, -1],
+  [0, 1],
+  [-1, 0],
+  [1, 0],
+];
