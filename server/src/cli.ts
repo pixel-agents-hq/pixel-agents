@@ -31,13 +31,14 @@ import {
   MIN_PORT,
   PTY_HOST_SCRIPT,
   TERMINAL_DISABLED_BY_FLAG_REASON,
-  WILDCARD_HOSTNAMES,
   WORKTREE_SHUTDOWN_WAIT_MS,
   WORKTREE_SWEEP_DELAY_MS,
 } from './constants.js';
 import { listDirectoryLocations } from './directories.js';
 import { FileStateAdapter } from './fileStateAdapter.js';
 import { hostDirectory } from './hostDirectory.js';
+import { readLayoutFromFile } from './layoutPersistence.js';
+import { composeOfficeMcp } from './mcp/composeOfficeMcp.js';
 import {
   claudeProvider,
   copyHookScript,
@@ -56,7 +57,7 @@ import { reattachTerminalAgents } from './terminal/standaloneAgentLauncher.js';
 import type { TerminalSessions } from './terminal/terminalSessions.js';
 import { setAttributionDirectories } from './worktreeAttribution.js';
 import { holdWorktreesOf, stopRetiring, sweepWorktrees } from './worktreeLeave.js';
-import { isLoopbackHost, normalizeHostname } from './wsAuth.js';
+import { isLoopbackHost, isWildcardHost, normalizeHostname } from './wsAuth.js';
 
 // ── Argument parsing ──────────────────────────────────────────
 
@@ -116,7 +117,7 @@ export function parseArgs(argv: string[]): CliArgs {
     } else if (argv[i] === '--allowed-host') {
       const raw = argv[i + 1];
       const name = normalizeHostname(raw);
-      if (name === null || (WILDCARD_HOSTNAMES as readonly string[]).includes(name)) {
+      if (name === null || isWildcardHost(name)) {
         throw new CliArgsError(
           raw === undefined
             ? 'Missing value for --allowed-host: expected a host name, e.g. my-mac.tailnet.ts.net.'
@@ -423,6 +424,19 @@ async function main(): Promise<void> {
       console.log('[Pixel Agents] Assets reloaded (external directory change)');
     };
 
+    // The Pixel Office MCP: served at /mcp, its tools acting on this office;
+    // agents launched (or resumed) here get it once the user consents.
+    const officeMcp = composeOfficeMcp({
+      facts: {
+        store,
+        provider: claudeProvider,
+        layout: () => readLayoutFromFile() ?? assetCache.defaultLayout,
+        catalog: () => assetCache.furniture?.catalog ?? [],
+        directories: () => listDirectoryLocations([hostDirectory()]),
+        seats: () => adapter.loadSeats(),
+      },
+    });
+
     const config = await server.start({
       store,
       runtime,
@@ -437,6 +451,7 @@ async function main(): Promise<void> {
       packageRoot,
       allowedHosts: args.allowedHosts,
       rotateToken: args.rotateToken,
+      officeMcp,
     });
     currentConfig = { port: config.port, token: config.token };
     if (args.rotateToken) {
@@ -548,6 +563,8 @@ async function main(): Promise<void> {
       // host: just disconnect; the agents keep running.
       await ptyManager.shutdown();
       characterProfilesWatcher.dispose();
+      // Every agent's token dies with this server (and its config files go).
+      officeMcp.dispose();
       // With the PTY host, stop, not dispose: the saved list keeps whoever is
       // still running, for the next server to reattach. In process, dispose:
       // every terminal is gone, and the next server starts with no agents.

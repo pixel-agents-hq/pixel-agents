@@ -442,8 +442,6 @@ export class HookEventHandler {
 
     // Cancel waiting, mark active
     cancelWaitingTimer(agentId, this.waitingTimers);
-    agent.isWaiting = false;
-    agent.turnActive = true;
     agent.permissionSent = false;
     agent.hadToolsInTurn = true;
 
@@ -461,11 +459,7 @@ export class HookEventHandler {
         toolName,
       });
     }
-    this.agents.broadcast({
-      type: 'agentStatus',
-      id: agentId,
-      status: 'active',
-    });
+    this.agents.setAgentStatus(agentId, { active: true });
   }
 
   /**
@@ -785,17 +779,10 @@ export class HookEventHandler {
       }
     }
 
-    agent.isWaiting = true;
-    agent.turnActive = false;
     agent.permissionSent = false;
     agent.hadToolsInTurn = false;
     agent.currentHookToolId = undefined;
-    this.agents.broadcast({
-      type: 'agentStatus',
-      id: agentId,
-      status: 'waiting',
-      awaitingInput,
-    });
+    this.agents.setAgentStatus(agentId, { active: false, awaitingInput });
   }
 
   /** Clean up timers and maps. Called when the extension disposes. */
