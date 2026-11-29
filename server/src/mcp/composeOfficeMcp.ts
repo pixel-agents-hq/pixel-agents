@@ -142,7 +142,8 @@ export function composeOfficeMcp(surface: OfficeMcpSurface): OfficeMcpFeature {
     profiles: getCharacterProfiles,
     renderer: () => characterRenderer(getWardrobeItems()),
     // Every Directory of the office: the user's with their default characters, the
-    // host's with none (a host Directory has no defaults of its own).
+    // host's with none (a host Directory's defaults are the user's to choose in
+    // the office, never an agent's).
     directories: () =>
       officeDirectoryList(userDirectoryDefaults(), facts.directories()).map((d) => ({
         name: d.entry.name,
