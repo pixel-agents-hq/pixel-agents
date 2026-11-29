@@ -47,6 +47,42 @@ export function usageBarView(window: UsageWindow | undefined, nowMs: number): Us
   };
 }
 
+/** The windows a plan has, as reported. */
+export type UsageBarId = 'weekly' | 'fiveHour';
+
+/** The reported windows, as `usageLimits` names them. */
+interface ReportedWindows {
+  sevenDay?: UsageWindow;
+  fiveHour?: UsageWindow;
+}
+
+/** Each bar's window in a report. */
+const BAR_WINDOW = {
+  weekly: 'sevenDay',
+  fiveHour: 'fiveHour',
+} as const satisfies Record<UsageBarId, keyof ReportedWindows>;
+
+/** The bars top to bottom: the weekly one first. */
+const BAR_ORDER: readonly UsageBarId[] = ['weekly', 'fiveHour'];
+
+/** A bar's window in the last report, if it held one. */
+export function barWindow(
+  limits: ReportedWindows | undefined,
+  id: UsageBarId,
+): UsageWindow | undefined {
+  return limits?.[BAR_WINDOW[id]];
+}
+
+/**
+ * Which bars to draw: one per window the last report holds, the weekly one on
+ * top. A plan with no 5-hour limit reports the weekly window alone and gets a
+ * single bar. Before any report, none: what the plan has is not known, and
+ * empty bars reading "--" told the user nothing.
+ */
+export function shownUsageBars(limits: ReportedWindows | undefined): UsageBarId[] {
+  return BAR_ORDER.filter((id) => barWindow(limits, id));
+}
+
 /** Seconds per heartbeat for a share left: the pace is proportional to it
  *  (a full plan beats at USAGE_HEART_MAX_BPM), and an empty or unknown plan
  *  has no beat at all (null). */

@@ -77,6 +77,7 @@ import { transport } from './transport/index.js';
 import { TutorialPanel } from './tutorial/TutorialPanel.js';
 import { useTutorial } from './tutorial/useTutorial.js';
 import { UsageBars } from './usage/UsageBars.js';
+import { useUsageBarsShown } from './usage/useUsageBarsShown.js';
 import { useUsageBridge } from './usage/useUsageBridge.js';
 import { useNewWorktree } from './worktrees/useNewWorktree.js';
 
@@ -175,6 +176,7 @@ function App() {
     saveCardOrder,
   } = useExtensionMessages(getOfficeState, editor.setLastSavedLayout, isEditDirty);
   const usage = useUsageBridge();
+  const showUsageBars = useUsageBarsShown(usage);
 
   // Show migration notice once layout reset is detected
   const [migrationNoticeDismissed, setMigrationNoticeDismissed] = useState(false);
@@ -716,7 +718,7 @@ function App() {
           )}
 
           {/* The provider's plan usage, top-left (Settings → Usage Bars). */}
-          {usage.status?.installed && (
+          {usage.status?.installed && showUsageBars && (
             <UsageBars
               limits={usage.limits}
               providerName={usage.status.providerName}
