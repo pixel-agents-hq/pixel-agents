@@ -12,7 +12,8 @@ import type {
   ReloadAssetsSideEffect,
   SetHooksEnabledSideEffect,
 } from './clientMessageHandler.js';
-import { handleClientMessage } from './clientMessageHandler.js';
+import { handleClientMessage, uploadDirectoryOf } from './clientMessageHandler.js';
+import { readConfig } from './configPersistence.js';
 import {
   HOOK_API_PREFIX,
   MAX_HOOK_BODY_SIZE,
@@ -126,6 +127,8 @@ export async function createHttpServer(options: HttpServerOptions): Promise<Http
     token: options.token,
     allowedHostnames,
     ptyManager: options.ptyManager,
+    uploadDirectory: () => uploadDirectoryOf(options.store.getAdapter()),
+    sourceDirectories: () => readConfig().directories.map((directory) => directory.path),
   });
 
   // ── Listen ──────────────────────────────────────────────────
