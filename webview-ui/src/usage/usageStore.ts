@@ -57,11 +57,6 @@ export function usageProviderId(): string | undefined {
   return undefined;
 }
 
-/** Whether a request sent at `sentAtSeq` (null = none) still awaits its answer. */
-export function awaitingAnswer(entry: UsageEntry, sentAtSeq: number | null): boolean {
-  return sentAtSeq !== null && entry.seq === sentAtSeq;
-}
-
 export function subscribeUsage(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
