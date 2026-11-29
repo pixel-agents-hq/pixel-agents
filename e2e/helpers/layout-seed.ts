@@ -127,7 +127,7 @@ export function buildSeedConfig(opts: SeedConfigOptions = {}): Record<string, un
       areaMappings: opts.areaMappings ?? {},
     },
     standalone: { ...DEFAULT_ADAPTER_SETTINGS },
-    externalAssetDirectories: [],
+    externalAssets: [],
     // Same baseline as the launch-level seed: skip the first-run consent prompt
     // so hook installation proceeds at startup (see e2e/helpers/launch.ts).
     hooksConsent: { claude: 'granted' },

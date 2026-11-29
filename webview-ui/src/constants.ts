@@ -794,6 +794,14 @@ export const SETTINGS_SIDE_PANEL_MIN_WIDTH_PX = 600;
 export const SETTINGS_TOOLS_ARROW_SCALE = 1;
 /** The provider category's title before the server names the provider. */
 export const DEFAULT_PROVIDER_NAME = 'Claude Code';
+/** An External assets entry's thumbnails: how many are drawn before "+N", their
+ *  box (CSS px), the zoom a sprite is cached at for them and the margin it keeps. */
+export const EXTERNAL_ASSET_THUMBNAILS_SHOWN = 8;
+export const EXTERNAL_ASSET_THUMB_PX = 40;
+export const EXTERNAL_ASSET_THUMB_ZOOM = 2;
+export const EXTERNAL_ASSET_THUMB_MARGIN = 0.85;
+/** A character's thumbnail: its mug shot at this zoom (MUGSHOT_CROP_SIDE_PX square). */
+export const EXTERNAL_ASSET_CHARACTER_ZOOM = 2;
 
 // ── Agent label preview (settings/pages/AgentLabelPreview.tsx) ──
 /** Device pixels per sprite pixel, per unit of devicePixelRatio (rounded to a

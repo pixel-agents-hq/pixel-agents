@@ -168,8 +168,18 @@ export const FEATURE_GUIDE: readonly FeatureGuideTopic[] = [
       'saying what its tools do, and a Set all row; Tools opens a group to switch each of its tools on or off by ' +
       'hand (each marked as reading or changing), and a group switched that way reads Custom until a level is ' +
       'chosen for it again. External ' +
-      'assets: add a folder of furniture, characters or pets (a picker in VS Code, a typed path in the browser) and ' +
-      "remove one. Help: Replay the Intro (it can be closed at any step, on the x beside the greeter's name or Escape), " +
+      'assets: link a pack (a folder of furniture, characters or pets), one furniture (a folder holding its ' +
+      'manifest.json) or one image (a character sheet char_N.png, a pet sheet pet.png): a picker in VS Code, its ' +
+      'full path typed in the browser; anything else is refused with the reason. Each is read where it lives; each ' +
+      'entry shows its path, what it is (pack, furniture, image), how many furniture, characters and pets it ' +
+      'gave, thumbnails of them and every problem the loader found in it (a manifest that does not parse, a dropped ' +
+      'interactive block, an image of the wrong size; Loaded nothing, with why, when it gave nothing). Reload one or ' +
+      'all after editing the files; Remove only forgets a linked entry, the files stay. Import keeps the ' +
+      "office's own copy instead, from the device the user holds (in the browser: drop files or a folder on the " +
+      'tab, or pick them; in VS Code: the picker), checked the same way and kept only if it loads; one named as an ' +
+      'earlier import asks before replacing it, and removing an imported asset deletes the copy (said first). ' +
+      'Each entry is marked linked or imported. ' +
+      "Help: Replay the Intro (it can be closed at any step, on the x beside the greeter's name or Escape), " +
       'Replay the Tutorial, Open Sessions Folder (VS Code) and Debug View. About: the version, who makes Pixel ' +
       'Agents, links to the website, GitHub and Discord, and the contributors. A view-only office has no Settings.',
   },

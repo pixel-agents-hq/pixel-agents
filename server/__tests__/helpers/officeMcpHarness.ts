@@ -39,10 +39,12 @@ import {
   loadPetSprites,
   loadWallTiles,
 } from '../../src/assetLoader.js';
+import { buildAssetCache } from '../../src/assetReload.js';
 import { watchCharacterProfiles } from '../../src/characterProfilesPersistence.js';
-import { sharedCharacterRefsMessages } from '../../src/clientMessageHandler.js';
+import { type AssetCache, sharedCharacterRefsMessages } from '../../src/clientMessageHandler.js';
 import { readConfig, writeConfig } from '../../src/configPersistence.js';
 import { listDirectoryLocations, shownHostDirectories } from '../../src/directories.js';
+import { ExternalAssets } from '../../src/externalAssets.js';
 import { FileStateAdapter } from '../../src/fileStateAdapter.js';
 import type { JsonFileWatcher } from '../../src/jsonFileWatcher.js';
 import { readLayoutFromFile, writeLayoutToFile } from '../../src/layoutPersistence.js';
@@ -284,6 +286,12 @@ export interface StandaloneOfficeOptions {
   /** The terminals live in a PTY host (`--pty-host`, real PTYs, its socket in
    *  the test's HOME) that outlives `restart()`; the test ends it. */
   ptyHost?: boolean;
+  /** The office loads the bundled assets and the external ones in config.json,
+   *  and offices add, remove and reload them, as cli.ts composes it. */
+  externalAssets?: boolean;
+  /** With `externalAssets`: the host's own picker (as VS Code's), asked by an
+   *  add or an import that names no path. Default: none (the browser's). */
+  pickExternalAsset?: () => Promise<string | undefined>;
 }
 
 export interface Launched {
@@ -309,6 +317,8 @@ export interface StandaloneOffice extends AgentSide {
   readonly office: OfficeOperations;
   readonly officeMcp: OfficeMcpFeature;
   readonly server: PixelAgentsServer;
+  /** The external assets' owner, as cli.ts composes it (with `externalAssets` only). */
+  readonly externalAssets: ExternalAssets | undefined;
   readonly port: number;
   /** The server token (privileged offices and hook posts carry it). */
   readonly token: string;
@@ -384,6 +394,7 @@ export function useStandaloneOffice(options: StandaloneOfficeOptions = {}): Stan
   let pcShells: StandalonePcShells;
   let officeMcp: OfficeMcpFeature;
   let server: PixelAgentsServer;
+  let externalAssets: ExternalAssets | undefined;
   let unhold: (() => void) | undefined;
   let profilesWatcher: JsonFileWatcher;
   let port: number;
@@ -439,6 +450,9 @@ export function useStandaloneOffice(options: StandaloneOfficeOptions = {}): Stan
     },
     get server() {
       return server;
+    },
+    get externalAssets() {
+      return externalAssets;
     },
     get port() {
       return port;
@@ -697,6 +711,20 @@ export function useStandaloneOffice(options: StandaloneOfficeOptions = {}): Stan
       officeMcp.charactersChanged();
     }, store);
     pcShells.restore();
+    // As cli.ts: the one load of the bundled and external assets, the cache
+    // every connect reads updated in place after each change.
+    externalAssets = undefined;
+    let assetCache: AssetCache | undefined;
+    if (options.externalAssets) {
+      const assets = new ExternalAssets({
+        assetsRoot: () => BUNDLED,
+        ...(options.pickExternalAsset ? { pick: options.pickExternalAsset } : {}),
+        broadcast: (message) => store.broadcast(message),
+        changed: (loaded) => Object.assign(assetCache!, loaded),
+      });
+      assetCache = await buildAssetCache(BUNDLED, await assets.load());
+      externalAssets = assets;
+    }
     server = new PixelAgentsServer();
     const config = await server.start({
       store,
@@ -706,6 +734,7 @@ export function useStandaloneOffice(options: StandaloneOfficeOptions = {}): Stan
       pcShells,
       pcShellControl: pcShells,
       officeMcp,
+      ...(externalAssets ? { assetCache, externalAssets } : {}),
     });
     if (options.forwardHooks) {
       server.onHookEvent((providerId, event) => runtime.handleHookEvent(providerId, event));

@@ -149,7 +149,7 @@ function App() {
     agentCloseQuestion,
     clearAgentCloseQuestion,
     agentDirectoryNames,
-    externalAssetDirectories,
+    externalAssets,
     lastSeenVersion,
     extensionVersion,
     watchAllSessions,
@@ -1216,7 +1216,7 @@ function App() {
                 return true;
               },
             },
-            externalAssets: { directories: externalAssetDirectories },
+            externalAssets: { assets: externalAssets },
             help: {
               replayIntro: !introUnfinished
                 ? () => {

@@ -9,7 +9,11 @@ import { setAgentLabel, storedAgentLabel } from './agentLabels.js';
 import { existingAgentNicknames, existingAgentWorktrees } from './agentMessages.js';
 import type { AgentRuntime } from './agentRuntime.js';
 import type { AgentStateStore } from './agentStateStore.js';
-import type { LoadedAssets, LoadedCharacterSprites, LoadedPetSprites } from './assetLoader.js';
+import {
+  characterSpritesMessage,
+  furnitureAssetsMessage,
+  petSpritesMessage,
+} from './assetMessages.js';
 import { cardOrderMessage, saveCardOrder } from './cardOrder.js';
 import {
   characterProfilesLoadedMessage,
@@ -42,6 +46,7 @@ import {
   shownHostDirectories,
 } from './directories.js';
 import { collectDirectorySuggestions } from './directorySuggestions.js';
+import type { ExternalAssets, OfficeAssets } from './externalAssets.js';
 import { hostDirectory } from './hostDirectory.js';
 import { readLayoutFromFile, writeLayoutToFile } from './layoutPersistence.js';
 import type { OfficeMcpFeature } from './mcp/composeOfficeMcp.js';
@@ -88,21 +93,11 @@ export type SetHooksEnabledSideEffect = (
   enabled: boolean,
 ) => Promise<void> | void;
 
-/**
- * Reload server-side assets after an external-asset-directory change and
- * re-broadcast the updated sprites to the requesting client. Provided by cli.ts,
- * which owns the dist root needed to re-run the loaders.
- */
-export type ReloadAssetsSideEffect = (send: WsSend) => Promise<void> | void;
-
 /** Cached assets loaded at server startup. Sent to each WebSocket client on webviewReady. */
-export interface AssetCache {
-  characters: LoadedCharacterSprites;
-  pets: LoadedPetSprites | null;
+export interface AssetCache extends OfficeAssets {
   floorTiles: string[][][] | null;
   wallTiles: string[][][][] | null;
   carpetTiles: string[][][][] | null;
-  furniture: LoadedAssets | null;
   defaultLayout: Record<string, unknown> | null;
 }
 
@@ -112,8 +107,9 @@ export interface ClientMessageContext {
   cache: AssetCache | null;
   /** Install/uninstall hooks side effect. Needs server url+token known only to cli.ts. */
   onSetHooksEnabled?: SetHooksEnabledSideEffect;
-  /** Reload assets after an external-asset-directory change. Needs the dist root, known only to cli.ts. */
-  onReloadAssets?: ReloadAssetsSideEffect;
+  /** The external assets: their add, remove and reload, and the list in a
+   *  privileged office's snapshot. Absent = those messages ignored. */
+  externalAssets?: ExternalAssets;
   /**
    * Whether this client may change ANYTHING. An unprivileged client is
    * read-only: it may load and watch the office (`webviewReady`) and every
@@ -545,29 +541,13 @@ export function handleClientMessage(
       break;
     }
 
-    case 'addExternalAssetDirectory': {
-      const newPath = msg.path as string | undefined;
-      if (!newPath) break;
-      const cfg = readConfig();
-      if (!cfg.externalAssetDirectories.includes(newPath)) {
-        cfg.externalAssetDirectories.push(newPath);
-        writeConfig(cfg);
-      }
-      send({ type: 'externalAssetDirectoriesUpdated', dirs: cfg.externalAssetDirectories });
-      void ctx.onReloadAssets?.(send);
+    case 'addLinkedAsset':
+    case 'importExternalAsset':
+    case 'removeExternalAsset':
+    case 'reloadExternalAssets':
+      // Shared with the VS Code adapter, which brings only its picker.
+      ctx.externalAssets?.handle(msg, send);
       break;
-    }
-
-    case 'removeExternalAssetDirectory': {
-      const removePath = msg.path as string | undefined;
-      if (!removePath) break;
-      const cfg = readConfig();
-      cfg.externalAssetDirectories = cfg.externalAssetDirectories.filter((d) => d !== removePath);
-      writeConfig(cfg);
-      send({ type: 'externalAssetDirectoriesUpdated', dirs: cfg.externalAssetDirectories });
-      void ctx.onReloadAssets?.(send);
-      break;
-    }
 
     case 'saveCardOrder': {
       // Agents' cards and PC shells' cards share the one order.
@@ -770,14 +750,8 @@ function handleWebviewReady(send: WsSend, ctx: ClientMessageContext): void {
   send(characterProfilesLoadedMessage());
   send(recentCharactersMessage());
   if (cache) {
-    send({ type: 'characterSpritesLoaded', characters: cache.characters.characters });
-    if (cache.pets) {
-      send({
-        type: 'petSpritesLoaded',
-        pets: cache.pets.pets,
-        petNames: cache.pets.manifests.map((m) => m.name),
-      });
-    }
+    send({ ...characterSpritesMessage(cache.characters) });
+    if (cache.pets) send({ ...petSpritesMessage(cache.pets) });
     if (cache.floorTiles) {
       send({ type: 'floorTilesLoaded', sprites: cache.floorTiles });
     }
@@ -787,14 +761,11 @@ function handleWebviewReady(send: WsSend, ctx: ClientMessageContext): void {
     if (cache.carpetTiles) {
       send({ type: 'carpetTilesLoaded', sets: cache.carpetTiles });
     }
-    if (cache.furniture) {
-      send({
-        type: 'furnitureAssetsLoaded',
-        catalog: cache.furniture.catalog,
-        sprites: Object.fromEntries(cache.furniture.sprites),
-      });
-    }
+    if (cache.furniture) send({ ...furnitureAssetsMessage(cache.furniture) });
   }
+  // 2b. The external assets that art came from, privileged offices only: a
+  // view-only office sees the art, never the host's paths.
+  if (ctx.externalAssets && ctx.privileged) send({ ...ctx.externalAssets.message() });
 
   // 3. Layout is sent AFTER existingAgents — see step 7 below. The webview
   // buffers agents from existingAgents and only materializes them on the next
@@ -977,7 +948,6 @@ function settingsSnapshot(adapter: StateAdapter | undefined) {
     // Settings UI grows a per-provider list -- its sole webview reader is the
     // hooks tooltip gate.
     hooksEnabled: getHooksEnabled(claudeProvider.id),
-    externalAssetDirectories: readConfig().externalAssetDirectories,
     showAreas: adapter?.getSetting(KEY_SHOW_AREAS, false) ?? false,
     permissionMode: permissionModeOf(adapter),
     offeredPermissionModes: offeredPermissionModes(claudeProvider),
@@ -1033,13 +1003,6 @@ function refuseReadOnly(
     case 'setShowHostDirectories':
     case 'setUploadDirectory':
       send(settingsSnapshot(ctx.store.getAdapter()));
-      return;
-    case 'addExternalAssetDirectory':
-    case 'removeExternalAssetDirectory':
-      send({
-        type: 'externalAssetDirectoriesUpdated',
-        dirs: readConfig().externalAssetDirectories,
-      });
       return;
     case 'saveCardOrder':
       // The bar showed the reorder already: put it back.

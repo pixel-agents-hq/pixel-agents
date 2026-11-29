@@ -2,7 +2,7 @@
  * The furniture contract (CONTEXT.md → Interactive furniture; docs/adr/0005): a
  * furniture manifest's optional `interactive` block, and the ONE validator every
  * reader of manifests runs — the server's asset loader (bundled furniture and
- * external asset directories alike) and the office's own (core/src/assets/build.ts,
+ * external assets alike) and the office's own (core/src/assets/build.ts,
  * the dev server's catalogue). A block that fails is dropped with a warning and the
  * furniture loads as plain furniture; a valid one is carried, normalized, on every
  * asset of that furniture, and so travels with the catalogue to the office.
