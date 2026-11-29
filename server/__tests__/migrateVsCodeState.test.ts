@@ -88,7 +88,14 @@ describe('migrateVsCodeState', () => {
 
     expect(adapter.getSetting('pixel-agents.soundEnabled', true)).toBe(false);
     expect(adapter.getSetting('pixel-agents.lastSeenVersion', '')).toBe('1.2.0');
-    expect(adapter.getSetting('pixel-agents.alwaysShowLabels', false)).toBe(true);
+    // The retired Always Show Labels flag lands as the agent label setting it means.
+    expect(adapter.getSetting('pixel-agents.agentLabel', null)).toMatchObject({
+      resting: {
+        statuses: ['active', 'permissionRequest', 'waitingForInput', 'done'],
+        parts: ['dot', 'name', 'teamRole', 'activity', 'directory', 'branch', 'gauge'],
+      },
+      restingOpacity: 75,
+    });
     expect(adapter.getSetting('pixel-agents.watchAllSessions', false)).toBe(true);
     // The legacy hooksEnabled is DISCARDED, not migrated: hooks were on by
     // default back then, so a stored value means the user turned them OFF

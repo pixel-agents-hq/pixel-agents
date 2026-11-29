@@ -5,6 +5,7 @@ import { offeredPermissionModes, type PermissionMode } from '../../core/src/perm
 import type { HookProvider } from '../../core/src/provider.js';
 import { resendAgentActivity } from './agentActivityResend.js';
 import { buildAgentDiagnostics } from './agentDiagnostics.js';
+import { setAgentLabel, storedAgentLabel } from './agentLabels.js';
 import { existingAgentNicknames, existingAgentWorktrees } from './agentMessages.js';
 import type { AgentRuntime } from './agentRuntime.js';
 import type { AgentStateStore } from './agentStateStore.js';
@@ -146,7 +147,6 @@ export interface ClientMessageContext {
 
 // ── Setting key constants (mirror adapters/vscode/constants.ts) ──
 const KEY_LAST_SEEN_VERSION = 'pixel-agents.lastSeenVersion';
-const KEY_ALWAYS_SHOW_LABELS = 'pixel-agents.alwaysShowLabels';
 const KEY_GHOST_HEADLESS_AGENTS = 'pixel-agents.ghostHeadlessAgents';
 const KEY_WATCH_ALL_SESSIONS = 'pixel-agents.watchAllSessions';
 const KEY_SHOW_AREAS = 'pixel-agents.showAreas';
@@ -477,8 +477,11 @@ export function handleClientMessage(
       adapter?.setSetting(KEY_LAST_SEEN_VERSION, msg.version as string);
       break;
 
-    case 'setAlwaysShowLabels':
-      adapter?.setSetting(KEY_ALWAYS_SHOW_LABELS, msg.enabled);
+    case 'setAgentLabel':
+      setAgentLabel(adapter, msg.agentLabel, {
+        broadcast: (m) => store.broadcast({ ...m }),
+        reply: (m) => send({ ...m }),
+      });
       break;
 
     case 'setGhostHeadlessAgents':
@@ -966,7 +969,7 @@ function settingsSnapshot(adapter: StateAdapter | undefined) {
     lastSeenVersion: adapter?.getSetting(KEY_LAST_SEEN_VERSION, '') ?? '',
     extensionVersion: process.env.PIXEL_AGENTS_VERSION ?? '',
     watchAllSessions: adapter?.getSetting(KEY_WATCH_ALL_SESSIONS, false) ?? false,
-    alwaysShowLabels: adapter?.getSetting(KEY_ALWAYS_SHOW_LABELS, false) ?? false,
+    agentLabel: storedAgentLabel(adapter),
     ghostHeadlessAgents: adapter?.getSetting(KEY_GHOST_HEADLESS_AGENTS, false) ?? false,
     // A single boolean carrying the CLAUDE provider's preference until the
     // Settings UI grows a per-provider list -- its sole webview reader is the
@@ -1020,7 +1023,7 @@ function refuseReadOnly(
     }
     case 'setSoundEnabled':
     case 'setSound':
-    case 'setAlwaysShowLabels':
+    case 'setAgentLabel':
     case 'setGhostHeadlessAgents':
     case 'setWatchAllSessions':
     case 'setShowAreas':

@@ -124,6 +124,7 @@ components:
         - $ref: '#/components/schemas/SettingsLoaded'
         - $ref: '#/components/schemas/SoundUpdated'
         - $ref: '#/components/schemas/PermissionModeUpdated'
+        - $ref: '#/components/schemas/AgentLabelUpdated'
         - $ref: '#/components/schemas/HooksStatus'
         - $ref: '#/components/schemas/HooksConsentRequest'
         # Pixel Office MCP (consent + settings)
@@ -182,7 +183,7 @@ components:
         - $ref: '#/components/schemas/SetSoundEnabled'
         - $ref: '#/components/schemas/SetSound'
         - $ref: '#/components/schemas/SetLastSeenVersion'
-        - $ref: '#/components/schemas/SetAlwaysShowLabels'
+        - $ref: '#/components/schemas/SetAgentLabel'
         - $ref: '#/components/schemas/SetGhostHeadlessAgents'
         - $ref: '#/components/schemas/SetHooksEnabled'
         - $ref: '#/components/schemas/HooksConsentResponse'
@@ -964,7 +965,7 @@ components:
         - lastSeenVersion
         - extensionVersion
         - watchAllSessions
-        - alwaysShowLabels
+        - agentLabel
         - ghostHeadlessAgents
         - hooksEnabled
         - externalAssetDirectories
@@ -985,8 +986,8 @@ components:
           type: string
         watchAllSessions:
           type: boolean
-        alwaysShowLabels:
-          type: boolean
+        agentLabel:
+          $ref: '#/components/schemas/AgentLabelSetting'
         ghostHeadlessAgents:
           type: boolean
         hooksEnabled:
@@ -1019,6 +1020,102 @@ components:
             Where files sent to a terminal are saved on the host, as an absolute
             path: the user's choice, else the server's own uploads folder.
             Sent by hosts with a terminal (standalone).
+
+    AgentLabelSetting:
+      description: |
+        How the agent label over each character is shown, kept per adapter.
+        `resting.statuses`: the statuses (the glossary's Active, Permission
+        request, Waiting for input, Done; an agent that has not taken a turn
+        yet counts as Done) in which an agent's short resting label stays on
+        screen; empty = no label until the character is hovered or selected.
+        `resting.parts` / `hovered.parts`: the parts each form shows (a part
+        the agent lacks is left out; a resting form with none shows nothing).
+        `size`: the label's text size, for sub-agents' labels too.
+        `restingOpacity`: how opaque a resting label is, in percent; a hovered
+        or selected one is always opaque. `permissionBubble`: whether the "…"
+        speech bubble shows over an agent (or sub-agent) in a permission
+        request; off, nothing else about the request changes, and a label
+        stands where it would with no bubble. Each status and part at most once.
+      type: object
+      additionalProperties: false
+      required: [resting, hovered, size, restingOpacity, permissionBubble]
+      properties:
+        resting:
+          $ref: '#/components/schemas/RestingAgentLabel'
+        hovered:
+          $ref: '#/components/schemas/HoveredAgentLabel'
+        size:
+          $ref: '#/components/schemas/AgentLabelSize'
+        restingOpacity:
+          $ref: '#/components/schemas/AgentLabelOpacity'
+        permissionBubble:
+          type: boolean
+
+    RestingAgentLabel:
+      description: The agent label's short resting form.
+      type: object
+      additionalProperties: false
+      required: [statuses, parts]
+      properties:
+        statuses:
+          type: array
+          items:
+            $ref: '#/components/schemas/AgentLabelStatus'
+        parts:
+          type: array
+          items:
+            $ref: '#/components/schemas/AgentLabelPart'
+
+    HoveredAgentLabel:
+      description: The agent label's full form, on a hovered or selected character.
+      type: object
+      additionalProperties: false
+      required: [parts]
+      properties:
+        parts:
+          type: array
+          items:
+            $ref: '#/components/schemas/AgentLabelPart'
+
+    AgentLabelStatus:
+      description: An agent's status, as the agent label setting names it.
+      type: string
+      enum: [active, permissionRequest, waitingForInput, done]
+
+    AgentLabelPart:
+      description: >-
+        One part of an agent label: the status dot, the agent's name (its
+        Nickname, else its character's name), its team role, the activity
+        label, its Directory, its worktree branch, its context gauge.
+      type: string
+      enum: [dot, name, teamRole, activity, directory, branch, gauge]
+
+    AgentLabelSize:
+      description: The agent label's text size.
+      type: string
+      enum: [small, normal, large]
+
+    AgentLabelOpacity:
+      description: A resting agent label's opacity, in percent.
+      type: integer
+      enum: [50, 75, 100]
+
+    AgentLabelUpdated:
+      description: |
+        The agent label setting changed (an accepted `setAgentLabel`).
+        Broadcast to every connected office of the adapter, the one that sent
+        it included, so they all draw the same labels; `agentLabel` is the
+        setting read back after the write. A refused `setAgentLabel` (a
+        malformed setting, or a read-only office) is answered to its sender
+        alone with the setting that stands.
+      type: object
+      additionalProperties: false
+      required: [type, agentLabel]
+      properties:
+        type:
+          const: agentLabelUpdated
+        agentLabel:
+          $ref: '#/components/schemas/AgentLabelSetting'
 
     SoundUpdated:
       description: |
@@ -2261,15 +2358,20 @@ components:
         version:
           type: string
 
-    SetAlwaysShowLabels:
+    SetAgentLabel:
+      description: |
+        Settings → Agents: the whole agent label setting, replacing the stored
+        one. A malformed setting is refused and answered with
+        `agentLabelUpdated` carrying the setting that stands; an accepted one
+        is broadcast the same way to every office.
       type: object
       additionalProperties: false
-      required: [type, enabled]
+      required: [type, agentLabel]
       properties:
         type:
-          const: setAlwaysShowLabels
-        enabled:
-          type: boolean
+          const: setAgentLabel
+        agentLabel:
+          $ref: '#/components/schemas/AgentLabelSetting'
 
     SetGhostHeadlessAgents:
       description: >-

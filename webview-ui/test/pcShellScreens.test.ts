@@ -127,7 +127,7 @@ describe('a PC with a live PC shell', () => {
     assert.deepEqual(view(os, true)?.label?.line, 'Free');
   });
 
-  test('Always Show Labels: the pieces in use are the ones whose labels stay up', () => {
+  test('labels up at rest: the pieces in use are the ones whose labels stay up', () => {
     const os = office();
     assert.deepEqual(os.pieces.inUse({ readOnly: false }), []);
     os.pieces.setPcShells([SHELL, { ...SHELL, id: SHELL.id + 1, uid: 'gone-from-the-layout' }]);

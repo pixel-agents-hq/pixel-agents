@@ -2,15 +2,10 @@ import { useEffect, useId, useState } from 'react';
 
 import { Button } from '../../components/ui/Button.js';
 import { transport } from '../../transport/index.js';
-import { SettingRow, SwitchRow } from '../rows.js';
+import { SettingRow } from '../rows.js';
 import type { SettingsPageProps } from '../settingsEnv.js';
+import type { AgentLabelEnv } from './AgentLabelsPage.js';
 import { type PermissionModeChoice, PermissionModeRow } from './PermissionModeRow.js';
-
-/** A setting the office holds and toggles. */
-interface Toggle {
-  on: boolean;
-  toggle: () => void;
-}
 
 /** Agents' part of the office. */
 export interface AgentsEnv {
@@ -19,22 +14,17 @@ export interface AgentsEnv {
   /** Where the host saves files sent to a terminal; null leaves the row out
    *  (no terminal here to send files to). */
   uploadDirectory: { path: string } | null;
-  alwaysShowLabels: Toggle;
+  /** How agents' labels are shown over their characters (its own page, Agents → Labels). */
+  agentLabel: AgentLabelEnv;
 }
 
-/** Agents: how agents launch, where their files go, their labels. */
+/** Agents: how agents launch, where their files go (their labels: Agents → Labels). */
 export function AgentsPage({ env }: SettingsPageProps) {
   const a = env.agents;
   return (
     <>
       <PermissionModeRow choice={a.permissionMode} />
       {a.uploadDirectory && <UploadDirectoryRow stored={a.uploadDirectory} />}
-      <SwitchRow
-        name="Always Show Labels"
-        description="Keep every agent's label over its character, not only while it is hovered."
-        checked={a.alwaysShowLabels.on}
-        onChange={a.alwaysShowLabels.toggle}
-      />
     </>
   );
 }

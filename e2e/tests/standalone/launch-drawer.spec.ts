@@ -52,7 +52,7 @@ test.describe('Standalone / launch drawer', () => {
     page,
     standalone,
   }) => {
-    await setSettings(page, { alwaysShowLabels: true });
+    await setSettings(page, { labelsAtRest: true });
     await waitForClaudeHookSetup(standalone.tmpHome);
 
     // Once launched the mock reports a Bash tool at t+1s and holds open, so the
@@ -144,7 +144,7 @@ test.describe('Standalone / user-defined Directories', () => {
     page,
     standalone,
   }) => {
-    await setSettings(page, { alwaysShowLabels: true });
+    await setSettings(page, { labelsAtRest: true });
     await waitForClaudeHookSetup(standalone.tmpHome);
 
     // A real directory outside the host's own: proving the launch went here
@@ -201,7 +201,7 @@ test.describe('Standalone / user-defined Directories', () => {
     page,
     standalone,
   }) => {
-    await setSettings(page, { alwaysShowLabels: true });
+    await setSettings(page, { labelsAtRest: true });
     await waitForClaudeHookSetup(standalone.tmpHome);
 
     const target = path.join(standalone.workspaceDir, 'doomed-project');

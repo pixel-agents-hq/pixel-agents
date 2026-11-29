@@ -38,10 +38,24 @@ export interface CatalogEntryWithCategory extends FurnitureCatalogEntry {
 
 let catalog: FurnitureCatalog<CatalogEntryWithCategory> =
   emptyFurnitureCatalog<CatalogEntryWithCategory>();
+/** Bumped on every build, so anything drawn once from the catalogue's sprites knows to draw again. */
+let catalogVersion = 0;
+const catalogListeners = new Set<() => void>();
 
 /** The catalogue built last (empty until assets load), for core's layout operations. */
 export function activeCatalog(): FurnitureCatalog<CatalogEntryWithCategory> {
   return catalog;
+}
+
+/** Which catalogue is current: it changes on every successful build. */
+export function getCatalogVersion(): number {
+  return catalogVersion;
+}
+
+/** Hear of every catalogue built. Returns the unsubscribe. */
+export function subscribeCatalog(listener: () => void): () => void {
+  catalogListeners.add(listener);
+  return () => catalogListeners.delete(listener);
 }
 
 /**
@@ -62,6 +76,8 @@ export function buildDynamicCatalog(assets: LoadedAssetData): boolean {
   });
   if (!built) return false;
   catalog = built;
+  catalogVersion++;
+  for (const listener of catalogListeners) listener();
 
   const rotGroupCount = new Set(Array.from(built.rotationGroups.values())).size;
   console.log(

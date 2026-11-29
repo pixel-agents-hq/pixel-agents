@@ -265,6 +265,20 @@ export const TOOL_OVERLAY_VERTICAL_OFFSET = 32;
 /** CSS px between the label's bottom and the sprite's top edge (or the bubble
  *  over it). Negative: most hair stops a little below that edge. */
 export const TOOL_OVERLAY_GAP_PX = -2;
+/** An agent label's text sizes, per size setting: whole pixels of the pixel
+ *  font, never a scale transform. `normal` is the label as it always was. */
+export const AGENT_LABEL_FONT_PX = {
+  small: { teamRole: 16, activity: 18, subagentActivity: 16, origin: 14 },
+  normal: { teamRole: 18, activity: 22, subagentActivity: 20, origin: 16 },
+  large: { teamRole: 22, activity: 26, subagentActivity: 24, origin: 20 },
+} as const;
+/** An agent label's activity texts that say a status rather than a tool:
+ *  the office's labels and the Settings preview's samples say the same. */
+export const AGENT_ACTIVITY_TEXT = {
+  needsApproval: 'Needs approval',
+  waitingForInput: 'Waiting for input',
+  idle: 'Idle',
+} as const;
 
 // ── Greeter + Intro bubble ──────────────────────────────────
 /** Reserved character id for the Intro's greeter. Far outside both real agent
@@ -778,6 +792,21 @@ export const SETTINGS_NAV_WIDTH_PX = 190;
 export const SETTINGS_SIDE_PANEL_MIN_WIDTH_PX = 600;
 /** The provider category's title before the server names the provider. */
 export const DEFAULT_PROVIDER_NAME = 'Claude Code';
+
+// ── Agent label preview (settings/pages/AgentLabelPreview.tsx) ──
+/** Device pixels per sprite pixel, per unit of devicePixelRatio (rounded to a
+ *  whole number, as the office's zoom is). */
+export const LABEL_PREVIEW_ZOOM_DPR_FACTOR = 2;
+/** The resting sample's line ("No label at rest while …"), where its label
+ *  would stand: its widest, and its gap over the stage. */
+export const LABEL_PREVIEW_NOTE_MAX_WIDTH_PX = 170;
+export const LABEL_PREVIEW_NOTE_GAP_PX = 4;
+/** The samples' workstation (labelPreviewScene.ts), from the office's own
+ *  furniture: a front-facing chair over a desk with a PC on it, its back to
+ *  us — the pairing in which the sitter's face and label are clear of both. */
+export const LABEL_PREVIEW_CHAIR_TYPE = 'WOODEN_CHAIR_FRONT';
+export const LABEL_PREVIEW_DESK_TYPE = 'DESK_FRONT';
+export const LABEL_PREVIEW_PC_TYPE = 'PC_BACK';
 
 // ── Pixel icons ─────────────────────────────────────────────
 /** Screen pixels per icon pixel (whole number, so the icon stays crisp). */

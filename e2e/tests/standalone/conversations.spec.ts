@@ -55,7 +55,7 @@ test.describe('Standalone / conversation sidebar', () => {
     standalone,
   }) => {
     // Overlays (what expectOverlayCount counts) show only with labels on.
-    await setSettings(page, { alwaysShowLabels: true });
+    await setSettings(page, { labelsAtRest: true });
     await arrangeNextClaudeInvocation(
       standalone.tmpHome,
       claudeScenario('titled conversation')

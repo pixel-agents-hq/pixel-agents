@@ -81,13 +81,25 @@ export function SettingRow({
 }
 
 /**
- * Rows that belong to the row above them (the ones a switch brings onto the
- * page while it is on), set in from the page's edge under it.
+ * Rows that belong together under one line, set in from the page's edge: the
+ * ones a switch brings onto the page while it is on (under that switch's
+ * row), or the cases of one question (`title`, which names the group).
  */
-export function SubRows({ children }: { children: ReactNode }) {
+export function SubRows({ title, children }: { title?: string; children: ReactNode }) {
+  const id = useId();
   return (
-    <div data-testid="settings-subrows" className="pl-16">
-      {children}
+    <div
+      data-testid="settings-subrows"
+      role={title ? 'group' : undefined}
+      aria-labelledby={title ? id : undefined}
+      className="border-b-2 border-bg-dark last:border-b-0"
+    >
+      {title && (
+        <div id={id} className="pt-8 px-12 text-base leading-tight">
+          {title}
+        </div>
+      )}
+      <div className="pl-16">{children}</div>
     </div>
   );
 }
@@ -118,7 +130,8 @@ export function SwitchRow({
   terms,
 }: {
   name: string;
-  description: ReactNode;
+  /** Left out where the name says it all (a case under a `SubRows` title). */
+  description?: ReactNode;
   checked: boolean;
   onChange: (next: boolean) => void;
   pending?: boolean;
@@ -142,7 +155,7 @@ export function SwitchRow({
             id={`${id}-switch`}
             checked={checked}
             pending={pending}
-            ariaDescribedBy={`${id}-description`}
+            ariaDescribedBy={description === undefined ? undefined : `${id}-description`}
             onChange={onChange}
           />
         }

@@ -6,6 +6,7 @@ import path from 'path';
 
 import { namespaceE2EPath } from '../run-config';
 import { initGitRepo } from './git';
+import { E2E_AGENT_LABEL } from './layout-seed';
 import { applyMockHomeEnv } from './mock-claude';
 import { removeTempDir } from './removeTempDir';
 
@@ -91,9 +92,9 @@ export async function launchVSCode(
   // write them now. layout.json must carry a high layoutRevision to survive the
   // bundled-default reset gate (server/src/layoutPersistence.ts).
   //
-  // config.json is ALWAYS seeded: every test wants alwaysShowLabels on (overlay
-  // text is only assertable when labels render without hover), so the e2e
-  // baseline enables it in both namespaces instead of each test clicking
+  // config.json is ALWAYS seeded: every test wants labels at rest in every
+  // status (overlay text is only assertable when labels render without hover),
+  // so the e2e baseline sets it (E2E_AGENT_LABEL) in both namespaces instead of each test clicking
   // through the Settings modal. The host Directories are shown for the same
   // reason: the product hides them by default, and the launch helpers click a
   // workspace folder's drawer row. Missing keys are filled with product defaults
@@ -106,8 +107,8 @@ export async function launchVSCode(
   // overlaying the office UI no test expects to be covered. The consent specs
   // opt out via opts.seedConfig — they are the only ones that want the dialog.
   const seedConfig = opts.seedConfig ?? {
-    vscode: { alwaysShowLabels: true, showHostDirectories: true },
-    standalone: { alwaysShowLabels: true, showHostDirectories: true },
+    vscode: { agentLabel: E2E_AGENT_LABEL, showHostDirectories: true },
+    standalone: { agentLabel: E2E_AGENT_LABEL, showHostDirectories: true },
     hooksConsent: { claude: 'granted' },
     // The Pixel Office MCP's first-run ask answered too (launches get no
     // --mcp-config); its own specs are standalone.
