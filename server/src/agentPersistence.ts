@@ -1,5 +1,6 @@
 import * as path from 'path';
 
+import { isRecord } from '../../core/src/isRecord.js';
 import type { PersistedAgent } from '../../core/src/schemas.js';
 import type { AgentStateInit } from './agentState.js';
 import {
@@ -15,6 +16,24 @@ import type { AgentState } from './types.js';
  * agent survives a reload, and what a restored agent starts from. Adding a
  * persisted field is an edit here and in core's PersistedAgent, nowhere else.
  */
+
+/** A saved agent as read: what restoring one needs (id, terminal, transcript, project
+ *  folder) checked; its optional fields are read below, each defensively. */
+function isPersistedAgent(raw: unknown): raw is PersistedAgent {
+  return (
+    isRecord(raw) &&
+    Number.isSafeInteger(raw.id) &&
+    typeof raw.terminalName === 'string' &&
+    typeof raw.jsonlFile === 'string' &&
+    typeof raw.projectDir === 'string'
+  );
+}
+
+/** The saved agents of a state file's `agents` field: the ones restoring can
+ *  use (isPersistedAgent), none when it is not a list. */
+export function parsePersistedAgents(raw: unknown): PersistedAgent[] {
+  return Array.isArray(raw) ? raw.filter(isPersistedAgent) : [];
+}
 
 /** The persisted form of an agent, or null for a background-spawn child:
  *  derived state the 1 s scan re-materializes from sidecars after a restore.

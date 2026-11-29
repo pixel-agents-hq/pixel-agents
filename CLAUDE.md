@@ -91,6 +91,8 @@ server/                              Lifecycle runtime + Fastify HTTP/WS server
     cli.ts                           npx pixel-agents entry
     agentPersistence.ts              What of an agent survives a reload
     agentMoves.ts                    Following an agent that moves mid-session (AgentMoves.relocate)
+    resumedTranscript.ts             The transcript a /resume typed in a launched agent's terminal moved to (both surfaces)
+    transcriptNames.ts               A provider's transcript names: transcriptSuffix, transcriptFileName
     backgroundSpawns.ts              A lead's live background spawns and their rules
     subagentWatch.ts                 Shadow store watching unnamed background spawns
     fileStateAdapter.ts              Namespaced ~/.pixel-agents/ persistence
@@ -120,6 +122,7 @@ server/                              Lifecycle runtime + Fastify HTTP/WS server
       terminalScreen.ts              readScreen: a session's visible rows + token
       agentTerminals.ts              AgentTerminals (has / screen / write), typeInto
       terminalEnv.ts                 terminalEnv, inheritedEnv
+      spawnTarget.ts                 What the PTY is asked to run (Windows: the command resolved over PATH × PATHEXT; a batch file through cmd.exe)
       pcShells.ts                    StandalonePcShells: the registry over standalone's backend
       fileUploads.ts                 Files sent to a terminal: upload directory, sweep, naming
       localFile.ts                   Finding a sent file already on this machine
@@ -683,7 +686,7 @@ Three tiers, each with its own framework.
 | `httpServerWs.test.ts`         | `/ws` gate: standalone same-origin, embedded Bearer                                                                                            |
 | `mockClaudeRunner.test.ts`     | E2E scenario runner sanity                                                                                                                     |
 
-Every server test file starts with `$HOME` pointed at a fresh temp dir (`__tests__/isolateHome.setup.ts`), so no test can read or write the real `~/.pixel-agents` or `~/.claude`.
+Every server test file starts with `$HOME` pointed at a fresh temp dir (`__tests__/isolateHome.setup.ts`), so no test can read or write the real `~/.pixel-agents` or `~/.claude`. **Tests delete folders only through a guard** (`server/__tests__/helpers/removeTempDir.ts`: `removeTempDir` — a mkdtemp folder directly in the temp dir —, `removeInTempDir` — something inside one —, `clearTestHome` — names under a home it first checks is a test's mkdtemp folder; `e2e/helpers/removeTempDir.ts`; `webview-ui/test/helpers/removeTempDir.ts`): an ESLint rule (`eslint-rules/noComputedRecursiveDelete.mjs`) bans every other recursive rm under `server/__tests__`, `e2e` and `webview-ui/test`, since a test removing a computed path once emptied the user's whole temp directory.
 
 Run: `npm run test:server` (or `npm test` for all).
 
@@ -813,6 +816,7 @@ Use `console.log`/`error`/`warn` with prefixed context:
 - Delay `agentToolDone` 300 ms to prevent React batching from hiding brief active states.
 - **Idle detection** has two signals: (1) `system` + `subtype: "turn_duration"` — reliable for tool-using turns (~98%), emitted once per completed turn. (2) Text-idle timer (`TEXT_IDLE_DELAY_MS = 5 s`) — for text-only turns. Only starts when `hadToolsInTurn` is false; suppressed once `hadToolsInTurn` becomes true. Reset on new user prompt or `turn_duration`. Cancelled by ANY new JSONL data.
 - User prompt `content` can be string (text) or array (tool_results) — handle both.
+- **Not every user text record is a prompt** (`userTextMeaning` in `transcriptParser.ts`). Transcript-only records (a compaction's summary, a background task's notice that wakes no one: `isCompactSummary` / `isVisibleInTranscriptOnly` / `queueTranscriptOnly`) and local commands (`<local-command-…>`, a `<command-name>`-first record: /model, /compact) start no turn; read as prompts they left an agent at rest marked active until its next turn ended. `[Request interrupted by user]` ENDS a turn, and nothing else says so (no Stop hook, no `turn_duration`); its `for tool use` variant is ignored while a prompt is unanswered (a tool call stopped to deliver a queued prompt, whose turn is the one running). A `!` shell line's output IS a prompt: the model answers it. A replaced session (/clear, /resume: `reassignAgentToFile`) starts no turn either: `clearAgentActivity(…, 'over')`.
 - `/clear` creates a NEW JSONL file (old file just stops).
 - **A session that moves keeps its transcript.** EnterWorktree / ExitWorktree in an interactive session MOVE the whole file into the new folder's project dir (same name); a `-p` session keeps writing the old one, while its hooks name a `transcript_path` that never exists. So an agent is re-pointed only to a file that exists, once the one it reads is gone, keeping its offset — re-reading from 0 is the resume bug below (`agentMoves.ts`).
 - **Resume reopens the OLD transcript.** Attaching an agent to a transcript starts at its end unless the file was born within the scan window (`fileWatcher.initialReadOffset`, shared by adoption and `reassignAgentToFile`): reading a resumed session from byte 0 replayed its history and resurrected background spawns that died with the previous process as Sub-agents that never left.

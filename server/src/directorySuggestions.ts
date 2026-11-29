@@ -25,6 +25,7 @@ import {
   DIRECTORY_SUGGESTION_LIMIT,
 } from './constants.js';
 import { type HostDirectoryEntry, listDirectories, normalizeDirectoryPath } from './directories.js';
+import { transcriptSuffix } from './transcriptNames.js';
 import { isInWorktreesFolder } from './worktreeLocation.js';
 
 /** The slice of a provider this needs: where sessions live and what they're
@@ -88,14 +89,6 @@ export function collectDirectorySuggestions(
     .sort((a, b) => b.lastActive - a.lastActive)
     .slice(0, DIRECTORY_SUGGESTION_LIMIT)
     .map((entry) => entry.resolved);
-}
-
-/** `'*.jsonl'` → `'.jsonl'`; any other pattern is returned whole and used as
- *  a literal suffix. No pattern → `''`, which matches every file, so a
- *  provider that doesn't declare one still gets scanned here. */
-export function transcriptSuffix(pattern: string | undefined): string {
-  if (pattern === undefined) return '';
-  return pattern.startsWith('*') ? pattern.slice(1) : pattern;
 }
 
 function listSubdirectories(root: string): string[] {

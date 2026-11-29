@@ -20,9 +20,9 @@ import * as path from 'path';
 
 import type { HookProvider } from '../../core/src/provider.js';
 import { ATTRIBUTION_DIRECTORIES_TTL_MS } from './constants.js';
-import { transcriptSuffix } from './directorySuggestions.js';
 import { sameFolder } from './pathKey.js';
 import { hookProviders } from './providers/index.js';
+import { transcriptSuffix } from './transcriptNames.js';
 import type { AgentState } from './types.js';
 import { branchAt } from './worktreeGit.js';
 import {
