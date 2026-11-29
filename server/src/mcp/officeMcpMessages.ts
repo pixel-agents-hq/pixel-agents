@@ -23,6 +23,8 @@ export interface OfficeMcpMessageContext {
   broadcast(message: ServerMessage): void;
   /** To the sending office alone. */
   reply(message: ServerMessage): void;
+  /** The consent was answered or switched (whether the tutorial can be offered). */
+  consentChanged(): void;
 }
 
 /** Answer `msg` when it is one of these messages; false otherwise. */
@@ -34,14 +36,22 @@ export function handleOfficeMcpMessage(
   switch (msg.type) {
     case 'officeMcpConsentResponse': {
       const answer =
-        msg.choice === 'allow' ? 'granted' : msg.choice === 'decline' ? 'declined' : null;
+        msg.choice === 'allow'
+          ? 'granted'
+          : msg.choice === 'decline'
+            ? 'declined'
+            : msg.choice === 'notNow'
+              ? 'unanswered'
+              : null;
       if (answer) ctx.broadcast(officeMcp.answer(answer));
+      ctx.consentChanged();
       return true;
     }
     case 'setOfficeMcpEnabled':
       if (typeof msg.enabled === 'boolean') {
         ctx.broadcast(officeMcp.answer(msg.enabled ? 'granted' : 'declined'));
       }
+      ctx.consentChanged();
       return true;
     case 'setOfficeMcpReadOnly':
       if (typeof msg.readOnly === 'boolean') {
