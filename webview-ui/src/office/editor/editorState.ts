@@ -8,6 +8,28 @@ import {
 } from '../../constants.js';
 import type { OfficeLayout, TileType as TileTypeVal } from '../types.js';
 import { EditTool, TileType } from '../types.js';
+import { furnitureInBox } from './editorActions.js';
+import type { SectionKind } from './tileSections.js';
+import { sectionAt, sectionKindAt } from './tileSections.js';
+
+/**
+ * The sections a Select tool has picked: the tiles clicked (`anchors`) and
+ * every tile of their sections, all of one kind. The tiles are fixed at the
+ * pick, so restyling a section into its neighbour's look doesn't swallow the
+ * neighbour; only undo / redo re-derive them from the anchors.
+ */
+export interface SectionSelection {
+  kind: SectionKind;
+  anchors: number[];
+  tiles: number[];
+}
+
+/** The kind of section a tool picks: the Floor / Walls Select tools, null for any other. */
+export function sectionKindOf(tool: EditTool): SectionKind | null {
+  if (tool === EditTool.FLOOR_SECTION) return 'floor';
+  if (tool === EditTool.WALL_SECTION) return 'wall';
+  return null;
+}
 
 /**
  * A catalog item queued for placement. `color` is what the Copy tool lifted off
@@ -51,6 +73,15 @@ export class EditorState {
   // Selected wall set index (0-based, indexes into loaded wall sets)
   selectedWallSet = 0;
 
+  /** Sections picked by the Floor / Walls Select tool (see SectionSelection). */
+  section: SectionSelection | null = null;
+  /** Counts section picks: each pick's restyles share one undo entry, `section:<n>`. */
+  sectionPicks = 0;
+  /** The hovered section, kept while neither the layout nor the hovered tile changes (it's asked every frame). */
+  private hoverSectionCache: { layout: OfficeLayout; idx: number; tiles: number[] } | null = null;
+  /** `performance.now()` until which selection outlines stay hidden (set by each colour edit). */
+  outlineHiddenUntil = 0;
+
   // Tracks toggle direction during wall drag (true=adding walls, false=removing, null=undecided)
   wallDragAdding: boolean | null = null;
 
@@ -69,7 +100,25 @@ export class EditorState {
   ghostValid = false;
 
   // Selection
-  selectedFurnitureUid: string | null = null;
+  /**
+   * Every selected placed item, the leading one first: the one whose colour
+   * the sliders show and that carries the rotate / delete buttons. The rest
+   * came with it (Shift+click or a box): colour, rotate, on/off, delete and
+   * drag act on all of them. Written only through {@link setSelectionGroup}.
+   */
+  selectedUids: string[] = [];
+  /**
+   * A box selection being dragged out from empty floor: its corner tiles
+   * (inclusive, either order). `additive` (Shift at the press) adds what it
+   * catches to the selection instead of replacing it.
+   */
+  marquee: {
+    startCol: number;
+    startRow: number;
+    endCol: number;
+    endRow: number;
+    additive: boolean;
+  } | null = null;
 
   // Mouse drag state (tile paint)
   isDragging = false;
@@ -170,13 +219,141 @@ export class EditorState {
   }
 
   /**
+   * Pick the section of `kind` under (col,row): a fresh pick replaces the
+   * picked ones; `additive` (Shift) adds it, or drops it when it's picked
+   * already. Returns 'fresh' for a fresh pick (the brush then takes its look),
+   * 'changed' for an add or a drop, null when the tile isn't of that kind.
+   */
+  pickSection(
+    layout: OfficeLayout,
+    col: number,
+    row: number,
+    kind: SectionKind,
+    additive: boolean,
+  ): 'fresh' | 'changed' | null {
+    const idx = row * layout.cols + col;
+    if (sectionKindAt(layout, idx) !== kind) return null;
+    const section = sectionAt(layout, col, row);
+    const picked = this.section?.kind === kind ? this.section : null;
+    let result: 'fresh' | 'changed';
+    if (additive && picked) {
+      if (picked.tiles.includes(idx)) {
+        const drop = new Set(section);
+        const tiles = picked.tiles.filter((t) => !drop.has(t));
+        this.section = tiles.length
+          ? { kind, anchors: picked.anchors.filter((a) => !drop.has(a)), tiles }
+          : null;
+      } else {
+        const tiles = [...new Set([...picked.tiles, ...section])].sort((a, b) => a - b);
+        this.section = { kind, anchors: [...picked.anchors, idx], tiles };
+      }
+      result = 'changed';
+    } else {
+      this.section = { kind, anchors: [idx], tiles: section };
+      result = 'fresh';
+    }
+    this.sectionPicks++;
+    return result;
+  }
+
+  /**
+   * After undo / redo: the picked tiles are re-found from the tiles clicked,
+   * since the sections may have looked different then. A grid that changed
+   * size drops the pick (its tile numbers mean other tiles now). Returns the
+   * first anchor still picked (the brush takes its look), else null.
+   */
+  repickSections(before: OfficeLayout, after: OfficeLayout): number | null {
+    const picked = this.section;
+    if (!picked) return null;
+    const anchors = picked.anchors.filter((a) => sectionKindAt(after, a) === picked.kind);
+    if (before.cols !== after.cols || before.rows !== after.rows || anchors.length === 0) {
+      this.section = null;
+      return null;
+    }
+    const tiles = new Set<number>();
+    for (const a of anchors) {
+      for (const t of sectionAt(after, a % after.cols, Math.floor(a / after.cols))) tiles.add(t);
+    }
+    this.section = { kind: picked.kind, anchors, tiles: [...tiles].sort((x, y) => x - y) };
+    return anchors[0];
+  }
+
+  /** Every tile of the section under (col,row), for the hover outline. */
+  hoveredSectionTiles(layout: OfficeLayout, col: number, row: number): number[] {
+    const idx = row * layout.cols + col;
+    const cached = this.hoverSectionCache;
+    if (cached?.layout === layout && cached.idx === idx) return cached.tiles;
+    const tiles = sectionAt(layout, col, row);
+    this.hoverSectionCache = { layout, idx, tiles };
+    return tiles;
+  }
+
+  /**
    * Set (or clear) the selected placed item. A new selection ends any colour
    * slider run, so re-selecting an item and dragging its sliders again is a
    * fresh undo entry.
    */
   setSelection(uid: string | null): void {
-    this.selectedFurnitureUid = uid;
+    this.setSelectionGroup(uid ? [uid] : []);
+  }
+
+  /** Select several items, the first one leading (see selectedUids). */
+  setSelectionGroup(uids: readonly string[]): void {
+    this.selectedUids = [...uids];
     this.undoSession = null;
+  }
+
+  /** The leading selected item, or null when nothing is selected. */
+  get selectedFurnitureUid(): string | null {
+    return this.selectedUids[0] ?? null;
+  }
+
+  /** The selected items after the leading one; empty for a one-item selection. */
+  get extraSelectedUids(): string[] {
+    return this.selectedUids.slice(1);
+  }
+
+  /**
+   * Select several placed items as a click selects one: the open tool tab
+   * collapses, so the toolbar shows their controls. Empty clears the selection.
+   */
+  selectPlacedGroup(uids: readonly string[]): void {
+    this.setSelectionGroup(uids);
+    if (uids.length === 0) return;
+    this.collapseToolTab();
+  }
+
+  /**
+   * Shift+click on a placed item: add it to the selection, or take it out when
+   * it's already in. Like a plain click it collapses the open tool tab.
+   */
+  toggleFurnitureInSelection(uid: string): void {
+    const uids = this.selectedUids;
+    this.setSelectionGroup(uids.includes(uid) ? uids.filter((u) => u !== uid) : [...uids, uid]);
+    this.collapseToolTab();
+  }
+
+  /**
+   * The selected items a drag of `dragUid` carries along: the rest of the
+   * selection when the dragged item is part of it, none otherwise.
+   */
+  dragCompanions(): string[] {
+    const uids = this.selectedUids;
+    return this.dragUid && uids.includes(this.dragUid)
+      ? uids.filter((u) => u !== this.dragUid)
+      : [];
+  }
+
+  /**
+   * What letting go of the box selection would leave selected: what the box
+   * catches, added to the selection when Shift began it. Empty without a box.
+   * The highlight while dragging and the selection on release both read it.
+   */
+  marqueeSelection(layout: OfficeLayout): string[] {
+    const m = this.marquee;
+    if (!m) return [];
+    const caught = furnitureInBox(layout, m.startCol, m.startRow, m.endCol, m.endRow);
+    return m.additive ? [...new Set([...this.selectedUids, ...caught])] : caught;
   }
 
   clearSelection(): void {
@@ -191,7 +368,11 @@ export class EditorState {
    * reopening the Furniture tab resumes placing what was being placed.
    */
   selectPlacedFurniture(uid: string): void {
-    this.setSelection(uid);
+    this.selectPlacedGroup([uid]);
+  }
+
+  /** Back to the Select tool with no ghost: the open tool tab gets out of the way. */
+  private collapseToolTab(): void {
     this.activeTool = EditTool.SELECT;
     this.clearGhost();
   }
@@ -280,7 +461,7 @@ export class EditorState {
 
   reset(): void {
     this.activeTool = EditTool.SELECT;
-    this.selectedFurnitureUid = null;
+    this.selectedUids = [];
     this.ghostCol = -1;
     this.ghostRow = -1;
     this.ghostValid = false;
@@ -299,5 +480,7 @@ export class EditorState {
     this.undoSession = null;
     this.selectedAreaLabel = null;
     this.areaDragErasing = null;
+    this.section = null;
+    this.hoverSectionCache = null;
   }
 }

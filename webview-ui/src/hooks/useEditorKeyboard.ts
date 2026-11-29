@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 
 import { KEY_CARPET_PICK } from '../constants.js';
 import type { EditorState } from '../office/editor/editorState.js';
+import { sectionKindOf } from '../office/editor/editorState.js';
 import { EditTool } from '../office/types.js';
 
 export function useEditorKeyboard(
@@ -53,6 +54,9 @@ export function useEditorKeyboard(
           editorState.activeTool = EditTool.SELECT;
           editorState.areaDragErasing = null;
           editorState.clearGhost();
+        } else if (sectionKindOf(editorState.activeTool) && editorState.section) {
+          // First Esc with sections picked: drop the pick, keep the tool.
+          editorState.section = null;
         } else if (editorState.activeTool !== EditTool.SELECT) {
           editorState.activeTool = EditTool.SELECT;
           editorState.clearGhost();
