@@ -4,6 +4,8 @@
  * character, read from the store and one office snapshot.
  */
 
+import type { HookProvider } from '../../../core/src/provider.js';
+import type { AgentStateStore } from '../agentStateStore.js';
 import { getCharacterProfiles } from '../characterProfilesStore.js';
 import { hasPromotedBackgroundAgent } from '../teamUtils.js';
 import type { AgentState } from '../types.js';
@@ -23,6 +25,39 @@ export function characterOf(agent: AgentState): OfficeAgent['character'] {
   if (agent.palette === undefined) return null;
   const profile = getCharacterProfiles()[agent.palette];
   return { label: profile?.name ?? null, palette: agent.palette, repeat: agent.repeat ?? 0 };
+}
+
+/** The address of every running session the agents' CLI can message (the
+ *  provider's `sessionMessaging`), by session id; none where it has no such
+ *  messaging or its records can't be read. Read once per tool call. */
+export function sessionAddresses(
+  provider: Pick<HookProvider, 'sessionMessaging'>,
+): ReadonlyMap<string, string> {
+  try {
+    return provider.sessionMessaging?.addresses() ?? new Map<string, string>();
+  } catch {
+    return new Map<string, string>();
+  }
+}
+
+/**
+ * The name an agent's own session is reached by, or null. A background-spawn
+ * child and an inline Teammate run inside their Lead's session and carry its
+ * id (as conversations.ts `runsOwnSession` reads them): its address is the
+ * Lead's, not theirs. A Teammate whose Lead is not in the office can't be told
+ * apart from one, so it has none either.
+ */
+export function sessionNameOf(
+  store: AgentStateStore,
+  addresses: ReadonlyMap<string, string>,
+  agent: Pick<AgentState, 'sessionId' | 'leadAgentId' | 'spawnToolUseId'>,
+): string | null {
+  if (agent.spawnToolUseId) return null;
+  if (agent.leadAgentId !== undefined) {
+    const lead = store.get(agent.leadAgentId);
+    if (!lead || lead.sessionId === agent.sessionId) return null;
+  }
+  return addresses.get(agent.sessionId) ?? null;
 }
 
 export function createAgentsView(
@@ -77,6 +112,7 @@ export function createAgentsView(
     listAgents() {
       const office = officeSnapshot(facts);
       const directories = facts.directories();
+      const addresses = sessionAddresses(provider);
       const agents: OfficeAgent[] = [];
       for (const [id, agent] of store) {
         const directory = agent.directoryName
@@ -115,6 +151,7 @@ export function createAgentsView(
           visit: visit ? { tile: visit.to, facing: visit.facing, stay: visit.stay } : null,
           character: characterOf(agent),
           messageable: messageable(id),
+          sessionName: sessionNameOf(store, addresses, agent),
         });
       }
       return agents;

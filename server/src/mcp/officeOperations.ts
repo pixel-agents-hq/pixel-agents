@@ -71,6 +71,9 @@ export interface OfficeAgent {
   character: { label: string | null; palette: number; repeat: number } | null;
   /** Whether it has a terminal of ours that a message could be typed into. */
   messageable: boolean;
+  /** The name its CLI's own session messaging reaches it by (the provider's
+   *  `sessionMessaging`), or null: not running there, or no such messaging. */
+  sessionName: string | null;
 }
 
 /** One seat of the layout (layoutToSeats), where it is, and who holds it. */
@@ -140,7 +143,8 @@ export interface Messaging {
   /** Type a Message into each recipient's terminal, each checked by the surface's
    *  delivery guard; one refusal never blocks the others. */
   sendMessage(message: OfficeMessage): Promise<MessageDelivery[]>;
-  /** Show a delivered Message in the office. Fire and forget: delivery never waits on it. */
+  /** Show a Message in the office (one delivered, or one its sender was told to
+   *  send itself). Fire and forget: delivery never waits on it. */
   showMessage(show: MessageShow): void;
 }
 
@@ -438,10 +442,28 @@ export interface MessageRecipient {
   screenToken: string | undefined;
 }
 
-/** One recipient's outcome. A refusal for a changed screen carries the new one. */
+/** Where a Message's text goes when the office does not type it: the CLI's own
+ *  session messaging, sent by the sender itself (`tool`, to the address `to`),
+ *  opening with `tag` so the recipient can tell which agent of the office
+ *  wrote. `note`: what the provider says of a message sent that way. */
+export interface SessionRoute {
+  tool: string;
+  to: string;
+  tag: string;
+  note: string;
+}
+
+/** One recipient's outcome. A refusal for a changed screen carries the new one;
+ *  one for text the sender is to send itself carries the route (`sendWith`). */
 export type MessageDelivery =
   | { id: number; delivered: true }
-  | { id: number; delivered: false; reason: string; screen?: AgentScreen };
+  | {
+      id: number;
+      delivered: false;
+      reason: string;
+      screen?: AgentScreen;
+      sendWith?: SessionRoute;
+    };
 
 export interface OfficeMessage {
   from: number;

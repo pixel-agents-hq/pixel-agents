@@ -32,6 +32,7 @@ import {
 } from './constants.js';
 import { conversationTitle } from './conversationTitle.js';
 import { isInheritedClaudeSessionEnv } from './sessionEnv.js';
+import { claudeSessionMessaging } from './sessionMessaging.js';
 import { claudeSkillPackaging } from './skillPackaging.js';
 import { claudeTrustPromptKeys } from './trustPrompt.js';
 import { claudeWorktreeConvention } from './worktreeConvention.js';
@@ -519,6 +520,7 @@ export const claudeProvider: HookProvider = {
   mostCapableModel: 'opus',
   skills: claudeSkillPackaging,
   conversationTitle,
+  sessionMessaging: claudeSessionMessaging,
   worktrees: claudeWorktreeConvention,
 
   team: claudeTeamProvider,

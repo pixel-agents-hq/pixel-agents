@@ -420,6 +420,24 @@ export interface HookProvider {
    *  recent conversations; undefined = this provider names no conversations
    *  (and is never asked to resume one). */
   conversationTitle?(transcriptPath: string): string | undefined;
+  /** This CLI's own messaging between its running sessions (Claude: the
+   *  SendMessage tool, which leaves a message in another session's inbox for it
+   *  to read at its next turn). The office cannot send through it (only a
+   *  session can), so it tells a sender the tool and the address instead of
+   *  typing into a terminal whose agent is mid-turn. Undefined = this CLI's
+   *  sessions cannot message each other. */
+  readonly sessionMessaging?: {
+    /** The tool an agent of this CLI sends with. */
+    readonly toolName: string;
+    /** What a sender should know of a message sent with it, as sentences in
+     *  the CLI's own terms: when it is read, what can hold it back, where the
+     *  sender can check the address. */
+    readonly deliveryNote: string;
+    /** The address of every running session that can be messaged, as the tool
+     *  takes it, by session id. Read afresh on each call; a session not in it
+     *  is not running, or is run by a version without this messaging. */
+    addresses(): ReadonlyMap<string, string>;
+  };
   /** How this CLI keeps a repo's git worktrees and files their sessions:
    *  the folder, the session dirs' naming, its lock and its symlink setting.
    *  Undefined = this CLI has no worktrees of its own. */
