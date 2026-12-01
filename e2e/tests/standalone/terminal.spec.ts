@@ -46,6 +46,45 @@ async function cardsInOrder(page: Page, axis: 'x' | 'y'): Promise<string[]> {
 const cardsTopToBottom = (page: Page) => cardsInOrder(page, 'y');
 const cardsLeftToRight = (page: Page) => cardsInOrder(page, 'x');
 
+/** Screen point of `needle`'s first (or last) character in the terminal. */
+function pointOfText(
+  page: Page,
+  needle: string,
+  edge: 'start' | 'end',
+): Promise<{ x: number; y: number }> {
+  return page.evaluate(
+    ({ needle, edge }) => {
+      const rows = document.querySelector('.xterm-rows');
+      const walker = document.createTreeWalker(rows ?? document.body, NodeFilter.SHOW_TEXT);
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+        const i = n.textContent?.indexOf(needle) ?? -1;
+        if (i < 0) continue;
+        const range = document.createRange();
+        const at = edge === 'start' ? i : i + needle.length - 1;
+        range.setStart(n, at);
+        range.setEnd(n, at + 1);
+        const r = range.getBoundingClientRect();
+        return { x: edge === 'start' ? r.left + 1 : r.right - 1, y: r.top + r.height / 2 };
+      }
+      throw new Error(`not on screen: ${needle}`);
+    },
+    { needle, edge },
+  );
+}
+
+/** Stand-ins for the OS's "show in the file manager" commands (`open` on a
+ *  Mac, `xdg-open` elsewhere), put on the host's PATH beside the mock claude:
+ *  they write their arguments to the returned file and open no window. */
+function installFileManagerStandIns(tmpHome: string): string {
+  const log = path.join(tmpHome, 'file-manager-calls.log');
+  for (const name of ['open', 'xdg-open']) {
+    const script = path.join(tmpHome, 'mock-bin', name);
+    fs.writeFileSync(script, `#!/bin/sh\nprintf '%s\\n' "$@" >> '${log}'\n`);
+    fs.chmodSync(script, 0o755);
+  }
+  return log;
+}
+
 test.describe('Standalone / terminal', () => {
   // The PTY spawns `claude` (the mock's bash wrapper) directly, not through a
   // shell. Windows would need a cmd.exe hop to run the .cmd shim — untested
@@ -370,26 +409,7 @@ test.describe('Standalone / terminal', () => {
     await page.keyboard.type(`     ${tail}`);
     await expect(terminal).toContainText(tail);
 
-    /** Screen point of `needle`'s first (or last) character. */
-    const pointOf = (needle: string, edge: 'start' | 'end') =>
-      page.evaluate(
-        ({ needle, edge }) => {
-          const rows = document.querySelector('.xterm-rows');
-          const walker = document.createTreeWalker(rows ?? document.body, NodeFilter.SHOW_TEXT);
-          for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-            const i = n.textContent?.indexOf(needle) ?? -1;
-            if (i < 0) continue;
-            const range = document.createRange();
-            const at = edge === 'start' ? i : i + needle.length - 1;
-            range.setStart(n, at);
-            range.setEnd(n, at + 1);
-            const r = range.getBoundingClientRect();
-            return { x: edge === 'start' ? r.left + 1 : r.right - 1, y: r.top + r.height / 2 };
-          }
-          throw new Error(`not on screen: ${needle}`);
-        },
-        { needle, edge },
-      );
+    const pointOf = (needle: string, edge: 'start' | 'end') => pointOfText(page, needle, edge);
 
     // A click on the first half opens all of it.
     const popups: string[] = [];
@@ -413,6 +433,57 @@ test.describe('Standalone / terminal', () => {
         page.evaluate(() => (window as unknown as { __clip: string[] }).__clip.at(-1) ?? null),
       )
       .toBe(head + tail);
+  });
+
+  test('a path printed in the terminal that exists on the host is a link that shows it in the file manager; one that does not is plain text @area:standalone', async ({
+    page,
+    standalone,
+  }) => {
+    const calls = installFileManagerStandIns(standalone.tmpHome);
+    // Where the agent runs, as the OS names it (a temp folder is a symlink on a Mac).
+    const workspace = fs.realpathSync(standalone.workspaceDir);
+    fs.mkdirSync(path.join(workspace, 'notes'));
+    fs.writeFileSync(path.join(workspace, 'notes', 'todo.md'), 'here');
+    await arrangeNextClaudeInvocation(
+      standalone.tmpHome,
+      claudeScenario('terminal path link').holdOpenFor(60_000).build(),
+    );
+    await clickAddAgent(page);
+    const terminal = page.locator('.xterm').first();
+    await expect(terminal).toContainText('mock claude session', { timeout: 15_000 });
+    await terminal.click();
+
+    // Two things that read as paths, typed through the PTY echo: one is a
+    // file under the agent's folder, the other names nothing.
+    await page.keyboard.type('see notes/todo.md:12 and notes/missing.md');
+    await expect(terminal).toContainText('notes/missing.md');
+
+    // Hovering asks the host which exist. The one that does not stays text.
+    const asked = page.waitForResponse((r) => new URL(r.url()).pathname.endsWith('/paths'));
+    const onMissing = await pointOfText(page, 'missing.md', 'start');
+    await page.mouse.move(onMissing.x, onMissing.y);
+    expect((await asked).status()).toBe(200);
+    await expect(terminal).not.toHaveAttribute('title');
+
+    // The one that exists is a link, named for what a click does.
+    const onReal = await pointOfText(page, 'todo.md', 'start');
+    await page.mouse.move(onReal.x, onReal.y);
+    await expect(terminal).toHaveAttribute('title', /^Show in /);
+    // Back on the other, with the host's answer for the row long in: still text.
+    await page.mouse.move(onMissing.x, onMissing.y);
+    await expect(terminal).not.toHaveAttribute('title');
+    await page.mouse.move(onReal.x, onReal.y);
+    await expect(terminal).toHaveAttribute('title', /^Show in /);
+
+    // A click shows it in the host's file manager: the file itself selected
+    // on a Mac, its folder opened elsewhere, never the file opened.
+    const shown = page.waitForResponse((r) => new URL(r.url()).pathname.endsWith('/paths/reveal'));
+    await page.mouse.click(onReal.x, onReal.y);
+    expect((await shown).status()).toBe(204);
+    const file = path.join(workspace, 'notes', 'todo.md');
+    await expect
+      .poll(() => (fs.existsSync(calls) ? fs.readFileSync(calls, 'utf-8') : ''))
+      .toBe(process.platform === 'darwin' ? `-R\n${file}\n` : `${path.dirname(file)}\n`);
   });
 
   test('a file dropped on the terminal is saved on the host and its path pasted in; one already on the host is not copied @area:standalone', async ({
@@ -569,5 +640,71 @@ test.describe('Standalone / terminal disabled', () => {
     const general = await openSettings(page, 'general');
     await expect(settingsRow(general, 'Watch All Sessions')).toBeVisible();
     await expect(settingsRow(general, 'Display Headless as Ghosts')).toHaveCount(0);
+  });
+});
+
+test.describe('Standalone / terminal opened from another address', () => {
+  test.skip(process.platform === 'win32', 'PTY spawn of the .cmd mock shim is untested on Windows');
+  // A name that is not loopback's own, as a reverse proxy's would be. The
+  // browser resolves any *.localhost to this machine by itself.
+  const proxyName = 'office.localhost';
+  test.use({ standaloneOptions: { mockClaude: true, cliArgs: ['--allowed-host', proxyName] } });
+
+  test('a path printed in the terminal is plain text: the file manager would open where nobody is @area:standalone', async ({
+    page,
+    standalone,
+  }) => {
+    const calls = installFileManagerStandIns(standalone.tmpHome);
+    const workspace = fs.realpathSync(standalone.workspaceDir);
+    fs.mkdirSync(path.join(workspace, 'notes'));
+    fs.writeFileSync(path.join(workspace, 'notes', 'todo.md'), 'here');
+
+    // The same office and token, under the proxy's name.
+    const address = new URL(page.url());
+    address.hostname = proxyName;
+    await page.goto(address.href);
+    const pathRequests: string[] = [];
+    page.on('request', (r) => {
+      if (new URL(r.url()).pathname.includes('/paths')) pathRequests.push(r.url());
+    });
+
+    await arrangeNextClaudeInvocation(
+      standalone.tmpHome,
+      claudeScenario('terminal path elsewhere').holdOpenFor(60_000).build(),
+    );
+    await clickAddAgent(page);
+    const terminal = page.locator('.xterm').first();
+    await expect(terminal).toContainText('mock claude session', { timeout: 15_000 });
+    await terminal.click();
+    await page.keyboard.type('see notes/todo.md');
+    await expect(terminal).toContainText('notes/todo.md');
+
+    // Hovered and clicked, it is text: the host is never asked.
+    const onPath = await pointOfText(page, 'todo.md', 'start');
+    await page.mouse.move(onPath.x, onPath.y);
+    await page.mouse.click(onPath.x, onPath.y);
+    await page.mouse.move(onPath.x + 2, onPath.y);
+    await expect(terminal).not.toHaveAttribute('title');
+
+    // And the host would not answer: asked outright, it tells and shows nothing.
+    const [agentId] = await readAgentOverlayIds(page);
+    const answers = await page.evaluate(async (agentId) => {
+      const token = new URLSearchParams(window.location.search).get('token') ?? '';
+      const ask = (route: string, body: unknown) =>
+        fetch(`/api/terminal/${agentId}/paths${route}?token=${encodeURIComponent(token)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        }).then((r) => r.status);
+      return [
+        await ask('', { paths: ['notes/todo.md'] }),
+        await ask('/reveal', { path: 'notes/todo.md' }),
+      ];
+    }, agentId);
+    expect(answers).toEqual([404, 404]);
+    // Those two round trips are the only times the host was asked: the hover
+    // and the click, made well before them, sent nothing.
+    expect(pathRequests).toHaveLength(2);
+    expect(fs.existsSync(calls)).toBe(false);
   });
 });

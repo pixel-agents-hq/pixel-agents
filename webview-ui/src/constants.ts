@@ -525,6 +525,16 @@ export const TERMINAL_LINK_WINDOW_FEATURES = 'noopener,noreferrer';
  *  global; matchAll callers make their own global copy. */
 export const TERMINAL_URL_PATTERN =
   /(https?|HTTPS?):[/]{2}[^\s"'!*(){}|\\^<>`]*[^\s"':,.!?{}|\\^~[\]`()<>]/;
+/** A run of text that may be a path printed in the terminal: everything up to
+ *  whitespace, a quote, a bracket or a separator programs put round paths
+ *  (`Read(src/a.ts)`, `--file=src/a.ts`, `a.ts, b.ts`). What a run must still
+ *  have to be asked about is terminalPaths.ts; whether it IS a path is the
+ *  server's answer (it exists), so this can afford to be loose. Global: used
+ *  with matchAll only. */
+export const TERMINAL_PATH_RUN_PATTERN = /[^\s"'`<>|()[\]{}=,;]+/g;
+/** How long the server's answer about a printed path is trusted before it is
+ *  asked again: a file an agent just wrote becomes a link on the next hover. */
+export const TERMINAL_PATH_CHECK_TTL_MS = 5_000;
 /** Largest OSC 52 clipboard write the terminal honours (clipboardKeys.ts),
  *  in base64 characters (~3 MB of text). Bigger ones are dropped rather than
  *  decoded: a runaway program shouldn't be able to stall the page. */

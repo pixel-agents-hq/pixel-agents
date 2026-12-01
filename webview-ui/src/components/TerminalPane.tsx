@@ -11,15 +11,18 @@ import {
   TERMINAL_SCROLLBACK_LINES,
   TERMINAL_THEME,
 } from '../constants.js';
+import { isLoopbackHostname } from '../loopbackHostname.js';
 import { readClipboardText } from '../terminal/clipboard.js';
 import { attachClipboardInput } from '../terminal/clipboardInput.js';
 import { attachFileSending } from '../terminal/fileSending.js';
 import { terminalLinkProvider } from '../terminal/linkProvider.js';
+import { terminalPathHost, terminalPathLinkProvider } from '../terminal/pathLinks.js';
 import type { TerminalConnectionStatus } from '../terminal/terminalClient.js';
 import { TerminalConnection } from '../terminal/terminalClient.js';
 import { isTypingInTerminal } from '../terminal/terminalDom.js';
 import { terminalLinkOpener } from '../terminal/terminalLinks.js';
 import { attachTouchInput } from '../terminal/touchInput.js';
+import { serverToken } from '../transport/serverToken.js';
 
 interface TerminalPaneProps {
   agentId: number;
@@ -99,6 +102,14 @@ export function TerminalPane({
     // clickable, whole even where Claude Code broke one across rows: the
     // same lookup a tap uses (terminalLinks.ts).
     term.registerLinkProvider(terminalLinkProvider(term, openLink));
+    // Paths printed as text open in the host's file manager, where the office
+    // is on the host itself: from another device the window would open on a
+    // screen nobody is at, so paths stay plain text there (pathLinks.ts).
+    if (serverToken !== null && isLoopbackHostname(window.location.hostname)) {
+      term.registerLinkProvider(
+        terminalPathLinkProvider(term, terminalPathHost(agentId, serverToken), navigator.platform),
+      );
+    }
     termRef.current = term;
     fitRef.current = fit;
 

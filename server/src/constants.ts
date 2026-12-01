@@ -196,6 +196,12 @@ export const UPLOAD_FALLBACK_FILE_NAME = 'file';
 /** Looking for a sent file's original on this machine (terminal/localFile.ts):
  *  how long the check may take before it is given up. */
 export const LOCAL_FILE_SEARCH_TIMEOUT_MS = 2_000;
+/** Asking the OS which folder a terminal's process is in (terminal/terminalPaths.ts):
+ *  how long the answer may take before relative paths go without it. */
+export const PROCESS_CWD_LOOKUP_TIMEOUT_MS = 1_000;
+/** Checking which printed paths exist (terminal/terminalPaths.ts): how long
+ *  the disk may take before none of them counts as there. */
+export const PATH_EXISTS_TIMEOUT_MS = 2_000;
 /** A file system and a browser round a modification time differently: this
  *  far apart still counts as the same moment. */
 export const LOCAL_FILE_MTIME_TOLERANCE_MS = 1_000;

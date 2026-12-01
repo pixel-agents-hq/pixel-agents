@@ -98,7 +98,7 @@ function continuesFrom(
  * The line row `row` belongs to, joined across xterm's wraps AND Claude
  * Code's broken tokens, as text plus the cell of every character.
  */
-function logicalLine(
+export function logicalLine(
   buffer: TerminalBufferLike,
   row: number,
   cols: number,
