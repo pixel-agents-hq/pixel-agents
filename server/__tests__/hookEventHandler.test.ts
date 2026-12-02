@@ -597,6 +597,41 @@ describe('HookEventHandler', () => {
     expect(agent.currentHookToolId).toBeUndefined();
   });
 
+  it('parallel tool calls each end their own row, so a later permission flags none of them', () => {
+    const agent = createTestAgent({ id: 1 });
+    agents.set(1, agent);
+    handler.registerAgent('sess-1', 1);
+    const pre = (id: string) =>
+      handler.handleEvent('claude', {
+        hook_event_name: 'PreToolUse',
+        session_id: 'sess-1',
+        tool_name: 'Bash',
+        tool_input: { command: 'true' },
+        tool_use_id: id,
+      });
+    const post = (id: string) =>
+      handler.handleEvent('claude', {
+        hook_event_name: 'PostToolUse',
+        session_id: 'sess-1',
+        tool_use_id: id,
+      });
+
+    pre('toolu_A');
+    pre('toolu_B');
+    post('toolu_A');
+    post('toolu_B');
+
+    const started = mockWebview.messages
+      .filter((m) => m.type === 'agentToolStart')
+      .map((m) => m.toolId);
+    const done = mockWebview.messages
+      .filter((m) => m.type === 'agentToolDone')
+      .map((m) => m.toolId);
+    expect(started).toEqual(['hook-toolu_A', 'hook-toolu_B']);
+    expect(done.sort()).toEqual(['hook-toolu_A', 'hook-toolu_B']);
+    expect(agent.currentHookToolId).toBeUndefined();
+  });
+
   // ── Pending external session confirmation ────────────────────
 
   it('confirmation event creates pending external session and delivers event', () => {

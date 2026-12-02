@@ -112,6 +112,31 @@ describe('claudeProvider', () => {
       expect(result?.event.kind).toBe('toolEnd');
     });
 
+    it('PreToolUse and PostToolUse name the same row from tool_use_id', () => {
+      const start = claudeProvider.normalizeHookEvent({
+        hook_event_name: 'PreToolUse',
+        session_id: 'sess-1',
+        tool_name: 'Bash',
+        tool_input: {},
+        tool_use_id: 'toolu_A',
+      });
+      const end = claudeProvider.normalizeHookEvent({
+        hook_event_name: 'PostToolUse',
+        session_id: 'sess-1',
+        tool_use_id: 'toolu_A',
+      });
+      expect(start?.event).toMatchObject({ kind: 'toolStart', toolId: 'hook-toolu_A' });
+      expect(end?.event).toEqual({ kind: 'toolEnd', toolId: 'hook-toolu_A' });
+    });
+
+    it('PostToolUse without tool_use_id falls back to the sentinel', () => {
+      const result = claudeProvider.normalizeHookEvent({
+        hook_event_name: 'PostToolUse',
+        session_id: 'sess-1',
+      });
+      expect(result?.event).toEqual({ kind: 'toolEnd', toolId: 'current' });
+    });
+
     it('normalizes PostToolUseFailure to toolEnd (same as PostToolUse)', () => {
       const result = claudeProvider.normalizeHookEvent({
         hook_event_name: 'PostToolUseFailure',
