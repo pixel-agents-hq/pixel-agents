@@ -78,6 +78,15 @@ describe('agentLabelFactsOf: status and activity', () => {
     expect(facts.checkmarkShowing).toBe(false);
   });
 
+  it('waiting for input keeps saying so after its bubble has faded', () => {
+    const facts = agentLabelFactsOf(
+      agent(1, { isActive: false, bubbleType: null, waitingAwaitingInput: true }),
+      input(),
+    );
+    expect(facts.status).toBe('waitingForInput');
+    expect(facts.activity).toBe(AGENT_ACTIVITY_TEXT.waitingForInput);
+  });
+
   it('a finished turn is done: idle text under the checkmark', () => {
     const facts = agentLabelFactsOf(
       agent(1, { isActive: false, bubbleType: 'waiting', waitingAwaitingInput: false }),

@@ -67,9 +67,11 @@ export function agentLabelFactsOf(ch: Character, input: AgentLabelFactsInput): A
   const hasWaitingBubble = ch.bubbleType === 'waiting';
   const subHasPermission = isSub && ch.bubbleType === 'permission';
   let activity: string;
-  if (hasWaitingBubble && ch.waitingAwaitingInput) {
-    // Idle, waiting on the user -> dedicated label. A finished turn (Stop)
-    // shows only the checkmark and falls through to the normal idle text.
+  if (!isSub && ch.bubbleType !== 'permission' && waitsForInput(ch)) {
+    // Waiting on the user -> dedicated label, for as long as the status lasts
+    // (until the next turn), not only while the bubble shows: the bubble
+    // fades in seconds, and a resting label kept up for Waiting for input
+    // then read "Idle". A finished turn (Stop) falls through to the idle text.
     activity = AGENT_ACTIVITY_TEXT.waitingForInput;
   } else if (isSub) {
     if (subHasPermission) {
