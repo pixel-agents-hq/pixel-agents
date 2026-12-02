@@ -43,6 +43,10 @@ export interface AgentState {
    *  An agent nothing has reported on yet (just launched, restored, adopted)
    *  reads 'waiting for input'. The permission bubble is `permissionSent`. */
   turnStatus: AgentTurnStatus;
+  /** A reported question is open (the last `agentStatus` was Waiting for input):
+   *  mid-turn, unlike the 'waiting for input' an unreported agent starts with.
+   *  Kept by AgentStateStore.setAgentStatus beside `turnStatus`. */
+  awaitingAnswer?: boolean;
   permissionSent: boolean;
   hadToolsInTurn: boolean;
   /** A prompt was read from the transcript and no assistant record since: the

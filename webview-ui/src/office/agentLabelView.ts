@@ -154,13 +154,9 @@ export type SpeechBubbleKind = 'permission' | 'waiting';
  * The speech bubble over a character, if any: the "…" while it is in a
  * permission request, else the checkmark while the office shows it.
  *
- * Waiting for input has no bubble of its own. The status comes from the
- * CLI's idle notice (Claude: `idle_prompt`), sent a minute after EVERY turn
- * left unanswered, question or not: a "…" on it stood over every agent that
- * had simply finished. A question the agent is really blocked on (Claude's
- * AskUserQuestion) arrives as a permission request and wears that "…". The
- * notice's own `waiting` report draws no second checkmark either: its turn's
- * checkmark already showed.
+ * Waiting for input (a question the agent is blocked on, Claude's
+ * AskUserQuestion) has no bubble of its own: its label and yellow dot say it,
+ * and its `waiting` report draws no checkmark, since its turn isn't over.
  */
 export function speechBubbleKind(character: {
   bubbleType: 'permission' | 'waiting' | null;

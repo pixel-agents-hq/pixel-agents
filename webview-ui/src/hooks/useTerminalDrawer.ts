@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { AgentActivity, AgentAppearance, TabStatus } from '../components/AgentCard.js';
 import { TERMINAL_DRAWER_DEFAULT_WIDTH_PX } from '../constants.js';
+import { waitsForInput } from '../office/agentLabelView.js';
 import type { OfficeState } from '../office/engine/officeState.js';
 import type { ToolActivity } from '../office/types.js';
 import type { TerminalConnectionStatus } from '../terminal/terminalClient.js';
@@ -198,19 +199,19 @@ export function useTerminalDrawer({
 
   // Activity for the tab status dot (green idle / blue working / yellow needs
   // attention). null until the agent's first activity, so the dot stays empty.
-  // Yellow is a permission prompt only: Claude Code's idle_prompt (a finished
-  // turn left unanswered for a minute) is still green, or every idle agent
-  // would turn yellow a minute after it finished.
+  // Yellow is a permission prompt or an open question (Waiting for input).
   const getActivity = useCallback(
     (id: number): AgentActivity | null => {
       if (!agentSeenActivity[id]) return null;
       const tools = agentTools[id];
       if (tools?.some((t) => t.permissionWait && !t.done)) return 'attention';
+      const ch = getOfficeState().characters.get(id);
+      if (ch && waitsForInput(ch)) return 'attention';
       if (tools?.some((t) => !t.done)) return 'working';
       if (agentStatuses[id] === 'waiting') return 'idle';
       return 'working';
     },
-    [agentSeenActivity, agentTools, agentStatuses],
+    [agentSeenActivity, agentTools, agentStatuses, getOfficeState],
   );
 
   const onStatusChange = useCallback((agentId: number, status: TerminalConnectionStatus | null) => {

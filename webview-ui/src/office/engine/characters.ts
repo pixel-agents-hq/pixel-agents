@@ -118,8 +118,9 @@ export function updateCharacter(
         ch.frameTimer -= TYPE_FRAME_DURATION_SEC;
         ch.frame = (ch.frame + 1) % 2;
       }
-      // If no longer active, stand up and start wandering (after seatTimer expires)
-      if (!ch.isActive) {
+      // If no longer active, stand up and start wandering (after seatTimer expires).
+      // An agent waiting on an answer stays seated: its turn isn't over.
+      if (!ch.isActive && !ch.waitingAwaitingInput) {
         if (ch.seatTimer > 0) {
           ch.seatTimer -= dt;
           break;

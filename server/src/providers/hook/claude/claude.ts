@@ -316,7 +316,11 @@ function normalizeEvent(
       };
 
     case 'PermissionRequest':
-      return { sessionId, event: { kind: 'permissionRequest' } };
+      // AskUserQuestion asks through the permission dialog, but it is a question
+      // for the user, not a tool to approve: Waiting for input.
+      return raw.tool_name === 'AskUserQuestion'
+        ? { sessionId, event: { kind: 'permissionRequest', question: true } }
+        : { sessionId, event: { kind: 'permissionRequest' } };
 
     case 'Notification': {
       const notificationType =
@@ -324,11 +328,11 @@ function normalizeEvent(
       if (notificationType === 'permission_prompt') {
         return { sessionId, event: { kind: 'permissionRequest' } };
       }
-      if (notificationType === 'idle_prompt') {
-        // idle_prompt = Claude went idle waiting on the user, not just a finished
-        // turn. awaitingInput drives the "Waiting for input" label (vs "Done" for Stop).
-        return { sessionId, event: { kind: 'turnEnd', awaitingInput: true } };
-      }
+      // idle_prompt says nothing new: Claude Code sends it about a minute after
+      // EVERY finished turn left unanswered, question or not, so reading it as
+      // Waiting for input marked every idle agent so. The turn already ended
+      // on Stop (Done); a question the agent is blocked on is AskUserQuestion's
+      // PermissionRequest above.
       return null;
     }
 

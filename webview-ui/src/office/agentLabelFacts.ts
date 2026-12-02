@@ -92,7 +92,7 @@ export function agentLabelFactsOf(ch: Character, input: AgentLabelFactsInput): A
   const hasPermission = subHasPermission || !!tools?.some((t) => t.permissionWait && !t.done);
   const hasActiveTools = tools?.some((t) => !t.done);
   let dot: AgentLabelFacts['dot'] = null;
-  if (hasPermission || hasWaitingBubble) dot = 'attention';
+  if (hasPermission || hasWaitingBubble || waitsForInput(ch)) dot = 'attention';
   else if (ch.isActive && hasActiveTools) dot = 'active';
 
   // The glossary's status. Waiting for input lasts until the next turn (the
