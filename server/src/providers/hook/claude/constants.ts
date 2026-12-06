@@ -100,3 +100,28 @@ export const CLAUDE_SUBAGENT_TOOLS: ReadonlySet<string> = new Set(['Task', 'Agen
 export const CONVERSATION_TITLE_SCAN_BYTES = 256 * 1024;
 /** A title longer than this is cut, with an ellipsis. */
 export const CONVERSATION_TITLE_MAX_CHARS = 120;
+
+/** Bounded recovery reads for implicit-team spawn correlation (one append per scan). */
+export const TEAM_EVIDENCE_READ_BYTES = 1024 * 1024;
+/** Verify the previous read boundary before accepting an append after an in-place rewrite. */
+export const TEAM_EVIDENCE_ANCHOR_BYTES = 64;
+
+/** Total new transcript bytes per discovery pass, shared by all sessions. */
+export const TEAM_EVIDENCE_SCAN_BYTES = 8 * 1024 * 1024;
+/** Header-only queries never need a full recovery chunk. */
+export const TEAM_EVIDENCE_TAG_BYTES = 16 * 1024;
+/** Maximum retained incomplete UTF-8 line, including JSON syntax. */
+export const TEAM_EVIDENCE_LINE_BYTES = 1024 * 1024;
+/** Mode-specific file LRU; eviction requires complete recovery before admission. */
+export const TEAM_EVIDENCE_FILES = 1024;
+/** Bounded lifetime deduplication, without repeating evicted warnings. */
+export const TEAM_DIAGNOSTIC_LIMIT = 128;
+
+/** Retained incomplete lines use fixed pages, not an unbounded list of tiny strings. */
+export const TEAM_EVIDENCE_LINE_PAGE_BYTES = 64 * 1024;
+
+/** Global reservation for at most 32 incomplete lines across both modes. */
+export const TEAM_EVIDENCE_PARTIAL_BYTES = 32 * 1024 * 1024;
+/** Structural oversized-line classification is bounded independently of line length. */
+export const TEAM_LARGE_JSON_DEPTH = 128;
+export const TEAM_LARGE_JSON_TOKEN = 64;

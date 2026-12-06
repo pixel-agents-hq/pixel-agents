@@ -90,6 +90,7 @@ export function endBackgroundSpawn(
   agent.activeToolIds.delete(toolId);
   agent.activeToolStatuses.delete(toolId);
   agent.activeToolNames.delete(toolId);
+  agent.teammateSpawnNames?.delete(toolId);
   backgroundAgentCompletedCallback?.(agentId, toolId);
   if (!agent.hookDelivered) {
     setTimeout(() => {
@@ -108,6 +109,37 @@ export function setTeamSwitchCallback(
   cb: (leadAgentId: number, previousTeamName: string) => void,
 ): void {
   teamSwitchCallback = cb;
+}
+
+/** Shared team-generation latch for legacy results and provider-confirmed
+ * discovery. A membership change is verified before retiring the old cast. */
+export function applyDiscoveredTeam(
+  agentId: number,
+  teamName: string,
+  agents: AgentStateStore,
+): void {
+  const agent = agents.get(agentId);
+  if (
+    !agent ||
+    agent.teamNameFromTags ||
+    agent.leadAgentId !== undefined ||
+    agent.teamName === teamName
+  )
+    return;
+  if (agent.teamName) teamSwitchCallback?.(agentId, agent.teamName);
+  agent.teamName = teamName;
+  agent.teamSessionIsShared = undefined;
+  agent.isTeamLead = true;
+  linkTeammates(agentId, agent, agents);
+  agents.broadcast({
+    type: 'agentTeamInfo',
+    id: agentId,
+    teamName,
+    agentName: agent.agentName,
+    isTeamLead: agent.isTeamLead,
+    leadAgentId: agent.leadAgentId,
+  });
+  agents.persist();
 }
 
 /** Format a tool status line. Delegates to the active HookProvider's formatToolStatus.
@@ -193,12 +225,21 @@ export function processTranscriptLine(
             agent.activeToolIds.add(block.id);
             agent.activeToolStatuses.set(block.id, status);
             agent.activeToolNames.set(block.id, toolName);
+            if (
+              hookProvider?.team?.teammateSpawnTools.has(toolName) &&
+              hookProvider.team.namesTeammate?.(toolName, block.input ?? {}) &&
+              typeof block.input?.name === 'string'
+            ) {
+              agent.teammateSpawnNames ??= new Map();
+              agent.teammateSpawnNames.set(block.id, block.input.name);
+            } else agent.teammateSpawnNames?.delete(block.id);
             if (!exemptTools().has(toolName)) {
               hasNonExemptTool = true;
             }
             // Detect tmux vs inline team mode from the team provider's spawn predicate.
             if (
               agent.teamName &&
+              !agent.teamSessionIsShared &&
               hookProvider?.team?.isTeammateSpawnCall(toolName, block.input ?? {}) &&
               !agent.teamUsesTmux
             ) {
@@ -245,7 +286,11 @@ export function processTranscriptLine(
             }
             const useJsonlToolEvents = agent.hookDelivered && hasInlineTeammates(agentId, agents);
             if (!agent.hookDelivered || useJsonlToolEvents || isSubagentSpawn) {
-              const runInBackground = isSubagentSpawn && block.input?.run_in_background === true;
+              const runInBackground =
+                isSubagentSpawn &&
+                (hookProvider?.team?.spawnExecution?.(toolName, block.input ?? {}) ===
+                  'background' ||
+                  block.input?.run_in_background === true);
               agents.broadcast({
                 type: 'agentToolStart',
                 id: agentId,
@@ -291,7 +336,12 @@ export function processTranscriptLine(
     } else if (record.type === 'user') {
       const content = record.message?.content ?? record.content;
       if (Array.isArray(content)) {
-        const blocks = content as Array<{ type: string; tool_use_id?: string; content?: unknown }>;
+        const blocks = content as Array<{
+          type: string;
+          tool_use_id?: string;
+          content?: unknown;
+          is_error?: boolean;
+        }>;
         const hasToolResult = blocks.some((b) => b.type === 'tool_result');
         if (hasToolResult) {
           for (const block of blocks) {
@@ -305,49 +355,27 @@ export function processTranscriptLine(
               // signal). Marks the agent as lead so teammate discovery engages,
               // then falls through to normal tool-done handling -- the teammate
               // character replaces the transient Subtask one.
-              const teammateSpawn = completedToolName
+              const extractedTeammate = completedToolName
                 ? hookProvider?.team?.extractTeammateSpawnFromToolResult?.(
                     completedToolName,
                     block.content,
                   )
                 : null;
+              const teammateSpawn =
+                block.is_error !== true &&
+                extractedTeammate &&
+                agent.teammateSpawnNames?.get(completedToolId) === extractedTeammate.teammateName
+                  ? extractedTeammate
+                  : null;
+              agent.teammateSpawnNames?.delete(completedToolId);
               if (
                 teammateSpawn &&
+                !agent.teamSessionIsShared &&
                 !agent.teamNameFromTags &&
                 !agent.leadAgentId &&
                 agent.teamName !== teammateSpawn.teamName
               ) {
-                // Last-wins for tag-less LEADS: a resumed session's transcript
-                // carries spawn results from several team generations (each CLI
-                // run mints a fresh session-<8hex> team). Re-latch to the
-                // newest team and drop the defunct team's teammates. Tag-
-                // derived identity (tmux/inline, teammate sessions) stays.
-                //
-                // `!agent.leadAgentId` keeps a TEAMMATE that spawns its own
-                // named Agent from re-latching itself out of its team: it would
-                // flip to the nested team, set isTeamLead, and linkTeammates
-                // would then detach it from its real lead (phantom LEAD, broken
-                // click-to-focus). An agent that already has a lead is never a
-                // re-latch candidate, whatever its teamNameFromTags says.
-                if (agent.teamName) {
-                  teamSwitchCallback?.(agentId, agent.teamName);
-                }
-                agent.teamName = teammateSpawn.teamName;
-                agent.isTeamLead = true;
-                if (debug) {
-                  console.log(
-                    `[Pixel Agents] Agent ${agentId} spawned teammate "${teammateSpawn.teammateName}" -> lead of team ${teammateSpawn.teamName}`,
-                  );
-                }
-                linkTeammates(agentId, agent, agents);
-                agents.broadcast({
-                  type: 'agentTeamInfo',
-                  id: agentId,
-                  teamName: agent.teamName,
-                  agentName: agent.agentName,
-                  isTeamLead: agent.isTeamLead,
-                  leadAgentId: agent.leadAgentId,
-                });
+                applyDiscoveredTeam(agentId, teammateSpawn.teamName, agents);
               }
 
               // A background agent left running by this tool: an async
@@ -471,6 +499,7 @@ export function processTranscriptLine(
           agent.activeToolStatuses.delete(toolId);
           const toolName = agent.activeToolNames.get(toolId);
           agent.activeToolNames.delete(toolId);
+          agent.teammateSpawnNames?.delete(toolId);
           if (isSubagentTool(toolName)) {
             agent.activeSubagentToolIds.delete(toolId);
             agent.activeSubagentToolNames.delete(toolId);
@@ -506,6 +535,7 @@ export function processTranscriptLine(
         agent.activeToolIds.clear();
         agent.activeToolStatuses.clear();
         agent.activeToolNames.clear();
+        agent.teammateSpawnNames?.clear();
         agent.activeSubagentToolIds.clear();
         agent.activeSubagentToolNames.clear();
         if (!agent.hookDelivered) {

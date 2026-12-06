@@ -49,7 +49,7 @@ import { assignPaletteIfNeeded } from './paletteAssigner.js';
 import { pathsMatch } from './pathKey.js';
 import type { SubagentWatch } from './subagentWatch.js';
 import { cancelPermissionTimer, cancelWaitingTimer, clearAgentActivity } from './timerManager.js';
-import { getHookProvider, processTranscriptLine } from './transcriptParser.js';
+import { applyDiscoveredTeam, getHookProvider, processTranscriptLine } from './transcriptParser.js';
 import type { AgentState } from './types.js';
 
 /** Dismissal tracker instance. Set once at startup via setDismissalTracker().
@@ -637,6 +637,28 @@ export function scanForTeammateFiles(
   // top-level sessions tagged with the team, not files under the lead's dir.
   const teammates = teamProvider.discoverTeammates(projectDir, sessionId, parentAgent?.teamName);
   const parentLive = parentAgent ? liveSpawnToolIds(parentAgent) : null;
+  // Legacy inline sidecars lack explicit registry proof in their entry. A
+  // tracked team name alone must not resurrect them after registry deletion.
+  const needsLegacyRegistry =
+    parentAgent?.teamName && teammates.some((t) => !t.teamName && !t.sessionId);
+  const legacyNames = needsLegacyRegistry
+    ? teamProvider.getTeamMembers(parentAgent!.teamName!)
+    : undefined;
+  const legacyMembership =
+    legacyNames && teamProvider.readTeamMembership
+      ? teamProvider.readTeamMembership(parentAgent!.teamName!, sessionId)
+      : undefined;
+  if (
+    parentAgent &&
+    teammates.some((t) => t.teamName !== undefined && t.teamName === parentAgent.teamName)
+  ) {
+    parentAgent.teamSessionIsShared = true;
+    parentAgent.teamUsesTmux = false;
+    for (const child of agents.values()) {
+      if (child.leadAgentId === parentAgentId && child.teamName === parentAgent.teamName)
+        child.teamUsesTmux = false;
+    }
+  }
 
   for (const teammate of teammates) {
     const { jsonlPath: file, teammateName, sessionId: ownSessionId } = teammate;
@@ -644,8 +666,23 @@ export function scanForTeammateFiles(
     // classifies them by name: named background -> teammate, everything else
     // -> watched sub-agent. Adopting them here would race that classification
     // and mint a spurious teammate.
-    if (parentAgent && parentLive && liveSpawnToolIdOf(parentAgent, parentLive, teammate)) continue;
-    if (knownTeammateFiles.has(file)) continue;
+    if (
+      !teammate.teamName &&
+      parentAgent &&
+      parentLive &&
+      liveSpawnToolIdOf(parentAgent, parentLive, teammate)
+    )
+      continue;
+    if (
+      !teammate.teamName &&
+      !ownSessionId &&
+      (!legacyNames?.has(teammateName) ||
+        (legacyMembership &&
+          (legacyMembership.status !== 'ready' || !legacyMembership.members.has(teammateName))))
+    )
+      continue;
+    if (!teammate.teamName && knownTeammateFiles.has(file)) continue;
+    if (teammate.teamName && dismissalTracker?.isDismissed(file)) continue;
 
     // Also check if any existing agent already tracks this file
     let alreadyTracked = subagentWatch?.isWatching(file) ?? false;
@@ -657,7 +694,7 @@ export function scanForTeammateFiles(
     }
     if (alreadyTracked) continue;
 
-    knownTeammateFiles.add(file);
+    if (!teammate.teamName) knownTeammateFiles.add(file);
 
     // Deduplicate by teammate name per parent: if we already have a live agent
     // with the same name for this parent, reassign it to the new JSONL file
@@ -730,6 +767,15 @@ export function scanForTeammateFiles(
       assignPaletteIfNeeded(agent, agents);
     }
     agents.set(id, agent);
+    if (parentAgent && !parentAgent.isTeamLead) {
+      parentAgent.isTeamLead = true;
+      agents.broadcast({
+        type: 'agentTeamInfo',
+        id: parentAgentId,
+        teamName: parentAgent.teamName,
+        isTeamLead: true,
+      });
+    }
     persistAgents();
 
     console.log(
@@ -828,6 +874,9 @@ export function scanForBackgroundAgentFiles(
 
   const entries = teamProvider.discoverTeammates(lead.projectDir, lead.sessionId);
   for (const sidecar of entries) {
+    // Confirmed registry members use team discovery and config lifecycle even
+    // when an async launch also correlated them with a background task.
+    if (sidecar.teamName) continue;
     // The spawn is known by its LIVE tool id: the SendMessage call that
     // revived it, when the sidecar's own spawn is long gone.
     const spawnToolId = liveSpawnToolIdOf(lead, live, sidecar);
@@ -924,7 +973,8 @@ export function scanForBackgroundAgentFiles(
  * Scan team config files (via the active TeamProvider) to detect teammate
  * dismissals. A teammate is considered dismissed if:
  *   - The team config no longer lists them in members, OR
- *   - The team config file is missing/unreadable (team dissolved)
+ *   - The team config file is confirmed absent (team dissolved)
+ * Failed/partially written registries retain existing members and are retried.
  *
  * This is the authoritative source of truth for Agent Teams membership.
  * Returns the IDs of teammates that should be removed.
@@ -932,32 +982,50 @@ export function scanForBackgroundAgentFiles(
 export function scanTeamConfigsForRemovals(agents: AgentStateStore): number[] {
   const toRemove: number[] = [];
   if (!teamProvider) return toRemove;
-  // Group teammates by their teamName for efficient config lookups
-  const teammatesByTeam = new Map<string, Array<{ id: number; agent: AgentState }>>();
-  for (const [id, agent] of agents) {
-    if (agent.leadAgentId === undefined || agent.teamUsesTmux || !agent.teamName) continue;
-    let list = teammatesByTeam.get(agent.teamName);
-    if (!list) {
-      list = [];
-      teammatesByTeam.set(agent.teamName, list);
+  teamProvider.beginScan?.();
+  try {
+    // A modern registry is interpreted relative to its director. Keep different
+    // directors separate even when persisted/restored entries share a team name.
+    const teammatesByTeam = new Map<string, Array<{ id: number; agent: AgentState }>>();
+    for (const [id, agent] of agents) {
+      if (agent.leadAgentId === undefined || !agent.teamName) continue;
+      const groupKey = JSON.stringify([agent.teamName, agent.leadAgentId]);
+      let list = teammatesByTeam.get(groupKey);
+      if (!list) {
+        list = [];
+        teammatesByTeam.set(groupKey, list);
+      }
+      list.push({ id, agent });
     }
-    list.push({ id, agent });
-  }
 
-  for (const [teamName, members] of teammatesByTeam) {
-    // Provider owns both the read and parse -- returns null on any failure (team dissolved)
-    const memberNames = teamProvider.getTeamMembers(teamName);
+    for (const members of teammatesByTeam.values()) {
+      const teamName = members[0].agent.teamName!;
+      const leadSession = agents.get(members[0].agent.leadAgentId!)?.sessionId;
+      if (teamProvider.readTeamMembership && !leadSession) continue;
+      const membership =
+        teamProvider.readTeamMembership && leadSession
+          ? teamProvider.readTeamMembership(teamName, leadSession)
+          : undefined;
+      if (membership && membership.status !== 'ready' && membership.status !== 'missing') continue;
+      const memberNames = membership
+        ? membership.status === 'ready'
+          ? membership.members
+          : null
+        : teamProvider.getTeamMembers(teamName);
 
-    for (const { id, agent } of members) {
-      if (memberNames === null) {
-        toRemove.push(id);
-      } else if (agent.agentName && !memberNames.has(agent.agentName)) {
-        toRemove.push(id);
+      for (const { id, agent } of members) {
+        if (memberNames === null) {
+          toRemove.push(id);
+        } else if (agent.agentName && !memberNames.has(agent.agentName)) {
+          toRemove.push(id);
+        }
       }
     }
-  }
 
-  return toRemove;
+    return toRemove;
+  } finally {
+    teamProvider.endScan?.();
+  }
 }
 
 /**
@@ -975,45 +1043,54 @@ export function scanAllTeammateFiles(
   persistAgents: () => void,
   onAgentCreated?: (agent: AgentState) => void,
 ): void {
-  // For each known lead agent, ask the provider to scan for teammate transcripts.
-  // CRITICAL: only scan agents that JSONL has confirmed as team leads (teamName set).
-  // Without this gate we'd pick up basic subagents' JSONL files (which some CLIs also
-  // write to the same teammate directory) and create spurious teammate characters for
-  // them when the Agent Teams feature is OFF.
-  for (const [agentId, agent] of agents) {
-    // Only scan for lead agents (not teammates themselves)
-    if (agent.leadAgentId !== undefined) continue;
-    if (!agent.sessionId || !agent.projectDir) continue;
-    // Anonymous background agents (teams OFF): adopt sidecar transcripts for the
-    // lead's live background spawns. Gated by toolUseId matching, not teamName;
-    // no-ops instantly when the lead has no live background spawns.
-    scanForBackgroundAgentFiles(
-      agentId,
-      agents,
-      nextAgentIdRef,
-      fileWatchers,
-      pollingTimers,
-      waitingTimers,
-      permissionTimers,
-      persistAgents,
-      onAgentCreated,
-    );
-    // Gate: basic-mode agents never get teamName set. Real team leads do, via JSONL.
-    if (!agent.teamName) continue;
+  teamProvider?.beginScan?.();
+  try {
+    // For each known lead agent, ask the provider to scan for teammate transcripts.
+    // CRITICAL: only scan agents the provider has confirmed as team leads (teamName set).
+    // Without this gate we'd pick up basic subagents' JSONL files (which some CLIs also
+    // write to the same teammate directory) and create spurious teammate characters for
+    // them when the Agent Teams feature is OFF.
+    for (const [agentId, agent] of agents) {
+      // Only scan for lead agents (not teammates themselves)
+      if (agent.leadAgentId !== undefined) continue;
+      if (!agent.sessionId || !agent.projectDir) continue;
+      // Anonymous background agents (teams OFF): adopt sidecar transcripts for the
+      // lead's live background spawns. Gated by toolUseId matching, not teamName;
+      // no-ops instantly when the lead has no live background spawns.
+      scanForBackgroundAgentFiles(
+        agentId,
+        agents,
+        nextAgentIdRef,
+        fileWatchers,
+        pollingTimers,
+        waitingTimers,
+        permissionTimers,
+        persistAgents,
+        onAgentCreated,
+      );
+      // Refresh even a restored/known lead: a later correlated result may
+      // establish a new generation. Failed/ambiguous evidence changes nothing.
+      const metadata = teamProvider?.getTeamMetadataForSession(agent.jsonlFile);
+      if (metadata?.teamName && !metadata.agentName)
+        applyDiscoveredTeam(agentId, metadata.teamName, agents);
+      if (!agent.teamName) continue;
 
-    scanForTeammateFiles(
-      agent.projectDir,
-      agent.sessionId,
-      agentId,
-      nextAgentIdRef,
-      agents,
-      fileWatchers,
-      pollingTimers,
-      waitingTimers,
-      permissionTimers,
-      persistAgents,
-      onAgentCreated,
-    );
+      scanForTeammateFiles(
+        agent.projectDir,
+        agent.sessionId,
+        agentId,
+        nextAgentIdRef,
+        agents,
+        fileWatchers,
+        pollingTimers,
+        waitingTimers,
+        permissionTimers,
+        persistAgents,
+        onAgentCreated,
+      );
+    }
+  } finally {
+    teamProvider?.endScan?.();
   }
 }
 
