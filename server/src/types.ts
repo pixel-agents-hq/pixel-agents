@@ -54,6 +54,8 @@ export interface AgentState {
    *  routing in SubagentStart. Set in PreToolUse, NOT cleared in PostToolUse (survives
    *  the PostToolUse-before-SubagentStart race); overwritten on the next PreToolUse. */
   currentHookIsTeammateSpawn?: boolean;
+  /** Named persistent candidate: suppress the hook Subtask until correlated discovery resolves it. */
+  currentHookNamesTeammate?: boolean;
 
   // -- Context window usage (server/src/contextUsage.ts) --
   /** Tokens in the agent's context as of its newest turn; 0 until one is seen.
@@ -84,6 +86,8 @@ export interface AgentState {
   leadAgentId?: number;
   /** True when lead spawns teammates via tmux (run_in_background Agent calls) */
   teamUsesTmux?: boolean;
+  /** Confirmed by the provider's correlated registry entries; overrides the legacy flag heuristic. */
+  teamSessionIsShared?: boolean;
   /** For a promoted anonymous background agent (teams OFF): the lead's Agent
    *  tool_use id that spawned it. Links this character to the lead's
    *  backgroundSpawns entry so the queue-operation completion removes it. */
@@ -93,6 +97,8 @@ export interface AgentState {
    *  the webview never creates a Subtask ghost for them. Transient, lazily
    *  created, never persisted. */
   teammateSpawnToolIds?: Set<string>;
+  /** Transient call identity used to corroborate historical spawn results. */
+  teammateSpawnNames?: Map<string, string>;
 
   // -- Avatar customization --
   /** Preferred character palette (0-5). If undefined, auto-assigned for diversity. */

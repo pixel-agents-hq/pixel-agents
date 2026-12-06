@@ -427,6 +427,10 @@ export class HookEventHandler {
     agent.currentHookIsTeammateSpawn =
       this.provider.team?.isTeammateSpawnCall(toolName, toolInput) ?? false;
 
+    agent.currentHookNamesTeammate =
+      this.getSubagentToolSet().has(toolName) &&
+      (this.provider.team?.namesTeammate?.(toolName, toolInput) ?? false);
+
     // When a lead has inline teammates, hook tool events are ambiguous (could be
     // from the lead or any teammate -- they share session_id). Suppress hook-originated
     // tool display on the lead. Both lead and teammate tools display via JSONL polling.
@@ -514,13 +518,19 @@ export class HookEventHandler {
       return;
     }
 
+    // A named implicit spawn need not carry the legacy background flag and
+    // may arrive before its result/config. Do not mint a temporary Subtask in
+    // parallel with JSONL's named-candidate path. Foreground/ordinary work is
+    // excluded by the provider's separate execution predicate.
+    if (agent.currentHookNamesTeammate) return;
+
     // Basic within-turn subagent path: find parent tool ID from activeToolNames.
     // Use only the real JSONL-populated id -- no synthetic fallback here, or we'd
     // double-track parents once JSONL catches up.
     const parentTools = this.getSubagentToolSet();
     let parentToolId: string | undefined;
     for (const [toolId, toolName] of agent.activeToolNames) {
-      if (parentTools.has(toolName)) {
+      if (parentTools.has(toolName) && !agent.teammateSpawnToolIds?.has(toolId)) {
         parentToolId = toolId;
         break;
       }

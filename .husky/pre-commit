@@ -22,7 +22,7 @@ if ! command -v gitleaks > /dev/null 2>&1; then
 fi
 
 # Run gitleaks on staged files only
-gitleaks protect --staged --verbose
+gitleaks git --staged --redact=100 --verbose
 
 if [ $? -ne 0 ]; then
   echo ""

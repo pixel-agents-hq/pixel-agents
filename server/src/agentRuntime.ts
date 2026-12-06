@@ -305,6 +305,9 @@ export class AgentRuntime {
 
   /** Register an agent with the hook event handler for session->agent mapping. */
   registerAgent(sessionId: string, agentId: number): void {
+    const agent = this.store.get(agentId);
+    const lead = agent?.leadAgentId !== undefined ? this.store.get(agent.leadAgentId) : undefined;
+    if (lead?.sessionId === sessionId) return;
     this.hookEventHandler.registerAgent(sessionId, agentId);
   }
 
@@ -321,6 +324,7 @@ export class AgentRuntime {
     if (!agent) return;
 
     this.stopWatching(id);
+    this.provider.team?.forgetSession?.(agent.jsonlFile);
 
     // Notify adapter before deleting from store
     this.lifecycleCallbacks.onAgentRemoved?.(id, agent);
@@ -358,10 +362,13 @@ export class AgentRuntime {
     const agent = this.store.get(teammateId);
     if (!agent) return;
     console.log(`[Pixel Agents] Removing teammate ${teammateId} (source: ${source})`);
-    this.dismissalTracker.dismiss(agent.jsonlFile);
-    // Background teammates (spawnToolUseId set) share the LEAD's session id;
-    // unregistering it would knock the lead itself out of the session router.
-    if (!agent.spawnToolUseId) {
+    // Registry departures can later reactivate the same member. Other removal
+    // sources retain their normal dismissal protection against immediate adoption.
+    if (source !== 'team-config') this.dismissalTracker.dismiss(agent.jsonlFile);
+    // In-process teammates share the lead's session, with or without a spawn
+    // tool id. Only independent teammate sessions own a router registration.
+    const lead = agent.leadAgentId !== undefined ? this.store.get(agent.leadAgentId) : undefined;
+    if (!agent.spawnToolUseId && agent.sessionId !== lead?.sessionId) {
       this.unregisterAgent(agent.sessionId);
     }
     this.lifecycleCallbacks.onTeammateRemoved?.(teammateId, agent, source);
@@ -420,7 +427,7 @@ export class AgentRuntime {
       if (agent) {
         console.log(`[Pixel Agents] Removing teammate ${id} (lead ${leadId} closed)`);
         this.dismissalTracker.dismiss(agent.jsonlFile);
-        if (!agent.spawnToolUseId) {
+        if (!agent.spawnToolUseId && agent.sessionId !== this.store.get(leadId)?.sessionId) {
           this.unregisterAgent(agent.sessionId);
         }
         this.removeAgent(id);
@@ -567,7 +574,12 @@ export class AgentRuntime {
         /* ignore stat errors on restore */
       }
 
-      this.registerAgent(agent.sessionId, agent.id);
+      // Resolve against the saved list too: it may list inline children before
+      // their lead. Never flush the lead's buffered hooks to a restored child.
+      const savedLead = persisted.find((entry) => entry.id === p.leadAgentId);
+      if (agent.sessionId !== savedLead?.sessionId) {
+        this.registerAgent(agent.sessionId, agent.id);
+      }
 
       if (p.id > maxId) maxId = p.id;
       console.log(
@@ -620,5 +632,6 @@ export class AgentRuntime {
     }
 
     for (const id of this.store.keys()) this.stopWatching(id);
+    this.provider.team?.reset?.();
   }
 }

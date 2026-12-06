@@ -25,20 +25,38 @@ export interface TeamProvider {
   /** CLI identifier (e.g. 'claude', 'codex'). Used for logging. */
   providerId: string;
 
+  /** Scope filesystem snapshots to a discovery pass; release recovery evidence on lifecycle cleanup. */
+  beginScan?(): void;
+  endScan?(): void;
+  forgetSession?(jsonlPath: string): void;
+  reset?(): void;
+  /** Execution mode is separate from persistent membership and the legacy tmux predicate. */
+  spawnExecution?(
+    toolName: string,
+    input: Record<string, unknown>,
+  ): 'background' | 'foreground' | 'unspecified' | 'invalid';
+  /** Failed/partial reads retain existing members; only a ready registry or confirmed absence removes them. */
+  readTeamMembership?(
+    teamName: string,
+    leadSessionId: string,
+  ):
+    | { status: 'ready'; members: Set<string> }
+    | { status: 'missing' | 'unavailable' | 'invalid' | 'pending' };
+
   /** Tool names that CAN spawn persistent teammates (fast-path gate only).
    *  Claude: 'Agent'. But note: the same tool can also spawn basic subagents, so use
-   *  `isTeammateSpawnCall(toolName, toolInput)` for the authoritative decision. */
+   *  `isTeammateSpawnCall` is the historical fast-path hint; registry-backed
+   *  membership can also be proved by discoverTeammates. */
   teammateSpawnTools: ReadonlySet<string>;
 
   /** Tool names that spawn within-turn, ephemeral subagents tied to a parent tool call.
    *  Claude: 'Task'. These produce negative-ID sub-agent characters in the webview. */
   withinTurnSubagentTools: ReadonlySet<string>;
 
-  /** Authoritative predicate: does THIS SPECIFIC tool call spawn a persistent teammate?
-   *  Depends on tool input flags, not just the tool name. Without this, we can't
-   *  distinguish basic subagents from teammates when the same tool name is reused.
-   *
-   *  Claude: `Agent` tool with `run_in_background: true`. */
+  /** Historical spawn-mode predicate used by the hook/tmux fast path.
+   *  Claude deliberately keeps this boolean-only: `Agent(run_in_background: true)`.
+   *  Execution normalization and registry-proven persistent membership are
+   *  separate queries; missing/string flags must not widen the tmux heuristic. */
   isTeammateSpawnCall(toolName: string, toolInput: Record<string, unknown>): boolean;
 
   /** Extract a teammate's identity (name) from a raw hook event payload (pre-normalization).
@@ -70,6 +88,8 @@ export interface TeamProvider {
   ): Array<{
     jsonlPath: string;
     teammateName: string;
+    /** Registry-confirmed membership, independent of background spawn correlation. */
+    teamName?: string;
     sessionId?: string;
     toolUseId?: string;
     taskId?: string;
@@ -133,9 +153,10 @@ export interface TeamProvider {
   ): { teamName?: string; agentName?: string } | null;
 
   /** Get the currently-active member names of a team. Source of truth for team membership.
-   *  Returns the Set of names, or null if the team can't be read (team dissolved / no data).
-   *  Members the CLI has marked as finished (Claude: `isActive: false`) are excluded, so
-   *  completed one-shot teammates despawn via the periodic config scan.
+   *  Legacy convenience API: returns names or null when unavailable. Runtime
+   *  removal prefers readTeamMembership to distinguish absence from read failure.
+   *  Members explicitly inactive (Claude: `isActive: false`) are excluded.
+   *  Task completion alone does not end persistent membership.
    *
    *  Claude reads `~/.claude/teams/<teamName>/config.json`'s `members[].name` array.
    *  Providers using API-driven team stores implement without a file path. */
