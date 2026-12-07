@@ -72,6 +72,16 @@ export interface AgentState {
    *  so a 0 after /clear is a real reading, re-sent on every connect. */
   contextReported?: boolean;
 
+  // -- Session title --
+  /** The session's title as the CLI shows it (agentTitle), undefined when it
+   *  has none. Read from the transcript, never persisted. */
+  sessionTitle?: string;
+  /** The transcript grew since the title was last read: the next throttled
+   *  refresh re-reads it (agentTitle.ts). */
+  titleStale?: boolean;
+  /** When the title was last read from the transcript (ms epoch). */
+  titleReadAt?: number;
+
   // -- Agent Teams --
   teamName?: string;
   agentName?: string;

@@ -327,6 +327,16 @@ export function ToolOverlay({
                       {teamRoleLabel}
                     </span>
                   )}
+                  {/* The session's title (agentTitle), cut with an ellipsis at the panel's width. */}
+                  {ch.sessionTitle && (
+                    <span
+                      className="overflow-hidden text-ellipsis block leading-none"
+                      style={{ fontSize: '18px' }}
+                      data-testid="agent-title"
+                    >
+                      {ch.sessionTitle}
+                    </span>
+                  )}
                   <span
                     className="overflow-hidden text-ellipsis block leading-none"
                     style={{

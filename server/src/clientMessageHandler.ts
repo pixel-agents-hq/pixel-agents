@@ -45,7 +45,11 @@ import { claudeProvider, hookProviderById, hookProviders } from './providers/ind
 import { recentCharactersMessage, recordCharacterUse } from './recentCharacters.js';
 import { launchStandaloneAgent } from './terminal/standaloneAgentLauncher.js';
 import type { TerminalSessions } from './terminal/terminalSessions.js';
-import { applyUsageBridgeChoice, usageSnapshotMessages } from './usageLimits.js';
+import {
+  applyUsageBridgeChoice,
+  PRIVILEGED_BROADCAST_TYPES,
+  usageSnapshotMessages,
+} from './usageLimits.js';
 
 type WsSend = (message: Record<string, unknown>) => void;
 
@@ -759,7 +763,11 @@ function handleWebviewReady(send: WsSend, ctx: ClientMessageContext): void {
   // 8. Agent state, AFTER layoutLoaded -- the characters they target only
   // exist once the layout flush creates them. Without this a reconnecting
   // client shows bare characters until each agent takes another turn.
-  resendAgentActivity(send, store);
+  // A read-only client gets none of the privileged types (session titles).
+  resendAgentActivity((message) => {
+    if (!ctx.privileged && PRIVILEGED_BROADCAST_TYPES.has(String(message.type))) return;
+    send(message);
+  }, store);
 
   // 9. Re-announce live terminals AFTER existingAgents, so a browser that
   // reloaded (or a second tab) rebuilds its drawer tabs. The PTY outlives the

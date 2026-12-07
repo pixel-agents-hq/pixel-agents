@@ -32,6 +32,7 @@ import type { TeamProvider } from '../../core/src/teamProvider.js';
 import type { ITerminalAdapter } from '../../core/src/terminalAdapter.js';
 import { createAgentState } from './agentState.js';
 import type { AgentStateStore } from './agentStateStore.js';
+import { pollAgentTitle, refreshAgentTitle } from './agentTitle.js';
 import { classifySpawn, spawnToolIdOfTask } from './backgroundSpawns.js';
 import {
   CLEAR_IDLE_THRESHOLD_MS,
@@ -114,6 +115,9 @@ export function startFileWatching(
   // give an agent adopted or restored mid-session a context gauge without
   // replaying its whole transcript.
   seedContextUsage(agentId, agents, getHookProvider());
+  // Likewise its session title; a /clear's new file has none yet, which
+  // drops the old session's.
+  refreshAgentTitle(agentId, agents, getHookProvider());
 
   // Single polling approach: reliable on all platforms (macOS, Linux, WSL2, Windows).
   // Previously used triple-redundant fs.watch + fs.watchFile + setInterval, but
@@ -128,6 +132,7 @@ export function startFileWatching(
     const agent = agents.get(agentId)!;
     const prevOffset = agent.fileOffset;
     readNewLines(agentId, agents, waitingTimers, permissionTimers);
+    pollAgentTitle(agentId, agents, getHookProvider());
 
     // HEURISTIC FALLBACK: Per-agent /clear detection (skipped when hooks handle sessions).
     // When hooks are active, SessionEnd+SessionStart handle /clear reliably.
@@ -222,6 +227,8 @@ export function readNewLines(
     fs.readSync(fd, buf, 0, buf.length, agent.fileOffset);
     fs.closeSync(fd);
     agent.fileOffset += bytesToRead;
+    // The new records may hold a title: the poll re-reads it (agentTitle.ts).
+    agent.titleStale = true;
 
     const text = agent.lineBuffer + buf.toString('utf-8');
     const lines = text.split('\n');

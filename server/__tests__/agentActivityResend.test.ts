@@ -35,6 +35,19 @@ function createTestAgent(overrides: Partial<AgentState> = {}): AgentState {
 }
 
 describe('resendAgentActivity', () => {
+  it('sends the session title last, and only for an agent that has one', () => {
+    const store = new AgentStateStore();
+    store.set(1, createTestAgent({ id: 1, isWaiting: true, sessionTitle: 'Fix the login page' }));
+    store.set(2, createTestAgent({ id: 2 }));
+    const sent: Array<Record<string, unknown>> = [];
+    resendAgentActivity((msg) => sent.push(msg), store);
+
+    expect(sent).toEqual([
+      { type: 'agentStatus', id: 1, status: 'waiting' },
+      { type: 'agentTitle', id: 1, title: 'Fix the login page' },
+    ]);
+  });
+
   it('sends messages in order: team info, tools, waiting, context', () => {
     const store = new AgentStateStore();
     store.set(

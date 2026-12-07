@@ -100,6 +100,8 @@ components:
         - $ref: '#/components/schemas/AgentTeamInfo'
         # Context window
         - $ref: '#/components/schemas/AgentContextUsage'
+        # Session title
+        - $ref: '#/components/schemas/AgentTitle'
         # Layout
         - $ref: '#/components/schemas/LayoutLoaded'
         # Assets
@@ -476,6 +478,26 @@ components:
           type: integer
         maxContextTokens:
           type: integer
+
+    AgentTitle:
+      description: |
+        The title of the session an agent runs, as its CLI shows it (a user
+        rename wins over the generated one), drawn on the label over the
+        character. Sent when it changes and, for an agent that has one, on `webviewReady`;
+        `title` absent = the session has none (a fresh or cleared one), and
+        the office drops the one it showed. A title can quote the user's
+        prompt, so it goes to privileged sockets only. Teammates and
+        sub-agents never get one.
+      type: object
+      additionalProperties: false
+      required: [type, id]
+      properties:
+        type:
+          const: agentTitle
+        id:
+          type: integer
+        title:
+          type: string
 
     LayoutLoaded:
       description: |

@@ -53,6 +53,10 @@ export const CONTEXT_WINDOW_TIERS = [200_000, 1_000_000] as const;
 /** How much of a transcript's tail to read when seeding an agent's context on
  *  adoption or restore. Comfortably more than one turn's worth of records. */
 export const CONTEXT_SEED_TAIL_BYTES = 256 * 1024;
+/** The least time between two reads of a growing transcript's title. A read
+ *  scans up to twice the provider's title window, too much for every poll of
+ *  an agent mid-turn. */
+export const AGENT_TITLE_REFRESH_INTERVAL_MS = 5000;
 
 // ── Global Session Scanning ─────────────────────────────────
 /** Only adopt global JSONL files larger than this (filters out empty/init-only sessions) */

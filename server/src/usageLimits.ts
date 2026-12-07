@@ -30,10 +30,12 @@ interface StoredUsage extends ReportedUsage {
   updatedAt: number;
 }
 
-/** Wire message types only privileged sockets receive. */
+/** Wire message types only privileged sockets receive: the account's usage,
+ *  and each agent's session title (it can quote the user's prompt). */
 export const PRIVILEGED_BROADCAST_TYPES: ReadonlySet<string> = new Set([
   'usageLimits',
   'usageBridgeStatus',
+  'agentTitle',
 ]);
 
 let cache: Record<string, StoredUsage> | null = null;

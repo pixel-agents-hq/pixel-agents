@@ -1193,6 +1193,13 @@ export class OfficeState {
     ch.contextReported = true;
   }
 
+  /** An agent's session title as an agentTitle message reports it; undefined
+   *  drops the one it showed (a cleared session has none). */
+  setAgentTitle(id: number, title: string | undefined): void {
+    const ch = this.characters.get(id);
+    if (ch) ch.sessionTitle = title;
+  }
+
   update(dt: number): void {
     // Furniture animation cycling
     const prevFrame = Math.floor(this.furnitureAnimTimer / FURNITURE_ANIM_INTERVAL_SEC);

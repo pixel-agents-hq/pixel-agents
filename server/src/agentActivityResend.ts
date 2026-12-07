@@ -1,4 +1,5 @@
 import type { AgentStateStore } from './agentStateStore.js';
+import { agentTitleMessage } from './agentTitle.js';
 import { hasPromotedBackgroundAgent } from './teamUtils.js';
 
 /**
@@ -10,6 +11,8 @@ import { hasPromotedBackgroundAgent } from './teamUtils.js';
  * 3. Background tools with runInBackground + isTeammateSpawn flags, skipping promoted spawns
  * 4. Waiting or active status
  * 5. Context usage
+ * 6. Session title, when the session has one (a reconnecting office drops
+ *    the titles it showed before this replay)
  */
 export function resendAgentActivity(
   send: (message: Record<string, unknown>) => void,
@@ -90,5 +93,8 @@ export function resendAgentActivity(
         maxContextTokens: agent.maxContextTokens,
       });
     }
+
+    // 6. Session title
+    if (agent.sessionTitle) send(agentTitleMessage(id, agent));
   }
 }
