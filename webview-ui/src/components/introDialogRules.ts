@@ -114,18 +114,21 @@ export type StepId = 'welcome' | 'claudeCode' | 'signIn' | 'choices' | 'closing'
 /**
  * The tour's steps. With a hooks ask: the welcome, getting Claude Code (only
  * when the server found no CLI), the sign-in (once it has been shown: a CLI
- * that reports no login), the choices and the closing step. Without one (the
- * user finished the Intro before the MCP ask existed): the choices and the
- * closing step alone.
+ * that reports no login), the choices and the closing step. Someone who has
+ * used the office before (`returning`) is not welcomed again: the tour opens
+ * on the first step that asks them something. Without a hooks ask (their
+ * hooks were answered in an earlier Intro): the choices and the closing step
+ * alone.
  */
 export function introSteps(facts: {
   hooksAsk: boolean;
   cliInstalled: boolean;
   signInShown: boolean;
+  returning: boolean;
 }): StepId[] {
   return facts.hooksAsk
     ? [
-        'welcome',
+        ...(facts.returning ? [] : (['welcome'] as const)),
         ...(facts.cliInstalled ? [] : (['claudeCode'] as const)),
         ...(facts.signInShown ? (['signIn'] as const) : []),
         'choices',
@@ -172,11 +175,16 @@ export function stepTitle(step: StepId, installFailed: boolean): string {
   }
 }
 
+/** What the closing step says of the Discord invite (core discordInvite.ts decides which). */
+export type DiscordInviteLine = 'none' | 'first' | 'reminder';
+
 /**
  * The greeter's lines for the step (before they are cut to the box). The
  * goodbye once Let's Go was pressed; the steps the dialog speaks for itself;
  * else what the step's menu handed up (`spoken`: the sign-in, the tutorial's
- * ask on the closing step).
+ * ask on the closing step). Someone who has used the office before
+ * (`returning`) is greeted again on the tour's first step, told what is new
+ * on the choices, and wished well in an office they already know.
  */
 export function stepLines(
   step: StepId,
@@ -187,9 +195,18 @@ export function stepLines(
     installFailed: boolean;
     greeterName: string;
     spoken: readonly string[];
+    returning: boolean;
+    /** This is the tour's first step. */
+    first: boolean;
+    /** How many boxes the choices step offers. */
+    choiceCount: number;
+    invite: DiscordInviteLine;
   },
 ): readonly string[] {
-  if (facts.farewell) return ['Enjoy your new office!'];
+  if (facts.farewell) {
+    return [facts.returning ? "We hope you're enjoying your office!" : 'Enjoy your new office!'];
+  }
+  const hello = facts.returning && facts.first ? ['Hi again!'] : [];
   if (step === 'welcome') {
     return [
       `Hi, I'm ${facts.greeterName}. Welcome to Pixel Agents!`,
@@ -199,11 +216,25 @@ export function stepLines(
   }
   if (step === 'claudeCode') {
     return [
+      ...hello,
       "We currently only support Claude Code, and I couldn't find it installed on this computer. Install it with this command, then press Continue.",
     ];
   }
   if (step === 'choices') {
-    return ['Pick what to turn on. You can change any of these later in Settings.'];
+    if (!facts.returning) {
+      return ['Pick what to turn on. You can change any of these later in Settings.'];
+    }
+    const one = facts.choiceCount === 1;
+    return [
+      `${hello.length ? 'Hi again! ' : ''}${
+        one
+          ? "We've added a new feature, and I wanted to ask if you'd like to use it."
+          : "We've added some new features, and I wanted to ask if you'd like to use them."
+      }`,
+      one
+        ? 'You can change it later in Settings.'
+        : 'You can change any of these later in Settings.',
+    ];
   }
   if (step === 'closing' && !facts.asking) {
     return [
@@ -213,8 +244,14 @@ export function stepLines(
             'The office will watch your sessions the slower way instead. Everything still works, and you can retry any time from Settings!',
           ]
         : ["You're all set!"]),
-      'Questions, ideas, or pixel art to show off? Come hang out in our Discord.',
+      ...(facts.invite === 'first'
+        ? ['Questions, ideas, or pixel art to show off? Come hang out in our Discord.']
+        : facts.invite === 'reminder'
+          ? [
+              'As a little reminder, if you have questions, ideas, or pixel art to show off, you can come hang out in our Discord!',
+            ]
+          : []),
     ];
   }
-  return facts.spoken;
+  return [...hello, ...facts.spoken];
 }

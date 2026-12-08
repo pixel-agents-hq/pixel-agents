@@ -82,7 +82,7 @@ test.describe('Standalone / Pixel Office MCP', () => {
     // Consent in the Intro: without it no launch gets the MCP.
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible({ timeout: 30_000 });
-    await expect(dialog).toContainText('Agents that use the office');
+    await expect(dialog).toContainText('Pixel Office MCP');
     await finishIntro(dialog, { mcp: true });
     await waitForClaudeHookSetup(standalone.tmpHome);
 

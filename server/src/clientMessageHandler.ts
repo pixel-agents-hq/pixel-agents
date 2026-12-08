@@ -64,6 +64,7 @@ import {
   hooksConsentRequest,
   hooksStatusMessage,
   replayIntroAsks,
+  returningToOffice,
 } from './providers/hook/consentGate.js';
 import { claudeProvider, hookProviderById, hookProviders } from './providers/index.js';
 import { recentCharactersMessage } from './recentCharacters.js';
@@ -755,6 +756,7 @@ function handleWebviewReady(send: WsSend, ctx: ClientMessageContext): void {
             hooksEnabled: getHooksEnabled(provider.id),
             consentAnswered: getHooksConsent(provider.id) !== 'unanswered',
             privileged: ctx.privileged === true,
+            returning: returningToOffice(provider),
           },
           provider,
         );

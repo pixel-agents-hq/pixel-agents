@@ -75,6 +75,7 @@ import {
   hooksConsentRequest,
   hooksStatusMessage,
   replayIntroAsks,
+  returningToOffice,
 } from '../../server/src/providers/hook/consentGate.js';
 import {
   claudeProvider,
@@ -942,6 +943,7 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
               hooksEnabled: getHooksEnabled(provider.id),
               consentAnswered: getHooksConsent(provider.id) !== 'unanswered',
               privileged: true,
+              returning: returningToOffice(provider),
             },
             provider,
           );

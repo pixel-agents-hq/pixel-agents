@@ -56,7 +56,10 @@ test.describe('Standalone / Tutorial', () => {
     await introToClosing(dialog);
     // The closing step asks, and nothing has launched yet.
     const said = await readIntroClosing(dialog);
-    expect(said).toContain('Come hang out in our Discord.');
+    // An office whose hooks were answered earlier: a returning user, reminded once.
+    expect(said).toContain(
+      'As a little reminder, if you have questions, ideas, or pixel art to show off, you can come hang out in our Discord!',
+    );
     expect(said).toContain('Want me to show you around?');
     await expect(dialog.getByTestId('tutorial-offer')).toBeVisible();
     await expect(page.getByTitle(/Tutorial/)).toHaveCount(0);

@@ -1,11 +1,16 @@
 import { describe, expect, it } from 'vitest';
 
+import { setOfficeMcpConsent } from '../src/configPersistence.js';
 import {
   CONSENT_DISCLOSURE,
   CONSENT_INSTALL_HEADLINE,
   CONSENT_SUMMARY,
 } from '../src/providers/hook/claude/consentCopy.js';
-import { consentActionFor, hooksConsentRequest } from '../src/providers/hook/consentGate.js';
+import {
+  consentActionFor,
+  hooksConsentRequest,
+  returningToOffice,
+} from '../src/providers/hook/consentGate.js';
 import { claudeProvider } from '../src/providers/index.js';
 
 /**
@@ -20,6 +25,7 @@ describe('hooksConsentRequest — when to ask', () => {
     hooksEnabled: true,
     consentAnswered: false,
     privileged: true,
+    returning: false,
   };
 
   it('asks the one population with nothing of ours installed', () => {
@@ -51,6 +57,24 @@ describe('hooksConsentRequest — when to ask', () => {
       summary: 'Install hooks?',
       disclosure: 'What it writes.',
     });
+  });
+
+  // Someone who has used the office before is greeted again rather than
+  // introduced to it; a first ask carries nothing of the kind.
+  it('says when the person asked has used the office before', () => {
+    expect(hooksConsentRequest({ ...askable, returning: true }, claudeProvider)).toMatchObject({
+      returning: true,
+    });
+    expect(hooksConsentRequest(askable, claudeProvider)).not.toHaveProperty('returning');
+  });
+
+  it('counts the usage bars on, or the Pixel Office MCP answered, as having used it', () => {
+    const withBridge = (installed: boolean) =>
+      ({ usageBridge: { ...claudeProvider.usageBridge!, isInstalled: () => installed } }) as const;
+    expect(returningToOffice(withBridge(false))).toBe(false);
+    expect(returningToOffice(withBridge(true))).toBe(true);
+    setOfficeMcpConsent('declined');
+    expect(returningToOffice(withBridge(false))).toBe(true);
   });
 
   // Each of these is a reason the ask would be wrong, not merely redundant.

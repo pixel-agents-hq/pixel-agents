@@ -16,7 +16,7 @@ import { expect } from '@playwright/test';
  * presses through the messages to the menu, as a user would.
  */
 
-/** What to tick on the choices step (absent = left off). */
+/** What to leave ticked on the choices step (absent = off; live updates starts ticked on a first run). */
 export interface IntroPicks {
   usage?: boolean;
   hooks?: boolean;
@@ -26,7 +26,7 @@ export interface IntroPicks {
 const CHOICE_LABELS = {
   usage: 'Usage bars',
   hooks: 'Live updates',
-  mcp: 'Agents that use the office',
+  mcp: 'Pixel Office MCP',
 };
 
 /** One box of the choices step (only present where the server asks it). */
@@ -115,12 +115,12 @@ export async function advanceIntroToChoices(dialog: Locator): Promise<void> {
  */
 export async function chooseInIntro(dialog: Locator, picks: IntroPicks = {}): Promise<void> {
   await readIntro(dialog);
-  for (const id of ['usage', 'hooks', 'mcp'] as const) {
-    if (!picks[id]) continue;
+  for (const id of ['hooks', 'usage', 'mcp'] as const) {
     const box = introChoice(dialog, id);
-    await expect(box).toHaveAttribute('aria-pressed', 'false');
-    await box.click();
-    await expect(box).toHaveAttribute('aria-pressed', 'true');
+    if (!(await box.isVisible())) continue;
+    const want = String(picks[id] === true);
+    if ((await box.getAttribute('aria-pressed')) !== want) await box.click();
+    await expect(box).toHaveAttribute('aria-pressed', want);
   }
   await dialog.getByRole('button', { name: 'Continue', exact: true }).click();
   const anyway = dialog.getByRole('button', { name: 'Continue Anyway' });
@@ -136,10 +136,15 @@ export async function chooseInIntro(dialog: Locator, picks: IntroPicks = {}): Pr
  * is answered with `picks` (default: everything off) on the way.
  */
 export async function finishIntro(dialog: Locator, picks: IntroPicks = {}): Promise<void> {
-  const closing = dialog.getByText(/You're all set!|hooks couldn't be installed/);
-  const choices = dialog.getByText('Pick what to turn on');
-  await expect(closing.or(choices)).toBeVisible();
-  if (await choices.isVisible()) await chooseInIntro(dialog, picks);
+  // The step by the dialog's name: a returning user's choices open with words of
+  // their own, and the boxes show only once they are said.
+  await expect(dialog).toHaveAttribute(
+    'aria-label',
+    /Pick what to turn on|You're all set!|Hooks couldn't be installed/,
+  );
+  if ((await dialog.getAttribute('aria-label')) === 'Pick what to turn on') {
+    await chooseInIntro(dialog, picks);
+  }
   await expect(dialog).toContainText("You're all set!");
   await readIntroClosing(dialog);
   // Let's Go where no tutorial is offered, else the tutorial ask's No, thanks.

@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import {
+  type DiscordInvite,
+  discordInviteDue,
+  discordInviteIsReminder,
+  discordInviteShown,
+} from '../../../core/src/discordInvite.js';
 import type {
   HooksConsentRequest,
   OfficeMcpChoice,
@@ -34,6 +40,7 @@ import {
   currentStep,
   dialogLetterBudget,
   dialogMessages,
+  type DiscordInviteLine,
   introSteps,
   stepBefore as stepBeforeOf,
   type StepId,
@@ -111,6 +118,10 @@ interface IntroDialogProps {
    *  run: it can be closed at any time (the x beside the greeter's name, Escape),
    *  and its greeter is one of the cast drawn at random. */
   replayed: boolean;
+  /** How often an Intro has shown the Discord invite here, and whether it was
+   *  followed (settingsLoaded), and the way to record a new count. */
+  discordInvite: DiscordInvite;
+  onDiscordInvite: (invite: DiscordInvite) => void;
 }
 
 /** What has the keyboard for itself: a key typed there is not the tour's. */
@@ -120,7 +131,7 @@ const KEYBOARD_OWNERS = 'input, textarea, select, [contenteditable], .xterm';
 const CHOICE_LABELS: Record<IntroChoiceId, string> = {
   usage: 'Usage bars',
   hooks: 'Live updates',
-  mcp: 'Agents that use the office',
+  mcp: 'Pixel Office MCP',
 };
 
 /**
@@ -185,13 +196,22 @@ export function IntroDialog({
   tutorial,
   startChoices,
   replayed,
+  discordInvite,
+  onDiscordInvite,
 }: IntroDialogProps) {
   const stackRef = useRef<HTMLDivElement>(null);
   // The foot of the dialog box, where a step's inline options are drawn.
   const [optionsSlot, setOptionsSlot] = useState<HTMLDivElement | null>(null);
   // Under the dialog box: where a step's error is said.
   const [belowSlot, setBelowSlot] = useState<HTMLDivElement | null>(null);
-  const [chosenStep, setStep] = useState<StepId>(hooksAsk ? 'welcome' : 'choices');
+  // Someone who has used the office before: their hooks were answered in an
+  // earlier Intro (no hooks ask), or the server says so (the usage bars on, the
+  // Pixel Office MCP answered). Not welcomed again, and offered what they have
+  // not turned on yet. A replay is the full tour. Decided as the tour opens.
+  const [returning] = useState(
+    () => !replayed && (hooksAsk === null || hooksAsk.returning === true),
+  );
+  const [chosenStep, setStep] = useState<StepId>(hooksAsk && !returning ? 'welcome' : 'choices');
 
   // The usage bridge's install state (usageBridgeStatus), undefined until the
   // server says — and forever on a host that has none. Decides whether the
@@ -222,11 +242,16 @@ export function IntroDialog({
   // The sign-in step: asked of the server as the tour opens, and part of the
   // tour from the first answer that says the CLI holds no login (kept once
   // shown, so Back finds it).
-  const signIn = useCliSignIn(hooksAsk?.providerId);
+  // Asked too where a returning user is offered the usage bars: whether the
+  // account has plan limits decides that box.
+  const offersUsage = hooksAsk
+    ? !returning || !usageBridge?.installed
+    : returning && usageBridge !== undefined && !usageBridge.installed;
+  const signIn = useCliSignIn(hooksAsk?.providerId ?? usageBridge?.providerId);
   const checkSignIn = signIn.check;
   useEffect(() => {
-    if (hooksAsk) checkSignIn();
-  }, [hooksAsk, checkSignIn]);
+    if (hooksAsk || offersUsage) checkSignIn();
+  }, [hooksAsk, offersUsage, checkSignIn]);
   // Signed out for certain: a CLI that is there and reports no login. A missing
   // CLI has nothing to sign in (the install step covers it, and asks again).
   const signedOut =
@@ -240,12 +265,18 @@ export function IntroDialog({
     hooksAsk: hooksAsk !== null,
     cliInstalled: hooksAsk?.cliInstalled === true,
     signInShown: signedOut || signInLatched,
+    returning,
   });
 
-  // The choices step's boxes (all off to start; kept across Back, so a revision starts from them).
+  // The choices step's boxes (as `startChoices` says; kept across Back, so a
+  // revision starts from them): live updates first. A returning user is
+  // offered only what they have not turned on yet.
   const options: IntroChoiceOption[] = [
+    ...(hooksAsk
+      ? [{ id: 'hooks' as const, summary: hooksAsk.summary, disclosure: hooksAsk.disclosure }]
+      : []),
     // Not for an account with no plan limits (an API account): its bars would stay empty.
-    ...(hooksAsk && usageBridge && signIn.status?.planLimits !== false
+    ...(offersUsage && usageBridge && signIn.status?.planLimits !== false
       ? [
           {
             id: 'usage' as const,
@@ -254,9 +285,6 @@ export function IntroDialog({
             error: usageBridge.error,
           },
         ]
-      : []),
-    ...(hooksAsk
-      ? [{ id: 'hooks' as const, summary: hooksAsk.summary, disclosure: hooksAsk.disclosure }]
       : []),
     ...(mcpAsk
       ? [{ id: 'mcp' as const, summary: mcpAsk.summary, disclosure: mcpAsk.disclosure }]
@@ -371,8 +399,36 @@ export function IntroDialog({
   // The closing step's second part: the invite read, the tutorial's ask up.
   const asking = step === 'closing' && invited && offerTutorial && !!tutorial.status;
 
+  // The Discord invite on the closing step: a new user's first, then one
+  // reminder, never once followed (core discordInvite.ts). Decided as the tour
+  // opens; counted the first time this tour's closing step says it.
+  const [invite] = useState<DiscordInviteLine>(() =>
+    !discordInviteDue(discordInvite)
+      ? 'none'
+      : discordInviteIsReminder(discordInvite, returning)
+        ? 'reminder'
+        : 'first',
+  );
+  const [inviteAfter] = useState(() => discordInviteShown(discordInvite, returning));
+  const inviteCounted = useRef(false);
+  useEffect(() => {
+    if (step !== 'closing' || invite === 'none' || inviteCounted.current) return;
+    inviteCounted.current = true;
+    onDiscordInvite(inviteAfter);
+  }, [step, invite, inviteAfter, onDiscordInvite]);
+
   // The greeter's lines for the step, each cut to the box below.
-  const lines = stepLines(step, { farewell, asking, installFailed, greeterName, spoken });
+  const lines = stepLines(step, {
+    farewell,
+    asking,
+    installFailed,
+    greeterName,
+    spoken,
+    returning,
+    first: stepIndex === 0,
+    choiceCount: options.length,
+    invite,
+  });
 
   const boxWidth = Math.max(
     0,
@@ -487,7 +543,12 @@ export function IntroDialog({
 
   if (!greeterReady || boxWidth === 0) return null;
 
-  const discord = <IntroDiscordOption href={DISCORD_INVITE_URL} />;
+  const discord = (
+    <IntroDiscordOption
+      href={DISCORD_INVITE_URL}
+      onClick={() => onDiscordInvite({ ...inviteAfter, joined: true })}
+    />
+  );
 
   return (
     <div
@@ -588,7 +649,9 @@ export function IntroDialog({
                     <>
                       {/* The invite itself over the box, in the accent; the way
                           on in the box, as on the choices step. */}
-                      <IntroOptions data-testid="intro-invite-menu">{discord}</IntroOptions>
+                      {invite !== 'none' && (
+                        <IntroOptions data-testid="intro-invite-menu">{discord}</IntroOptions>
+                      )}
                       <IntroOptions inline data-testid="intro-invite">
                         {offerTutorial ? (
                           <IntroOption

@@ -168,8 +168,8 @@ test.describe('Hooks consent gate', () => {
 
     narrator.step('walking the tour to the choices step');
     await advanceIntroToChoices(dialog);
-    // Off to start: nothing installs unless ticked.
-    await expect(introChoice(dialog, 'hooks')).toHaveAttribute('aria-pressed', 'false');
+    // Live updates starts ticked on a first run.
+    await expect(introChoice(dialog, 'hooks')).toHaveAttribute('aria-pressed', 'true');
 
     // The disclosure is the point: what is written, what data moves, how to undo —
     // in full, behind the box's Read more.

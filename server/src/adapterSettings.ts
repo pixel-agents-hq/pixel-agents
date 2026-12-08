@@ -15,6 +15,7 @@ import {
   DEFAULT_AGENT_LABEL,
   parseAgentLabelSetting,
 } from '../../core/src/agentLabelSetting.js';
+import { DEFAULT_DISCORD_INVITE } from '../../core/src/discordInvite.js';
 import type {
   AgentLabelUpdated,
   ClientMessage,
@@ -45,6 +46,7 @@ export const KEY_GHOST_HEADLESS_AGENTS = 'pixel-agents.ghostHeadlessAgents';
 export const KEY_WATCH_ALL_SESSIONS = 'pixel-agents.watchAllSessions';
 export const KEY_SHOW_AREAS = 'pixel-agents.showAreas';
 export const KEY_UPLOAD_DIRECTORY = 'pixel-agents.uploadDirectory';
+export const KEY_DISCORD_INVITE = 'pixel-agents.discordInvite';
 
 // ── Reads ──
 
@@ -99,7 +101,12 @@ const ADAPTER_SETTING_TYPES = [
 type AdapterSettingType = (typeof ADAPTER_SETTING_TYPES)[number];
 
 /** The messages that only store a value: unvalidated, never answered. */
-const STORED_ONLY_TYPES = ['setLastSeenVersion', 'setGhostHeadlessAgents', 'setShowAreas'] as const;
+const STORED_ONLY_TYPES = [
+  'setLastSeenVersion',
+  'setGhostHeadlessAgents',
+  'setShowAreas',
+  'setDiscordInvite',
+] as const;
 type StoredOnlyType = (typeof STORED_ONLY_TYPES)[number];
 
 interface AdapterSettingMessage<M> {
@@ -163,6 +170,8 @@ const STORED_ONLY_MESSAGES: { readonly [K in StoredOnlyType]: (msg: MessageOf<K>
   setLastSeenVersion: (msg) => ({ key: KEY_LAST_SEEN_VERSION, value: msg.version }),
   setGhostHeadlessAgents: (msg) => ({ key: KEY_GHOST_HEADLESS_AGENTS, value: msg.enabled }),
   setShowAreas: (msg) => ({ key: KEY_SHOW_AREAS, value: msg.enabled }),
+  // Checked on the next read (parseDiscordInvite): a malformed one reads as never shown.
+  setDiscordInvite: (msg) => ({ key: KEY_DISCORD_INVITE, value: msg.invite }),
 };
 
 function isOneOf<T extends string>(types: readonly T[], type: unknown): type is T {
@@ -179,7 +188,7 @@ export interface AdapterSettingEffects {
 /**
  * A setting message, for both surfaces; false for any other message.
  * A store-only one (`setLastSeenVersion`, `setGhostHeadlessAgents`,
- * `setShowAreas`) is stored as it came, and nothing is answered. A setting
+ * `setShowAreas`, `setDiscordInvite`) is stored as it came, and nothing is answered. A setting
  * one (`setSoundEnabled`, `setSound`, `setAgentLabel`, `setPermissionMode`),
  * accepted: stored for the adapter and every office told the setting as read
  * back, so a failed write shows the truth, not the ask. Refused (or no
@@ -249,6 +258,8 @@ export function settingsSnapshot(
     permissionMode: permissionModeOf(adapter),
     offeredPermissionModes: offeredPermissionModes(claudeProvider),
     showHostDirectories: adapter?.getSetting(KEY_SHOW_HOST_DIRECTORIES, false) ?? false,
+    discordInvite:
+      adapter?.getSetting(KEY_DISCORD_INVITE, DEFAULT_DISCORD_INVITE) ?? DEFAULT_DISCORD_INVITE,
     ...(options.uploadDirectory ? { uploadDirectory: uploadDirectoryOf(adapter) } : {}),
   };
 }

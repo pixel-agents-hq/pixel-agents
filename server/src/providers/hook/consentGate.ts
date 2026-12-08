@@ -11,6 +11,7 @@ import type {
   ServerMessage,
 } from '../../../../core/src/messages.js';
 import type { HookProvider } from '../../../../core/src/provider.js';
+import { getOfficeMcpConsent } from '../../configPersistence.js';
 
 /** Inputs to the ask-or-not decision, as each surface already knows them. */
 export interface ConsentGateState {
@@ -28,6 +29,17 @@ export interface ConsentGateState {
    *  server token. Showing the dialog to a client whose answer would be
    *  ignored is a lie, so it gates the ASK and not just the response. */
   privileged: boolean;
+  /** Has someone used this office before (returningToOffice)? Carried on the ask, so the Intro greets them again
+   *  rather than introducing itself. */
+  returning: boolean;
+}
+
+/**
+ * Whether the person asked has used the office before, by what an earlier Intro or Settings left: the usage bars on,
+ * or the Pixel Office MCP answered. (Hooks answered or installed never reach the ask at all: hooksConsentRequest.)
+ */
+export function returningToOffice(provider: Pick<HookProvider, 'usageBridge'>): boolean {
+  return provider.usageBridge?.isInstalled() === true || getOfficeMcpConsent() !== 'unanswered';
 }
 
 /**
@@ -43,7 +55,7 @@ export function hooksConsentRequest(
   if (state.installed || state.consentAnswered || !state.hooksEnabled || !state.privileged) {
     return null;
   }
-  return replayedConsentRequest(provider);
+  return { ...replayedConsentRequest(provider), ...(state.returning ? { returning: true } : {}) };
 }
 
 /** The same ask, unconditionally: Settings → Replay the Intro (`replayIntro`, privileged only), where the user asks

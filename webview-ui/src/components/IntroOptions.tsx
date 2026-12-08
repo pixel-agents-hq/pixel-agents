@@ -84,9 +84,9 @@ export function IntroOption({
 }
 
 /** The Discord invite as an option, in the accent: the website's pixel mark after the words. */
-export function IntroDiscordOption({ href }: { href: string }) {
+export function IntroDiscordOption({ href, onClick }: { href: string; onClick?: () => void }) {
   return (
-    <IntroOptionLink href={href} accent>
+    <IntroOptionLink href={href} accent onClick={onClick}>
       Join our Discord
       {/* Centred on the letters' ink, which sits 1.5 px low in the pixel font's line. */}
       <PixelIcon name="discord" scale={2} style={{ translate: '0 1px' }} />

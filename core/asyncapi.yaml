@@ -215,6 +215,7 @@ components:
         - $ref: '#/components/schemas/SaveAreaMappings'
         - $ref: '#/components/schemas/SaveCardOrder'
         - $ref: '#/components/schemas/SetShowAreas'
+        - $ref: '#/components/schemas/SetDiscordInvite'
         - $ref: '#/components/schemas/SetPermissionMode'
         - $ref: '#/components/schemas/SetShowHostDirectories'
         - $ref: '#/components/schemas/SetUploadDirectory'
@@ -980,6 +981,7 @@ components:
         - permissionMode
         - offeredPermissionModes
         - showHostDirectories
+        - discordInvite
       properties:
         type:
           const: settingsLoaded
@@ -1017,6 +1019,8 @@ components:
             Persistent per-host choice whether the host's own Directories (VS
             Code's workspace folders, standalone's start directory) are listed
             in `directoriesLoaded`. Off by default.
+        discordInvite:
+          $ref: '#/components/schemas/DiscordInvite'
         uploadDirectory:
           type: string
           description: >-
@@ -1462,6 +1466,13 @@ components:
         cliInstalled:
           type: boolean
           description: Whether the provider's CLI was found on this machine; the Intro's "get Claude Code" step shows only when it wasn't.
+        returning:
+          type: boolean
+          description: >-
+            Someone has used this office before: the usage bars are on or the
+            Pixel Office MCP was answered. The Intro then greets them again
+            instead of introducing itself. Absent on a replay (Settings →
+            Replay the Intro), which is the full tour.
         disclosure:
           type: string
           description: |
@@ -2589,6 +2600,21 @@ components:
         sound:
           $ref: '#/components/schemas/SoundSetting'
 
+    DiscordInvite:
+      description: >-
+        How often the Intro's closing step has shown the Discord invite in this
+        office, and whether it was followed. It is shown to a new user, then at
+        most once more as a reminder, and never again once followed.
+      type: object
+      additionalProperties: false
+      required: [shown, joined]
+      properties:
+        shown:
+          type: integer
+          minimum: 0
+        joined:
+          type: boolean
+
     SoundSetting:
       description: |
         The chime's volume and the moments it plays at, per adapter (validated
@@ -3457,6 +3483,17 @@ components:
           const: setShowAreas
         enabled:
           type: boolean
+
+    SetDiscordInvite:
+      description: The Discord invite's count as it stands after the Intro showed it, or it was followed (stored only).
+      type: object
+      additionalProperties: false
+      required: [type, invite]
+      properties:
+        type:
+          const: setDiscordInvite
+        invite:
+          $ref: '#/components/schemas/DiscordInvite'
 
     RequestDiagnostics:
       description: Request agent connection diagnostics (server responds with agentDiagnostics).

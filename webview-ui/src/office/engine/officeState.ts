@@ -383,6 +383,49 @@ export class OfficeState {
 
     // Reconcile pets against the layout roster (handles editor add/remove)
     this.rebuildPetsFromLayout(layout);
+
+    this.keepGreeterStanding(shift);
+  }
+
+  /**
+   * The Intro's greeter through a layout change while it is up (another tab's
+   * save, an agent's edit over the MCP, an import): it moves with a grid grown
+   * left or up, and where its tile is no longer floor it can stand on (a wall,
+   * furniture, void, gone from the grid) or a character now stands there, it
+   * steps to the free walkable tile closest to it, and the Intro's camera
+   * follows. A greeter walking to a seat for the tutorial re-paths on its own.
+   */
+  private keepGreeterStanding(shift?: { col: number; row: number }): void {
+    const ch = this.greeter;
+    if (!ch) return;
+    if (shift && (shift.col !== 0 || shift.row !== 0)) {
+      ch.tileCol += shift.col;
+      ch.tileRow += shift.row;
+      ch.x += shift.col * TILE_SIZE;
+      ch.y += shift.row * TILE_SIZE;
+      ch.path = [];
+      ch.moveProgress = 0;
+      if (this.greeterHome) {
+        this.greeterHome = {
+          x: this.greeterHome.x + shift.col * TILE_SIZE,
+          y: this.greeterHome.y + shift.row * TILE_SIZE,
+        };
+      }
+    }
+    if (ch.path.length > 0) return;
+    const here = `${ch.tileCol},${ch.tileRow}`;
+    const standable =
+      this.walkableTiles.some((t) => t.col === ch.tileCol && t.row === ch.tileRow) &&
+      !this.takenTiles({}).has(here);
+    if (standable) return;
+    const spot = this.closestFreeWalkableTile(ch.tileCol, ch.tileRow);
+    if (!spot) return;
+    ch.tileCol = spot.col;
+    ch.tileRow = spot.row;
+    ch.x = spot.col * TILE_SIZE + TILE_SIZE / 2;
+    ch.y = spot.row * TILE_SIZE + TILE_SIZE / 2;
+    ch.moveProgress = 0;
+    this.greeterHome = { x: ch.x, y: ch.y };
   }
 
   /** Move a character to a random walkable tile */

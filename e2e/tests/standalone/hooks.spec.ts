@@ -304,7 +304,9 @@ test.describe('Standalone / hooks consent', () => {
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible({ timeout: 30_000 });
     await advanceIntroToChoices(dialog);
-    // Everything off: it warns first.
+    await readIntro(dialog);
+    // Live updates starts ticked; everything off: it warns first.
+    await introChoice(dialog, 'hooks').click();
     await dialog.getByRole('button', { name: 'Continue', exact: true }).click();
     await expect(dialog.getByTestId('intro-choices-warning')).toBeVisible();
     await dialog.getByRole('button', { name: 'Continue Anyway' }).click();
@@ -451,6 +453,8 @@ test.describe('Standalone / Pixel Office MCP step alone', () => {
   }) => {
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible({ timeout: 30_000 });
+    // Greeted again, not welcomed: what is new, then the boxes.
+    expect(await readIntro(dialog)).toContain("Hi again! We've added some new features");
     await expect(introChoice(dialog, 'mcp')).toBeVisible();
     await expect(dialog).not.toContainText('Welcome to Pixel Agents!');
     await expect(dialog).not.toContainText('settings.json');

@@ -150,6 +150,8 @@ function App() {
     directorySuggestions,
     agentDirectoryNames,
     lastSeenVersion,
+    discordInvite,
+    setDiscordInvite,
     extensionVersion,
     consentRequest,
     dismissConsentRequest,
@@ -370,14 +372,15 @@ function App() {
   // One provider today: the Intro's hooks box starts from the Claude row of
   // the per-provider install state (settings/hooksStatusStore.ts).
   const claudeHooksInstalled = useHooksStatus().installed['claude'] === true;
-  // Every Intro's choices start from what is on as it opens (first run: nothing;
-  // a replay's: the machine's settings), so its Continue never turns off what
-  // was on without being unticked. Set as its ask arrives, before the dialog
-  // mounts (it reads them once).
+  // Every Intro's choices start from what is on as it opens (a replay's: the
+  // machine's settings), so its Continue never turns off what was on without
+  // being unticked; live updates also start ticked wherever hooks are asked
+  // about outside a replay. Set as its ask arrives, before the dialog mounts
+  // (it reads them once).
   if (introStartChoices === null && (consentRequest !== null || officeMcp.ask !== null)) {
     setIntroStartChoices({
       usage: usage.status?.installed === true,
-      hooks: claudeHooksInstalled,
+      hooks: claudeHooksInstalled || (consentRequest !== null && !introReplayed),
       mcp: officeMcp.status?.consent === 'granted',
     });
   }
@@ -928,6 +931,8 @@ function App() {
           tutorial={tutorialSteps}
           startChoices={introStartChoices ?? undefined}
           replayed={introReplayed}
+          discordInvite={discordInvite}
+          onDiscordInvite={setDiscordInvite}
           escapeSuppressed={
             isSettingsOpen ||
             isCharactersOpen ||

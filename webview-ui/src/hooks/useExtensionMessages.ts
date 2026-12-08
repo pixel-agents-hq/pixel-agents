@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import {
+  DEFAULT_DISCORD_INVITE,
+  type DiscordInvite,
+  parseDiscordInvite,
+} from '../../../core/src/discordInvite.js';
 import type {
   AgentMessageShow,
   AgentVisit,
@@ -141,6 +146,10 @@ interface ExtensionMessageState {
   /** Distinct directoryNames seen across agents this session — source for the Areas Directory dropdown. */
   agentDirectoryNames: string[];
   lastSeenVersion: string;
+  /** The Intro's Discord invite count, as the server keeps it (settingsLoaded). */
+  discordInvite: DiscordInvite;
+  /** Record a new count: here at once, and stored on the server. */
+  setDiscordInvite: (invite: DiscordInvite) => void;
   extensionVersion: string;
   hooksEnabled: boolean;
   setHooksEnabled: (v: boolean) => void;
@@ -213,6 +222,11 @@ export function useExtensionMessages(
   const [directorySuggestions, setDirectorySuggestions] = useState<string[]>([]);
   const [agentDirectoryNames, setAgentDirectoryNames] = useState<string[]>([]);
   const [lastSeenVersion, setLastSeenVersion] = useState('');
+  const [discordInvite, setDiscordInviteState] = useState<DiscordInvite>(DEFAULT_DISCORD_INVITE);
+  const setDiscordInvite = useCallback((invite: DiscordInvite) => {
+    setDiscordInviteState(invite);
+    transport.send({ type: 'setDiscordInvite', invite });
+  }, []);
   const [extensionVersion, setExtensionVersion] = useState('');
   const [hooksEnabled, setHooksEnabled] = useState(true);
   // FIFO of pending consent asks, at most one per provider (a re-ask replaces that provider's entry in place). The
@@ -853,6 +867,7 @@ export function useExtensionMessages(
         if (typeof msg.lastSeenVersion === 'string') {
           setLastSeenVersion(msg.lastSeenVersion as string);
         }
+        setDiscordInviteState(parseDiscordInvite(msg.discordInvite));
         if (typeof msg.extensionVersion === 'string') {
           setExtensionVersion(msg.extensionVersion as string);
         }
@@ -991,6 +1006,8 @@ export function useExtensionMessages(
     directorySuggestions,
     agentDirectoryNames,
     lastSeenVersion,
+    discordInvite,
+    setDiscordInvite,
     extensionVersion,
     hooksEnabled,
     setHooksEnabled,
