@@ -65,19 +65,22 @@ export function IntroChoices({
             className="flex flex-col flex-1 basis-0 min-w-[150px]"
             data-testid={`intro-choice-${option.id}`}
           >
-            {/* The box at the title's first line, whatever its length; a
-                title that wraps sits tight. */}
+            {/* The box at the title's first line, whatever its length (a
+                title that wraps sits tight), centred on its letters' ink
+                (cap top to baseline), which rides low in the pixel font's line. */}
             <Checkbox
               variant="inline"
               className="items-start! text-left"
-              boxClassName="mt-3"
+              boxClassName="mt-5"
               checked={values[option.id]}
               onChange={() => {
                 setWarning(false);
                 onToggle(option.id);
               }}
               label={
-                <span className="text-base leading-[22px] text-accent-bright">{option.label}</span>
+                <span className="intro-choice-title text-base leading-[22px] text-accent-bright">
+                  {option.label}
+                </span>
               }
             />
             <p className="text-sm m-0 mt-8">{option.summary}</p>

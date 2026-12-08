@@ -897,6 +897,8 @@ export function useExtensionMessages(
             disclosure: msg.disclosure as string,
             // An older server never says: assume installed (no extra step).
             cliInstalled: msg.cliInstalled !== false,
+            // Someone who has used the office before: greeted again, not welcomed.
+            ...(msg.returning === true ? { returning: true } : {}),
           };
           setConsentQueue((q) => {
             const i = q.findIndex((r) => r.providerId === request.providerId);

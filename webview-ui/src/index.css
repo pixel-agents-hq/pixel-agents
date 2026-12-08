@@ -858,6 +858,14 @@
 .intro-dialog-close:hover {
   color: var(--color-dialog-line);
 }
+/* A choice card's title: bold the pixel way (a 1 px shadow to the right, as
+   the speaker's name), its letters a pixel apart as the name's are, so the
+   bold doesn't close them up and "Pixel Office MCP" still fits a desktop card. */
+.intro-choice-title {
+  text-shadow: 1px 0 0 currentColor;
+  letter-spacing: 1px;
+}
+
 .intro-dialog-name {
   font-size: var(--text-base);
   line-height: 0.8;
