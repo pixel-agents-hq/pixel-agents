@@ -133,7 +133,7 @@ The character that speaks the Intro. Not an agent and not a Pet: it has no sessi
 _Avoid_: mascot, tutorial character
 
 **Tutorial**:
-The optional hands-on tour offered at the end of the Intro (or from Settings): the Greeter walks to a seat and sits, and there becomes the Guide. The Guide opens by saying what Pixel Agents is, then asks whether the user wants to try something in particular or be shown around; either way it suggests what fits next, and the user does the Quests in any order. Starting it is asked for on its own, because it starts a Claude Code session; quitting it closes that session. Not the Intro, and not an agent of its own: it is the run the Guide is on.
+The optional hands-on tour offered at the end of the Intro (or from Settings): the Greeter walks to a seat and sits, and there becomes the Guide. The Guide does not re-introduce itself or Pixel Agents (the Intro did); it opens by asking whether the user wants to try something in particular or be shown around; either way it suggests what fits next, and the user does the Quests in any order. Starting it is asked for on its own, because it starts a Claude Code session; quitting it closes that session. Not the Intro, and not an agent of its own: it is the run the Guide is on.
 _Avoid_: onboarding (alone), walkthrough, game mode
 
 **Guide**:
