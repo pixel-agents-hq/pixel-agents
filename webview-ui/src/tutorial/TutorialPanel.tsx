@@ -129,11 +129,13 @@ export function TutorialPanel({ run, onSkip, onQuit, rightInset, top }: Tutorial
         style={{ height: AGENT_CARD_HEIGHT_PX - 2 * BORDER_PX }}
       >
         <span className="flex items-center gap-8 min-w-0">
-          <span className="text-quest-star flex">
-            <PixelIcon name="star" scale={2} />
+          <span className="text-quest-flag flex">
+            <PixelIcon name="flag" scale={2} />
           </span>
-          <span className="flex flex-col gap-4 min-w-0">
-            <span className="tutorial-title text-text">
+          {/* The font's letters sit low in their line box: the bars go right
+              under the title, and the pair is lifted so its ink centres on the flag. */}
+          <span className="relative -top-4 flex flex-col min-w-0">
+            <span className="tutorial-title text-text leading-none">
               {run.finished ? 'Tutorial complete!' : 'Tutorial'}
             </span>
             <QuestPips states={run.quests.map((q) => q.state)} />

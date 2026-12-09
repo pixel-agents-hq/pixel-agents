@@ -1,15 +1,15 @@
 /** Pixel icons in the text colour: `#` is a lit pixel, anything else is empty. */
 export const ICONS = {
-  // The tutorial's quests.
-  star: [
-    '...##...',
-    '...##...',
-    '########',
-    '.######.',
-    '..####..',
-    '.######.',
-    '.##..##.',
-    '##....##',
+  // The tutorial's quests: a flag to reach.
+  flag: [
+    '##......',
+    '######..',
+    '#######.',
+    '######..',
+    '##......',
+    '#.......',
+    '#.......',
+    '#.......',
   ],
   characters: [
     '..####..',
