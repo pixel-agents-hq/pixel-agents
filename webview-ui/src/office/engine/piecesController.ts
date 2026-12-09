@@ -400,10 +400,17 @@ export class PiecesController {
     return areaDirectories(area, named, this.deps.areaMappings()).map((d) => d.name);
   }
 
-  /** How the office names agent `id` to the user, or null when it isn't here. */
+  /** How a Message names agent `id` (its character's name, else its
+   *  Directory: never its Nickname), or null when it isn't here. */
   nameOf(id: number): string | null {
     const ch = this.deps.characters.get(id);
-    return ch ? this.agentName(ch) : null;
+    if (!ch) return null;
+    return (
+      agentLabelOf({
+        characterName: this.characterName(ch.palette),
+        directoryName: ch.directoryName,
+      }) ?? UNNAMED_AGENT_LABEL
+    );
   }
 
   /** How the office names an agent to the user (core's agentLabelOf). */
