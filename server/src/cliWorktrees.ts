@@ -104,11 +104,12 @@ export function cliWorktreeHoldings(
   worktree: CliWorktree,
 ): Promise<WorktreeHoldings> {
   const root = path.resolve(directoryPath);
-  return serialized(root, async () => ({
+  // The size outside the repo's queue: a folder walk needs no git (worktreeInspect.ts list).
+  const read = serialized(root, async () => ({
     uncommittedFiles: await uncommittedIn(worktree.path),
     uniqueCommits: await commitsMissingFromHead(root, worktree.head),
-    sizeBytes: await folderSize(worktree.path),
   }));
+  return read.then(async (holds) => ({ ...holds, sizeBytes: await folderSize(worktree.path) }));
 }
 
 /** Uncommitted files in a worktree, untracked ones included, read without

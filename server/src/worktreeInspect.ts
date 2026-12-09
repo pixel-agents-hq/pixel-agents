@@ -9,7 +9,11 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
-import { WORKTREE_SQUASH_SCAN_COMMITS } from './constants.js';
+import {
+  WORKTREE_SIZE_CACHE_MS,
+  WORKTREE_SIZE_WALKERS,
+  WORKTREE_SQUASH_SCAN_COMMITS,
+} from './constants.js';
 import { sameFolder } from './pathKey.js';
 import { branchTip, folderState, git, gitDirOf, gitIn, porcelainPaths } from './worktreeGit.js';
 import {
@@ -55,32 +59,52 @@ export async function inspect(worktree: WorktreeRef): Promise<WorktreeInspection
 /** A Directory's Worktrees (the ones we made), each with what it holds. */
 export function list(directoryPath: string): Promise<WorktreeListing[]> {
   const root = path.resolve(directoryPath);
-  return serialized(root, async () => {
+  // The git reads in the repo's queue; the sizes after it, all at once: a
+  // folder walk needs no git, and one holding the queue (a node_modules is
+  // minutes of it) held every git read of the repo behind it.
+  const states = serialized(root, async () => {
     const entries = readRegistry().filter((e) => sameFolder(e.directoryPath, root));
-    const out: WorktreeListing[] = [];
+    const out: Array<{ entry: WorktreeEntry; state: WorktreeState }> = [];
     for (const entry of entries) {
       const owned = ownedEntry(entry);
       if (!owned.ok) continue;
-      out.push({ entry: owned.entry, inspection: await inspectEntry(owned.entry) });
+      out.push({ entry: owned.entry, state: await inspectState(owned.entry) });
     }
     return out;
   });
+  return states.then((listed) =>
+    Promise.all(
+      listed.map(async ({ entry, state }) => ({
+        entry,
+        inspection: { ...state, sizeBytes: await sizeOf(entry, state) },
+      })),
+    ),
+  );
 }
 
-export async function inspectEntry(entry: WorktreeEntry): Promise<WorktreeInspection> {
+/** What a Worktree holds but its size: git's part of `inspectEntry`. */
+export type WorktreeState = Omit<WorktreeInspection, 'sizeBytes'>;
+
+export async function inspectState(entry: WorktreeEntry): Promise<WorktreeState> {
   const root = path.resolve(entry.directoryPath);
   const folder = path.resolve(entry.path);
   const commits = await commitsOfItsOwn(root, entry);
   const state = folderState(folder);
-  if (state === 'absent') {
-    return { folderExists: false, ...commits, uncommittedFiles: 0, sizeBytes: 0 };
-  }
+  if (state === 'absent') return { folderExists: false, ...commits, uncommittedFiles: 0 };
   return {
     folderExists: true,
     ...commits,
     uncommittedFiles: await uncommittedCount(root, folder, state),
-    sizeBytes: await folderSize(folder),
   };
+}
+
+function sizeOf(entry: WorktreeEntry, state: WorktreeState): Promise<number> {
+  return state.folderExists ? folderSize(path.resolve(entry.path)) : Promise.resolve(0);
+}
+
+export async function inspectEntry(entry: WorktreeEntry): Promise<WorktreeInspection> {
+  const state = await inspectState(entry);
+  return { ...state, sizeBytes: await sizeOf(entry, state) };
 }
 
 /**
@@ -164,30 +188,54 @@ export async function linksIn(root: string, folder: string): Promise<string[]> {
   );
 }
 
-/** Bytes under `folder`, not following symlinks. */
-export async function folderSize(folder: string): Promise<number> {
-  let total = 0;
-  const pending = [folder];
-  while (pending.length > 0) {
-    const dir = pending.pop()!;
-    let names: string[];
+/** Each folder's size as last measured (or being measured): the list asks on
+ *  every office's connect and after every change, and a Worktree with a
+ *  node_modules holds over a hundred thousand files. */
+const sizes = new Map<string, { at: number; bytes: Promise<number> }>();
+
+/** Bytes under `folder`, not following symlinks: measured at most once per
+ *  WORKTREE_SIZE_CACHE_MS, callers meanwhile sharing that measurement. */
+export function folderSize(folder: string): Promise<number> {
+  const known = sizes.get(folder);
+  if (known && Date.now() - known.at < WORKTREE_SIZE_CACHE_MS) return known.bytes;
+  const bytes = measureFolder(folder);
+  sizes.set(folder, { at: Date.now(), bytes });
+  return bytes;
+}
+
+/** The walk: at most WORKTREE_SIZE_WALKERS folders read at once, each one's
+ *  entries stat'ed together (one at a time took 80 s for a node_modules). */
+function measureFolder(folder: string): Promise<number> {
+  let reading = 0;
+  const queued: Array<() => void> = [];
+  const read = async (dir: string): Promise<Array<{ name: string; stat: fs.Stats | null }>> => {
+    if (reading >= WORKTREE_SIZE_WALKERS) await new Promise<void>((go) => queued.push(go));
+    reading++;
     try {
-      names = await fs.promises.readdir(dir);
-    } catch {
-      continue;
+      const names = await fs.promises.readdir(dir).catch(() => [] as string[]);
+      return await Promise.all(
+        names.map(async (name) => ({
+          name,
+          stat: await fs.promises.lstat(path.join(dir, name)).catch(() => null), // gone mid-walk
+        })),
+      );
+    } finally {
+      reading--;
+      queued.shift()?.();
     }
-    for (const name of names) {
-      const p = path.join(dir, name);
-      try {
-        const stat = await fs.promises.lstat(p);
-        total += stat.size;
-        if (stat.isDirectory()) pending.push(p);
-      } catch {
-        // Gone mid-walk.
-      }
+  };
+  const sizeOfDir = async (dir: string): Promise<number> => {
+    let total = 0;
+    const below: Array<Promise<number>> = [];
+    for (const { name, stat } of await read(dir)) {
+      if (!stat) continue;
+      total += stat.size;
+      if (stat.isDirectory()) below.push(sizeOfDir(path.join(dir, name)));
     }
-  }
-  return total;
+    for (const bytes of await Promise.all(below)) total += bytes;
+    return total;
+  };
+  return sizeOfDir(folder);
 }
 
 /**

@@ -305,6 +305,11 @@ export const WORKTREE_OPTIONS_MAX_BRANCHES = 500;
 /** Any other git call (all local): a hung one fails the create instead of
  *  hanging the launch. */
 export const WORKTREE_GIT_TIMEOUT_MS = 30_000;
+/** A Worktree's measured size is reused this long (the list asks on every
+ *  office's connect and after every change). */
+export const WORKTREE_SIZE_CACHE_MS = 60_000;
+/** Folders a size walk reads at once. */
+export const WORKTREE_SIZE_WALKERS = 16;
 /** The reason `git worktree lock` records on every Worktree of ours, for as
  *  long as it lasts (running, kept or waiting on a decision): the lock keeps
  *  `git worktree prune` and other tools' cleanup off it, and the reason says

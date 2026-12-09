@@ -43,7 +43,7 @@ import {
 } from './worktreeGit.js';
 import {
   commitsOfItsOwn,
-  inspectEntry,
+  inspectState,
   linksIn,
   uncommittedFileCount,
   unmergedCommits,
@@ -138,7 +138,7 @@ async function applyDecision(
   entry: WorktreeEntry,
   decision: WorktreeDecision,
 ): Promise<WorktreeActionResult> {
-  const state = await inspectEntry(entry);
+  const state = await inspectState(entry);
   if (!state.folderExists) return retireEntry(entry);
   switch (decision.choice) {
     case 'keep':
@@ -174,7 +174,7 @@ async function applyDecision(
 
 /** The leave rules on fresh state. Runs inside the repo's queue. */
 export async function retireEntry(entry: WorktreeEntry): Promise<WorktreeActionResult> {
-  const state = await inspectEntry(entry);
+  const state = await inspectState(entry);
   if (state.folderExists) {
     if (state.uncommittedFiles > 0) {
       return {
