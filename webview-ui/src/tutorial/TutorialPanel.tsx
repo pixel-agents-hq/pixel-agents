@@ -23,6 +23,10 @@ interface TutorialPanelProps {
 
 /** The panel's border (pixel-panel: 2px), inside the card's height. */
 const BORDER_PX = 2;
+/** The header: an agent card's height inside the border. */
+const HEADER_HEIGHT_PX = AGENT_CARD_HEIGHT_PX - 2 * BORDER_PX;
+/** How far the title and bars are lifted (see `heading`). */
+const HEADING_LIFT_PX = -4;
 
 /** An up/down arrow that turns with `open` (the roster arrow's turn). */
 function Turn({ open }: { open: boolean }) {
@@ -55,7 +59,7 @@ function QuestPips({ states }: { states: string[] }) {
   const closed = states.filter((state) => state !== 'open').length;
   return (
     <span
-      className="flex items-center gap-3"
+      className="-mt-2 flex items-center gap-3"
       role="img"
       aria-label={`${closed} of ${states.length} done`}
       data-testid="tutorial-pips"
@@ -63,7 +67,7 @@ function QuestPips({ states }: { states: string[] }) {
       {states.map((state, i) => (
         <span
           key={i}
-          className={`w-16 h-8 border-2 ${
+          className={`w-16 h-6 border-2 ${
             state === 'done'
               ? 'bg-status-success border-status-success'
               : state === 'skipped'
@@ -109,6 +113,23 @@ export function TutorialPanel({ run, onSkip, onQuit, rightInset, top }: Tutorial
 
   if (phase === 'gone') return null;
 
+  // The flag and, beside it, the title over the quest bars: the font's letters
+  // sit low in their line box, so the pair is lifted until the title's ink
+  // starts level with the flag's top and the bars end level with its foot.
+  const heading = (
+    <span className="flex items-center gap-8 min-w-0">
+      <span className="text-quest-flag flex">
+        <PixelIcon name="flag" scale={2} />
+      </span>
+      <span className="relative flex flex-col min-w-0" style={{ top: HEADING_LIFT_PX }}>
+        <span className="tutorial-title text-text leading-none">
+          {run.finished ? 'Tutorial complete!' : 'Tutorial'}
+        </span>
+        <QuestPips states={run.quests.map((q) => q.state)} />
+      </span>
+    </span>
+  );
+
   return (
     <div
       className="absolute z-20 pixel-panel px-10 text-sm"
@@ -123,36 +144,27 @@ export function TutorialPanel({ run, onSkip, onQuit, rightInset, top }: Tutorial
       data-testid="tutorial-panel"
       data-finished={run.finished ? 'true' : 'false'}
     >
-      {/* As tall as an agent card, so the collapsed panel lines up with the Guide's. */}
-      <div
-        className="flex items-center justify-between gap-6"
-        style={{ height: AGENT_CARD_HEIGHT_PX - 2 * BORDER_PX }}
-      >
-        <span className="flex items-center gap-8 min-w-0">
-          <span className="text-quest-flag flex">
-            <PixelIcon name="flag" scale={2} />
-          </span>
-          {/* The font's letters sit low in their line box: the bars go right
-              under the title, and the pair is lifted so its ink centres on the flag. */}
-          <span className="relative -top-4 flex flex-col min-w-0">
-            <span className="tutorial-title text-text leading-none">
-              {run.finished ? 'Tutorial complete!' : 'Tutorial'}
-            </span>
-            <QuestPips states={run.quests.map((q) => q.state)} />
-          </span>
-        </span>
-        {!run.finished && (
-          <Button
-            variant="ghost"
-            size="sm"
-            aria-label={collapsed ? 'Show quests' : 'Hide quests'}
-            aria-expanded={!collapsed}
-            onClick={() => setCollapsed((c) => !c)}
-          >
+      {/* As tall as an agent card, so the collapsed panel lines up with the Guide's.
+          The whole header opens and shuts the list while there is one. */}
+      {run.finished ? (
+        <div className="flex items-center" style={{ height: HEADER_HEIGHT_PX }}>
+          {heading}
+        </div>
+      ) : (
+        <button
+          type="button"
+          className="group flex items-center justify-between gap-6 w-full bg-transparent border-0 p-0 text-inherit text-left cursor-pointer"
+          style={{ height: HEADER_HEIGHT_PX }}
+          aria-label={collapsed ? 'Show quests' : 'Hide quests'}
+          aria-expanded={!collapsed}
+          onClick={() => setCollapsed((c) => !c)}
+        >
+          {heading}
+          <span className="flex p-4 text-text-muted group-hover:text-accent-bright">
             <Turn open={!collapsed} />
-          </Button>
-        )}
-      </div>
+          </span>
+        </button>
+      )}
 
       {!collapsed && !run.finished && (
         <>
