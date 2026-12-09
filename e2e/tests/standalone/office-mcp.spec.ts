@@ -16,8 +16,8 @@ import { clickAddAgent, closeSettings, openSettings, settingsRow } from '../../h
 /**
  * The Pixel Office MCP's whole loop in a browser: the user allows it in the
  * Intro, an agent launched from the office launches another with a first
- * message and messages it, and the office shows the sender walking over with
- * the gist in its speech bubble.
+ * message and messages it, and the office shows the sender walking over and
+ * the words it sent in a Message dialog.
  *
  * The process boundary holds (e2e/README.md "Mocking model & rules"): the
  * agent's side of the wire is the mock claude's. Its scenario calls the MCP
@@ -70,7 +70,7 @@ test.describe('Standalone / Pixel Office MCP', () => {
     },
   });
 
-  test('an agent launches another with a first message and messages it; the office shows the walk and the gist @area:standalone', async ({
+  test('an agent launches another with a first message and messages it; the office shows the walk and the words @area:standalone', async ({
     page,
     standalone,
   }) => {
@@ -87,7 +87,7 @@ test.describe('Standalone / Pixel Office MCP', () => {
     await waitForClaudeHookSetup(standalone.tmpHome);
 
     // The first agent: once running, it launches a helper with a first
-    // message, reads the helper's screen, and messages it with that token.
+    // message, reads the helper's screen, and messages it.
     await arrangeNextClaudeInvocation(
       standalone.tmpHome,
       claudeScenario('office mcp sender')
@@ -115,7 +115,6 @@ test.describe('Standalone / Pixel Office MCP', () => {
             to: ['{{mcp.launched.agent_id}}'],
             text,
             gist,
-            screen_tokens: { '{{mcp.launched.agent_id}}': '{{mcp.screen.screen_token}}' },
           },
           { saveAs: 'sent', waitMs: 3_000 },
         )
@@ -140,24 +139,25 @@ test.describe('Standalone / Pixel Office MCP', () => {
     const helperTerminal = page.locator('.xterm:visible');
     await expect(helperTerminal).toContainText(`> ${firstMessage}`, { timeout: 15_000 });
 
-    // The Message show: the sender's character walks over to the helper's
-    // and says the gist beside it.
-    const gistBubble = page.locator('[data-testid="agent-gist"][data-agent-id="1"]');
-    await expect(gistBubble).toBeVisible({ timeout: 30_000 });
-    await expect(gistBubble).toContainText(gist);
-    // Beside it while it speaks (polled: the helper is idle, so it may still
-    // be taking a step when the sender arrives; the stop re-aims after it).
+    // The Message show: a dialog at the office's foot says who sent what to
+    // whom, the words themselves (not the gist), and the sender's character
+    // walks over to the helper's.
+    const messageDialog = page.locator('[data-testid="message-dialog"][data-from="1"]');
+    await expect(messageDialog).toBeVisible({ timeout: 30_000 });
+    await expect(messageDialog).toHaveAttribute('data-to', '2');
+    await expect(messageDialog).toContainText(text);
+    // Beside it (polled: the helper is idle, so it may still be taking a step
+    // when the sender arrives; the stop re-aims after it).
     await expect
       .poll(
         async () => {
-          if (!(await gistBubble.isVisible())) return 'gist gone';
           const tiles = await characterTiles(page);
           const sender = tiles.find((ch) => ch.id === 1);
           const helper = tiles.find((ch) => ch.id === 2);
           if (!sender || !helper) return 'a character is missing';
           return Math.abs(sender.col - helper.col) + Math.abs(sender.row - helper.row);
         },
-        { message: 'the sender stands beside the helper while it says the gist', timeout: 4_000 },
+        { message: 'the sender stands beside the helper', timeout: 15_000 },
       )
       .toBe(1);
 

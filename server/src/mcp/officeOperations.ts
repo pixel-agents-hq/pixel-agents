@@ -425,22 +425,16 @@ export interface AgentScreen {
   token: string;
 }
 
-/** What reading an agent's terminal gives: its status, and its screen when the
- *  office can show one (else why not). */
+/** What reading an agent's terminal gives: its status, and its screen's text
+ *  when the office can show one (else why not). */
 export type AgentTerminalRead = { status: OfficeAgentStatus } & (
-  | { screen: AgentScreen }
+  | { screen: string }
   /** `noScreen`: why there is none (no terminal of ours, or none this surface can read). */
   | { screen: null; noScreen: string }
 );
 
 /** A Message: text (Enter pressed after it when `submit`) or named keys. */
 export type MessageContent = TypedInput;
-
-/** One recipient of a Message, with the screen token its sender read (absent = never read). */
-export interface MessageRecipient {
-  id: number;
-  screenToken: string | undefined;
-}
 
 /** Where a Message's text goes when the office does not type it: the CLI's own
  *  session messaging, sent by the sender itself (`tool`, to the address `to`),
@@ -453,21 +447,15 @@ export interface SessionRoute {
   note: string;
 }
 
-/** One recipient's outcome. A refusal for a changed screen carries the new one;
- *  one for text the sender is to send itself carries the route (`sendWith`). */
+/** One recipient's outcome. A refusal for text the sender is to send itself
+ *  carries the route (`sendWith`). */
 export type MessageDelivery =
   | { id: number; delivered: true }
-  | {
-      id: number;
-      delivered: false;
-      reason: string;
-      screen?: AgentScreen;
-      sendWith?: SessionRoute;
-    };
+  | { id: number; delivered: false; reason: string; sendWith?: SessionRoute };
 
 export interface OfficeMessage {
   from: number;
-  to: MessageRecipient[];
+  to: number[];
   content: MessageContent;
 }
 

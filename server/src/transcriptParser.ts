@@ -5,6 +5,7 @@ import type { AgentStateStore } from './agentStateStore.js';
 import { launchSpawn, readCompletionNotices } from './backgroundSpawns.js';
 import { TEXT_IDLE_DELAY_MS, TOOL_DONE_DELAY_MS } from './constants.js';
 import { updateContextUsage } from './contextUsage.js';
+import { showSessionMessage } from './messageShow.js';
 import { hasInlineTeammates, hasPromotedBackgroundAgent } from './teamUtils.js';
 import {
   cancelPermissionTimer,
@@ -380,6 +381,12 @@ export function processTranscriptLine(
             agent.activeToolNames.set(block.id, toolName);
             if (!exemptTools().has(toolName)) {
               hasNonExemptTool = true;
+            }
+            // A message to another session, by the CLI's own messaging: shown in
+            // the office. Not a sidechain record in a file that has spoken on its
+            // main chain: that is a sub-agent of this one (the context gauge's latch).
+            if (!(record.isSidechain === true && agent.sawMainChainUsage)) {
+              showSessionMessage(agents, hookProvider, agentId, toolName, block.input ?? {});
             }
             // Detect tmux vs inline team mode from the team provider's spawn predicate.
             if (

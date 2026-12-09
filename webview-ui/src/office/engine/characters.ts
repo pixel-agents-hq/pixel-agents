@@ -384,6 +384,7 @@ export function updateVisit(
       if (visit.then === 'stay' && visit.stops.length === 1) return 'visiting';
       visit.lingerLeft -= dt;
       if (visit.lingerLeft > 0) return 'visiting';
+      if (stop.holdWhile?.()) return 'visiting';
       visit.stops.shift();
       visit.arrived = false;
       dt = 0; // the next stop's walk starts next frame
@@ -437,6 +438,7 @@ function arriveAt(ch: Character, visit: CharacterVisit, stop: VisitStop): void {
   ch.frameTimer = 0;
   visit.arrived = true;
   visit.lingerLeft = stop.lingerSec ?? VISIT_LINGER_MS / 1000;
+  stop.onArrive?.();
 }
 
 /** Standing at a stop it works at (a Buildout's builder). */

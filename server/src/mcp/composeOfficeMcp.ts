@@ -53,7 +53,7 @@ export interface OfficeMcpSurface {
   /** How it reads and writes its agents' terminals (Messages). */
   terminals: AgentTerminals;
   /** How a Message is checked before it is typed, and again before its Enter
-   *  (messaging.ts: `screenTokenGuard` where screens can be read, `turnGuard` where not). */
+   *  (messaging.ts: `terminalGuard` where the office runs the terminals, `turnGuard` where it only types into them). */
   deliveryGuard: DeliveryGuard;
   /** How it launches an agent for launch_agent, waiting until it joined; the
    *  launch gets the MCP like any other (`mcp`). Absent: launch_agent isn't offered. */

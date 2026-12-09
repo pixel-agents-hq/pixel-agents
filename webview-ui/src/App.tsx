@@ -47,6 +47,7 @@ import { useKeyboardViewport } from './hooks/useKeyboardViewport.js';
 import { useLaunchActions } from './hooks/useLaunchActions.js';
 import { popClass, usePresence } from './hooks/usePresence.js';
 import { useTerminalDrawer } from './hooks/useTerminalDrawer.js';
+import { MessageDialogs } from './messages/MessageDialogs.js';
 import { MobileMenu, MobileMenuButton } from './mobile/MobileMenu.js';
 import { MobileShell } from './mobile/MobileShell.js';
 import { useMobileMenu } from './mobile/useMobileMenu.js';
@@ -721,6 +722,9 @@ function App() {
               mobile={isMobile}
             />
           )}
+
+          {/* Agents' Messages to each other, at the office's foot (the Intro's box). */}
+          <MessageDialogs hidden={introShowing} />
 
           {/* The tutorial's quest log, top-right (clear of the desktop card
               bar, which overlaps the office's right edge), while a run is under way. */}

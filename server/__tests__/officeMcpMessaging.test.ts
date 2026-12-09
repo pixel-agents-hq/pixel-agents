@@ -46,7 +46,7 @@ describe('Messages (composed server, mock-claude in a PTY)', () => {
 
   // ── read_agent_terminal ─────────────────────────────────────
 
-  it('reads a screen as the terminal shows it, with a token that changes when the screen does', async () => {
+  it('reads a screen as the terminal shows it, as it changes, with no token', async () => {
     const a = await launch();
     const b = await launch();
 
@@ -55,19 +55,17 @@ describe('Messages (composed server, mock-claude in a PTY)', () => {
     expect(first.screen).toContain(`[mock-claude]`);
     expect(first.screen).toContain('holding session open');
     expect(first.screen).not.toContain(ESC);
-    expect(first.token).toMatch(/^[0-9a-f]{16}$/);
     const again = await read(a.client, b.id);
-    expect(again.screen_token).toBe(first.token);
+    expect(Object.keys(again).sort()).toEqual(['agent_id', 'screen', 'status']);
     expect(['active', 'done', 'waiting for input', 'permission request']).toContain(again.status);
 
-    // Something types into it (here, the user in the office): the screen and its token change.
+    // Something types into it (here, the user in the office): the next read shows it.
     h.ptyManager.get(b.id)!.write('x');
     await waitFor(() => typed(b).length > 0, 'the keystroke');
-    const changed = await waitFor(async () => {
+    await waitFor(async () => {
       const now = await read(a.client, b.id);
       return now.screen.includes('typed "x"') ? now : null;
     }, 'the new screen');
-    expect(changed.screen_token).not.toBe(first.token);
 
     // Without an id: the caller's own terminal.
     const own = await read(a.client);
@@ -80,13 +78,9 @@ describe('Messages (composed server, mock-claude in a PTY)', () => {
   it('types text as a paste tagged with the sender, then Enter on its own; submit: false leaves Enter out', async () => {
     const a = await launch();
     const b = await launch();
-    const { token } = await settled(a.client, b.id);
+    await settled(a.client, b.id);
 
-    const results = await sendMessage(a.client, {
-      to: [b.id],
-      text: 'hello\nworld',
-      screen_tokens: { [b.id]: token },
-    });
+    const results = await sendMessage(a.client, { to: [b.id], text: 'hello\nworld' });
     expect(results).toEqual([{ agent_id: b.id, delivered: true }]);
     await waitFor(() => typed(b).length >= 2, 'the text and its Enter');
     expect(typed(b)).toEqual([
@@ -94,16 +88,7 @@ describe('Messages (composed server, mock-claude in a PTY)', () => {
       '\r',
     ]);
 
-    const next = await waitFor(async () => {
-      const now = await read(a.client, b.id);
-      return now.screen.includes('typed "\\r"') ? now : null;
-    }, 'the echo');
-    const unsent = await sendMessage(a.client, {
-      to: [b.id],
-      text: 'draft',
-      submit: false,
-      screen_tokens: { [b.id]: next.screen_token },
-    });
+    const unsent = await sendMessage(a.client, { to: [b.id], text: 'draft', submit: false });
     expect(unsent[0].delivered).toBe(true);
     await waitFor(() => typed(b).length >= 3, 'the draft');
     await new Promise((r) => setTimeout(r, 400));
@@ -115,7 +100,7 @@ describe('Messages (composed server, mock-claude in a PTY)', () => {
   it('presses each named key as its bytes, bare and one write per key', async () => {
     const a = await launch();
     const b = await launch();
-    const { token } = await settled(a.client, b.id);
+    await settled(a.client, b.id);
     const keys = [
       'enter',
       'escape',
@@ -129,11 +114,7 @@ describe('Messages (composed server, mock-claude in a PTY)', () => {
     ];
     keys.push(...'0123456789'.split(''));
 
-    const results = await sendMessage(a.client, {
-      to: [b.id],
-      keys,
-      screen_tokens: { [b.id]: token },
-    });
+    const results = await sendMessage(a.client, { to: [b.id], keys });
     expect(results).toEqual([{ agent_id: b.id, delivered: true }]);
     await waitFor(() => typed(b).length >= keys.length, 'every key');
     expect(typed(b)).toEqual([
@@ -150,78 +131,57 @@ describe('Messages (composed server, mock-claude in a PTY)', () => {
     ]);
   });
 
-  it('refuses a stale or missing token with the current screen, and types nothing', async () => {
+  it('types text into an agent mid-turn, and presses keys there too: no token, whatever its screen', async () => {
     const a = await launch();
     const b = await launch();
-    const { token: stale } = await settled(a.client, b.id);
+    await settled(a.client, b.id);
+    h.store.setAgentStatus(b.id, { active: true });
+    // Its screen changes under the sender: nothing to check it against any more.
     h.ptyManager.get(b.id)!.write('z');
-    await waitFor(
-      async () => (await read(a.client, b.id)).screen.includes('typed "z"'),
-      'the change',
-    );
+    await waitFor(() => typed(b).length > 0, 'the keystroke');
 
-    const [refused] = await sendMessage(a.client, {
-      to: [b.id],
-      text: 'too late',
-      screen_tokens: { [b.id]: stale },
-    });
-    expect(refused).toMatchObject({ agent_id: b.id, delivered: false });
-    expect(String(refused.reason)).toMatch(/changed since you read it/);
-    expect(String(refused.screen)).toContain('typed "z"');
-    expect(refused.screen_token).not.toBe(stale);
+    const [text] = await sendMessage(a.client, { to: [b.id], text: 'when you are done' });
+    expect(text).toEqual({ agent_id: b.id, delivered: true });
+    await waitFor(() => typed(b).length >= 3, 'the paste and its Enter');
+    expect(typed(b).slice(1)).toEqual([
+      `${ESC}[200~[From ${characterName(a.id)}, agent ${a.id}] when you are done${ESC}[201~`,
+      '\r',
+    ]);
 
-    const [missing] = await sendMessage(a.client, { to: [b.id], text: 'blind', screen_tokens: {} });
-    expect(missing).toMatchObject({ delivered: false, screen_token: refused.screen_token });
-    expect(String(missing.reason)).toMatch(/No screen token/);
-
-    await new Promise((r) => setTimeout(r, 400));
-    expect(typed(b)).toEqual(['z']);
-
-    // The token the refusal gave works.
-    const [ok] = await sendMessage(a.client, {
-      to: [b.id],
-      text: 'now',
-      screen_tokens: { [b.id]: refused.screen_token },
-    });
-    expect(ok.delivered).toBe(true);
+    const [keys] = await sendMessage(a.client, { to: [b.id], keys: ['escape'] });
+    expect(keys).toEqual({ agent_id: b.id, delivered: true });
+    await waitFor(() => typed(b).length >= 4, 'the key');
+    expect(typed(b)[3]).toBe(ESC);
   });
 
   it('messages several agents, each checked and reported on its own', async () => {
     const a = await launch();
     const b = await launch();
     const c = await launch();
-    const { token: bToken } = await settled(a.client, b.id);
+    await settled(a.client, b.id);
     await settled(a.client, c.id);
 
-    const results = await sendMessage(a.client, {
-      to: [b.id, c.id],
-      text: 'team brief',
-      screen_tokens: { [b.id]: bToken, [c.id]: '0000000000000000' },
-    });
-    expect(results).toHaveLength(2);
+    const results = await sendMessage(a.client, { to: [b.id, c.id, 4242], text: 'team brief' });
+    expect(results).toHaveLength(3);
     expect(results[0]).toEqual({ agent_id: b.id, delivered: true });
-    expect(results[1]).toMatchObject({ agent_id: c.id, delivered: false });
+    expect(results[1]).toEqual({ agent_id: c.id, delivered: true });
+    expect(results[2]).toMatchObject({ agent_id: 4242, delivered: false });
     await waitFor(() => typed(b).length >= 2, 'b gets it');
-    await new Promise((r) => setTimeout(r, 300));
-    expect(typed(c)).toEqual([]);
+    await waitFor(() => typed(c).length >= 2, 'c gets it');
   });
 
   it('refuses a gist over 80 characters, both or neither of text/keys, and messaging yourself', async () => {
     const a = await launch();
     const b = await launch();
-    const { token } = await settled(a.client, b.id);
-    const base = { to: [b.id], text: 'hi', screen_tokens: { [b.id]: token } };
+    await settled(a.client, b.id);
+    const base = { to: [b.id], text: 'hi' };
 
     const long = await call(a.client, 'send_message', { ...base, gist: 'x'.repeat(81) });
     expect(long.isError).toBe(true);
     expect(long.text).toMatch(/gist/);
     const both = await call(a.client, 'send_message', { ...base, gist: 'g', keys: ['enter'] });
     expect(both.isError).toBe(true);
-    const neither = await call(a.client, 'send_message', {
-      to: [b.id],
-      gist: 'g',
-      screen_tokens: {},
-    });
+    const neither = await call(a.client, 'send_message', { to: [b.id], gist: 'g' });
     expect(neither.isError).toBe(true);
     await new Promise((r) => setTimeout(r, 300));
     expect(typed(b)).toEqual([]);
@@ -229,12 +189,7 @@ describe('Messages (composed server, mock-claude in a PTY)', () => {
     const exactly80 = await sendMessage(a.client, { ...base, gist: 'x'.repeat(80) });
     expect(exactly80[0].delivered).toBe(true);
 
-    const mine = await read(a.client);
-    const [self] = await sendMessage(a.client, {
-      to: [a.id],
-      text: 'me',
-      screen_tokens: { [a.id]: mine.screen_token },
-    });
+    const [self] = await sendMessage(a.client, { to: [a.id], text: 'me' });
     expect(self).toMatchObject({ delivered: false });
     expect(String(self.reason)).toMatch(/yourself/);
   });
@@ -259,11 +214,7 @@ describe('Messages (composed server, mock-claude in a PTY)', () => {
     expect(reply.value!.screen).toBeUndefined();
     expect(String(reply.value!.no_screen)).toMatch(/adopted/);
 
-    const [refused] = await sendMessage(a.client, {
-      to: [adoptedId],
-      keys: ['enter'],
-      screen_tokens: {},
-    });
+    const [refused] = await sendMessage(a.client, { to: [adoptedId], keys: ['enter'] });
     expect(refused).toMatchObject({ agent_id: adoptedId, delivered: false });
     expect(String(refused.reason)).toMatch(/adopted/);
 
@@ -281,11 +232,7 @@ describe('Messages (composed server, mock-claude in a PTY)', () => {
     );
     const headless = await call(a.client, 'read_agent_terminal', { agent_id: headlessId });
     expect(String(headless.value!.no_screen)).toMatch(/headless/);
-    const [noTerminal] = await sendMessage(a.client, {
-      to: [headlessId],
-      text: 'hi',
-      screen_tokens: {},
-    });
+    const [noTerminal] = await sendMessage(a.client, { to: [headlessId], text: 'hi' });
     expect(noTerminal).toMatchObject({ agent_id: headlessId, delivered: false });
     expect(String(noTerminal.reason)).toMatch(/headless/);
 
@@ -296,16 +243,11 @@ describe('Messages (composed server, mock-claude in a PTY)', () => {
   it('the Agents group at read-only: reading works, messaging is refused', async () => {
     const a = await launch();
     const b = await launch();
-    const { token } = await settled(a.client, b.id);
+    await settled(a.client, b.id);
     // As Settings writes it: read per request.
     updateOfficeMcpTools((current) => withLevels(current, ['agents'], 'readOnly', OFFICE_TOOLS));
-    expect((await read(a.client, b.id)).screen_token).toBe(token);
-    const refused = await call(a.client, 'send_message', {
-      to: [b.id],
-      text: 'hi',
-      gist: 'g',
-      screen_tokens: { [b.id]: token },
-    });
+    expect((await read(a.client, b.id)).screen).toContain('[mock-claude]');
+    const refused = await call(a.client, 'send_message', { to: [b.id], text: 'hi', gist: 'g' });
     expect(refused.isError).toBe(true);
     expect(refused.text).toMatch(/send_message is turned off/);
   });

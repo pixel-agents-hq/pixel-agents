@@ -607,13 +607,17 @@ components:
 
     AgentMessageShow:
       description: |
-        Agent `fromId` messaged the agents `toIds` (delivered, in order)
-        through the Pixel Office MCP, saying `gist` (one line, at most 80
-        characters). Each office shows it: the sender's character walks to
-        a tile beside each recipient's character in turn, faces it with the
-        gist in its speech bubble, then goes back to its desk. Only offices
-        open at the time show it — it is not part of the connect snapshot —
-        and delivery never waits for it.
+        Agent `fromId` messaged the agents `toIds` (in order): through the
+        Pixel Office MCP (delivered), or with its CLI's own session messaging
+        (seen in its transcript). `gist` is one line of at most 80 characters
+        (an MCP Message's own; a native one's summary, else the start of its
+        text); `text` the words sent, cut to at most 600 characters (absent
+        for keys). Each office shows it: the sender's character walks to a
+        tile beside each recipient's character in turn and faces it, then
+        goes back to its desk, while a dialog at the office's foot shows the
+        sender, the recipients and the words. Only offices open at the time
+        show it — it is not part of the connect snapshot — and delivery never
+        waits for it.
       type: object
       additionalProperties: false
       required: [type, fromId, toIds, gist]
@@ -627,6 +631,8 @@ components:
           items:
             type: integer
         gist:
+          type: string
+        text:
           type: string
 
     TilePosition:

@@ -289,6 +289,10 @@ function buildContext(homeDir, scenario, sessionId, cwd, mcpConfigPath) {
   const self = ensureSessionContextWithTranscript(homeDir, sessionId, cwd);
   const context = {
     mcpConfigPath,
+    // This mock's own process and home: a scenario writing a record only a
+    // live CLI keeps (~/.claude/sessions/<pid>.json) names itself by them.
+    pid: process.pid,
+    home: homeDir,
     // Results of callOfficeMcp actions, by their saveAs name.
     mcp: {},
     sessionId: self.sessionId,

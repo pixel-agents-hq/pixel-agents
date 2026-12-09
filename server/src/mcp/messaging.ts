@@ -4,24 +4,25 @@
  * type, then submit — with the surface's DeliveryGuard deciding what may be
  * typed and whether the Enter may follow:
  *
- * - `screenTokenGuard` (standalone, whose screens can be read): the sender
- *   read the recipient's screen and gives its token; a screen that changed
- *   since refuses the Message with the new one. Text or keys.
- * - `turnGuard` (VS Code, whose terminals can be typed into, not read): no
- *   token to give, so only text, only into an agent that is done or active —
- *   one with a permission prompt or a question open would take the text as
- *   its answer — and the Enter held back if a prompt opened while it landed.
+ * - `terminalGuard` (standalone, whose terminals the office runs): text or
+ *   keys, whatever the recipient is doing. Text typed into an agent mid-turn
+ *   waits in its input (Claude Code queues it for the turn's end); keys answer
+ *   whatever its screen shows, a question or a menu.
+ * - `turnGuard` (VS Code, whose terminals can be typed into, not read): only
+ *   text, only into an agent that is done or active — one with a permission
+ *   prompt or a question open would take the text as its answer, unseen — and
+ *   the Enter held back if a prompt opened while it landed.
  *
- * Text the office does not type is handed back to its sender with a route
- * (`sessionRoutes`): the CLI's own session messaging, which only a session
- * can send through. That is text for an agent that is mid-turn under a guard
- * that cannot check a busy screen, and text for an agent with no terminal of
- * this office.
+ * Text for an agent with no terminal of this office is handed back to its
+ * sender with a route (`sessionRoutes`): the CLI's own session messaging,
+ * which only a session can send through. The office shows that one when the
+ * sender sends it (messageShow.ts).
  */
 
 import type { HookProvider } from '../../../core/src/provider.js';
 import type { AgentStateStore } from '../agentStateStore.js';
 import { MESSAGE_SUBMIT_DELAY_MS } from '../constants.js';
+import { broadcastMessageShow } from '../messageShow.js';
 import { pause } from '../pause.js';
 import {
   type AgentTerminals,
@@ -33,10 +34,8 @@ import type { AgentState } from '../types.js';
 import { agentLabel, messageTag } from './agentLabel.js';
 import { sessionAddresses, sessionNameOf, statusOf } from './agentsView.js';
 import type {
-  AgentScreen,
   MessageContent,
   MessageDelivery,
-  MessageRecipient,
   Messaging,
   SessionRoute,
 } from './officeOperations.js';
@@ -44,46 +43,25 @@ import { noAgentReason } from './officeOperations.js';
 
 /** How a surface checks a Message before it is typed, and again before its Enter. */
 export interface DeliveryGuard {
-  /** Whether text can be checked against an agent that is mid-turn. A screen
-   *  token cannot: a busy screen redraws its timer every second, so the token
-   *  its sender read never matches. */
-  readonly checksBusyText: boolean;
-  /** Before anything is typed: the modes to type with, or why not (with the
-   *  recipient's screen, when it changed). */
+  /** Before anything is typed: the modes to type with, or why not. */
   check(
-    to: MessageRecipient,
+    id: number,
     content: MessageContent,
-  ): Promise<{ ok: true; modes: InputModes } | { ok: false; reason: string; screen?: AgentScreen }>;
+  ): Promise<{ ok: true; modes: InputModes } | { ok: false; reason: string }>;
   /** Just before the Enter that submits typed text: why not now, or null. */
   beforeSubmit(id: number): string | null;
 }
 
-/** The guard of a surface whose screens can be read: the sender's screen token. */
-export function screenTokenGuard(terminals: AgentTerminals): DeliveryGuard {
+/** The guard of a surface that runs its agents' terminals: anything goes, in
+ *  the modes the terminal's TUI has switched on. */
+export function terminalGuard(terminals: AgentTerminals): DeliveryGuard {
   return {
-    checksBusyText: false,
-    async check(to) {
-      const { id } = to;
+    async check(id) {
       const read = await terminals.screen(id);
       if (!read) {
         return {
           ok: false,
           reason: `Agent ${id}'s terminal is gone: it may have just exited. Check list_agents and try again.`,
-        };
-      }
-      const screen = { text: read.text, token: read.token };
-      if (to.screenToken === undefined) {
-        return {
-          ok: false,
-          reason: `No screen token for agent ${id}: read its screen (this one, or read_agent_terminal) and send again with its token.`,
-          screen,
-        };
-      }
-      if (to.screenToken !== read.token) {
-        return {
-          ok: false,
-          reason: `Agent ${id}'s screen changed since you read it: here is the new one. Send again with its token if the message still fits.`,
-          screen,
         };
       }
       return { ok: true, modes: read };
@@ -109,10 +87,7 @@ export function turnGuard(
   }
 
   return {
-    // No screen to match: text typed into an agent that is mid-turn waits in
-    // its input for the turn's end.
-    checksBusyText: true,
-    async check({ id }, content) {
+    async check(id, content) {
       const agent = store.get(id);
       if (!agent) return { ok: false, reason: noAgentReason(id) };
       if (!('text' in content)) {
@@ -157,7 +132,7 @@ function noTerminalFact(agent: AgentState): string {
 
 /** What a surface that can't read its terminals says instead of a screen. */
 function unreadableReason(id: number): string {
-  return `This office can't read agent ${id}'s terminal (VS Code terminals can't be read): its status only. send_message types text to it, no screen token needed, while it is done or active; keys are refused.`;
+  return `This office can't read agent ${id}'s terminal (VS Code terminals can't be read): its status only. send_message types text to it while it is done or active; keys are refused.`;
 }
 
 /** The route by which agent `from` can itself send text to agent `to`, or null. */
@@ -193,7 +168,7 @@ export function sessionRoutes(
 /** How a sender is told to send its text itself. The address and the tag stay
  *  in their own fields of the result: names are never part of this sentence. */
 function routeAdvice(route: SessionRoute): string {
-  return `Send your text with your own ${route.tool} tool, to this result's \`session_name\`, starting it with its \`message_tag\`. ${route.note} The office has shown your walk-over.`;
+  return `Send your text with your own ${route.tool} tool, to this result's \`session_name\`, starting it with its \`message_tag\`. ${route.note} The office shows it as you send it.`;
 }
 
 export function createMessaging(
@@ -217,23 +192,10 @@ export function createMessaging(
 
   async function deliver(
     from: number,
-    to: MessageRecipient,
+    id: number,
     content: MessageContent,
   ): Promise<MessageDelivery> {
-    const { id } = to;
-    const refused = (reason: string, screen?: AgentScreen): MessageDelivery => ({
-      id,
-      delivered: false,
-      reason,
-      ...(screen ? { screen } : {}),
-    });
-    /** Not typed: its sender sends the text itself, by the CLI's session messaging. */
-    const handedBack = (why: string, route: SessionRoute): MessageDelivery => ({
-      id,
-      delivered: false,
-      reason: `${why} ${routeAdvice(route)}`,
-      sendWith: route,
-    });
+    const refused = (reason: string): MessageDelivery => ({ id, delivered: false, reason });
     const agent = store.get(id);
     if (!agent) return refused(noAgentReason(id));
     if (id === from) {
@@ -241,32 +203,20 @@ export function createMessaging(
         'You cannot message yourself: your own terminal is where your turn is running.',
       );
     }
-    const isText = 'text' in content;
     if (!terminals.has(id)) {
-      const route = isText ? routes(from, id) : null;
-      return route ? handedBack(noTerminalFact(agent), route) : refused(noTerminalReason(agent));
-    }
-    if (isText && !guard.checksBusyText && statusOf(agent) === 'active') {
-      const route = routes(from, id);
-      if (route) {
-        return handedBack(
-          `Agent ${id} is mid-turn: its screen changes every second, so text can't be checked against it and isn't typed.`,
-          route,
-        );
-      }
+      // Not typed: its sender sends the text itself, by the CLI's session messaging.
+      const route = 'text' in content ? routes(from, id) : null;
+      if (!route) return refused(noTerminalReason(agent));
+      return {
+        id,
+        delivered: false,
+        reason: `${noTerminalFact(agent)} ${routeAdvice(route)}`,
+        sendWith: route,
+      };
     }
     return oneAtATime(id, async () => {
-      const checked = await guard.check(to, content);
-      if (!checked.ok) {
-        // No route to hand the text back by: say why a token will rarely hold.
-        const busy = isText && !guard.checksBusyText && statusOf(agent) === 'active';
-        return refused(
-          busy
-            ? `${checked.reason} Agent ${id} is mid-turn, so its screen keeps changing: a token rarely holds until list_agents shows it done.`
-            : checked.reason,
-          checked.screen,
-        );
-      }
+      const checked = await guard.check(id, content);
+      if (!checked.ok) return refused(checked.reason);
       const write = (bytes: string) => terminals.write(id, bytes);
       const typed = async (input: Parameters<typeof typeInto>[1]): Promise<string | null> => {
         try {
@@ -305,19 +255,11 @@ export function createMessaging(
       if (!terminals.has(id)) return { status, screen: null, noScreen: noTerminalReason(agent) };
       const screen = await terminals.screen(id);
       if (!screen) return { status, screen: null, noScreen: unreadableReason(id) };
-      return { status, screen: { text: screen.text, token: screen.token } };
+      return { status, screen: screen.text };
     },
 
-    sendMessage: ({ from, to, content }) =>
-      Promise.all(to.map((recipient) => deliver(from, recipient, content))),
+    sendMessage: ({ from, to, content }) => Promise.all(to.map((id) => deliver(from, id, content))),
 
-    // The Message show: every open office walks the sender's character to
-    // each recipient and shows the gist. Fire-and-forget, after delivery; the
-    // offices resolve the tiles (they know where the characters stand), and
-    // nothing is kept for later offices: a show is of the moment.
-    showMessage({ fromId, toIds, gist }) {
-      if (toIds.length === 0) return;
-      store.broadcast({ type: 'agentMessageShow', fromId, toIds: [...toIds], gist });
-    },
+    showMessage: (show) => broadcastMessageShow(store, show),
   };
 }

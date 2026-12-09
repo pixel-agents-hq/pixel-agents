@@ -412,8 +412,10 @@ export const OFFICE_MCP_MAX_BODY_SIZE = 1_048_576; // 1MB
 export const OFFICE_MCP_TOKEN_BYTES = 32;
 
 // ── Messages (read_agent_terminal / send_message) ───────────
-/** A Message's gist (shown in the sender's speech bubble) is at most this long. */
+/** A Message's gist (shown for keys, and wherever its words can't be) is at most this long. */
 export const MESSAGE_GIST_MAX_LENGTH = 80;
+/** The words of a Message an office is shown are cut to this many characters. */
+export const MESSAGE_SHOW_TEXT_MAX_LENGTH = 600;
 /** Wait between a Message's text and the Enter that submits it. Claude Code's
  *  TUI takes an Enter arriving with (or right on the heels of) a paste as
  *  part of it — a newline in the input box, not a submit — so the Enter goes

@@ -97,6 +97,10 @@ export interface VisitStop {
   say?: string;
   /** Working there (a Buildout's builder): typing, standing, while arrived. */
   work?: boolean;
+  /** Called once the character stands there (a Message show: its dialog opens). */
+  onArrive?: () => void;
+  /** Stay on after the linger while this holds (a Message show: while its dialog shows). */
+  holdWhile?: () => boolean;
 }
 
 /** What a character does once its visit's last stop is over: wander as usual,

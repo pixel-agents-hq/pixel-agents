@@ -303,6 +303,7 @@ export interface AgentMessageShow {
   fromId: number;
   toIds: number[];
   gist: string;
+  text?: string;
 }
 
 export interface LayoutPictureRequest {

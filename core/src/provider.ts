@@ -437,6 +437,16 @@ export interface HookProvider {
      *  takes it, by session id. Read afresh on each call; a session not in it
      *  is not running, or is run by a version without this messaging. */
     addresses(): ReadonlyMap<string, string>;
+    /** The session an address the tool was given reaches (any form the tool
+     *  takes: a session's name, its inbox), or null. Read afresh on each call. */
+    sessionOf(address: string): string | null;
+    /** A message a session sent with this CLI's own messaging, read off one of
+     *  its tool calls: the address it went to (`to`, as the tool took it),
+     *  its words and the sender's own summary of them. Null for any other call. */
+    sentMessage(
+      toolName: string,
+      input: Record<string, unknown>,
+    ): { to: string; text: string; summary?: string } | null;
   };
   /** How this CLI keeps a repo's git worktrees and files their sessions:
    *  the folder, the session dirs' naming, its lock and its symlink setting.

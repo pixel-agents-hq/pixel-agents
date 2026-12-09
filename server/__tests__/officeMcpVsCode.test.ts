@@ -328,14 +328,10 @@ describe('the Pixel Office MCP in a VS Code office (composed embedded server, fa
 
     turnEnds(b.id);
     await becomes(a.client, b.id, 'done');
-    expect(
-      await sendMessage(a.client, {
-        to: [b.id],
-        text: 'no enter',
-        submit: false,
-        screen_tokens: {},
-      }),
-    ).toEqual({ agent_id: b.id, delivered: true });
+    expect(await sendMessage(a.client, { to: [b.id], text: 'no enter', submit: false })).toEqual({
+      agent_id: b.id,
+      delivered: true,
+    });
     expect(typed.get(b.terminal)?.slice(2)).toEqual([
       `\x1b[200~[From ${characterName(a.id)}, agent ${a.id}] no enter\x1b[201~`,
     ]);
@@ -669,10 +665,7 @@ describe('turnGuard: a CLI that declares no terminal input modes', () => {
         }),
       );
       store.setAgentStatus(1, { active: false, awaitingInput: false });
-      const verdict = await turnGuard(store, {}).check(
-        { id: 1, screenToken: undefined },
-        { text: 'hello', submit: true },
-      );
+      const verdict = await turnGuard(store, {}).check(1, { text: 'hello', submit: true });
       expect(verdict).toEqual({ ok: true, modes: PLAIN_INPUT_MODES });
     } finally {
       store.dispose();

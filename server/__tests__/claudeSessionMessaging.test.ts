@@ -10,7 +10,11 @@ import * as path from 'path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { claudeProvider } from '../src/providers/hook/claude/claude.js';
-import { sessionAddresses } from '../src/providers/hook/claude/sessionMessaging.js';
+import {
+  sentMessage,
+  sessionAddresses,
+  sessionOfAddress,
+} from '../src/providers/hook/claude/sessionMessaging.js';
 import { removeTempDir } from './helpers/removeTempDir.js';
 
 /** A pid no process has: far past any real one. */
@@ -102,5 +106,112 @@ describe("Claude session messaging: a running session's address", () => {
       JSON.stringify({ ...live, sessionId: 'session-a', name: 'home-1' }),
     );
     expect([...messaging.addresses()]).toEqual([['session-a', 'home-1']]);
+    expect(messaging.sessionOf('home-1')).toBe('session-a');
+    expect(messaging.sessionOf(`uds:${live.messagingSocketPath}`)).toBe('session-a');
+  });
+});
+
+describe('Claude session messaging: the session an address reaches', () => {
+  let dir: string;
+
+  beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pxl-session-records-'));
+  });
+  afterEach(() => {
+    removeTempDir(dir);
+  });
+
+  function record(pid: number, fields: Record<string, unknown>): void {
+    fs.writeFileSync(path.join(dir, `${String(pid)}.json`), JSON.stringify({ pid, ...fields }));
+  }
+
+  it('is the session of the live record by that name, or by that socket after `uds:`', () => {
+    record(process.pid, {
+      sessionId: 'session-a',
+      name: 'office-ab',
+      messagingSocketPath: '/tmp/cc-socks/a.sock',
+      updatedAt: 1,
+    });
+    record(process.ppid, {
+      sessionId: 'session-b',
+      name: 'office-cd',
+      messagingSocketPath: '/tmp/cc-socks/b.sock',
+      updatedAt: 1,
+    });
+    expect(sessionOfAddress('office-ab', dir)).toBe('session-a');
+    expect(sessionOfAddress('office-cd', dir)).toBe('session-b');
+    expect(sessionOfAddress('uds:/tmp/cc-socks/b.sock', dir)).toBe('session-b');
+    // A socket path alone is not a name; an unknown name or socket reaches nothing.
+    expect(sessionOfAddress('/tmp/cc-socks/b.sock', dir)).toBeNull();
+    expect(sessionOfAddress('uds:/tmp/cc-socks/c.sock', dir)).toBeNull();
+    expect(sessionOfAddress('office-ef', dir)).toBeNull();
+    // `uds:` names the socket, never a session called that.
+    expect(sessionOfAddress('uds:office-ab', dir)).toBeNull();
+  });
+
+  it('where two live records answer, the one updated last; a dead CLI or no inbox answers none', () => {
+    const socket = '/tmp/cc-socks/shared.sock';
+    record(process.pid, {
+      sessionId: 'older',
+      name: 'n',
+      messagingSocketPath: socket,
+      updatedAt: 10,
+    });
+    record(process.ppid, {
+      sessionId: 'newer',
+      name: 'n',
+      messagingSocketPath: socket,
+      updatedAt: 20,
+    });
+    expect(sessionOfAddress('n', dir)).toBe('newer');
+    expect(sessionOfAddress(`uds:${socket}`, dir)).toBe('newer');
+
+    record(DEAD_PID, {
+      sessionId: 'gone',
+      name: 'gone-1',
+      messagingSocketPath: '/g',
+      updatedAt: 1,
+    });
+    expect(sessionOfAddress('gone-1', dir)).toBeNull();
+    expect(sessionOfAddress('uds:/g', dir)).toBeNull();
+
+    fs.rmSync(path.join(dir, `${String(process.ppid)}.json`));
+    record(process.pid, { sessionId: 'old', name: 'old-1' });
+    expect(sessionOfAddress('old-1', dir)).toBeNull();
+    expect(sessionOfAddress('n', path.join(dir, 'missing'))).toBeNull();
+  });
+});
+
+describe('Claude session messaging: a message read off a SendMessage call', () => {
+  it('takes `to` and `message`, with the summary when there is one', () => {
+    expect(sentMessage('SendMessage', { to: 'office-ab', message: 'hi\nthere' })).toEqual({
+      to: 'office-ab',
+      text: 'hi\nthere',
+    });
+    expect(
+      sentMessage('SendMessage', { to: 'reviewer', message: 'look', summary: 'Look at it' }),
+    ).toEqual({ to: 'reviewer', text: 'look', summary: 'Look at it' });
+    // A blank summary is none.
+    expect(sentMessage('SendMessage', { to: 'r', message: 'look', summary: '  ' })).toEqual({
+      to: 'r',
+      text: 'look',
+    });
+  });
+
+  it('takes the older `recipient` and `content`', () => {
+    expect(sentMessage('SendMessage', { recipient: 'team-lead', content: 'done' })).toEqual({
+      to: 'team-lead',
+      text: 'done',
+    });
+  });
+
+  it('is null for another tool, no address, no words, or a structured message', () => {
+    expect(sentMessage('Bash', { to: 'x', message: 'hi' })).toBeNull();
+    expect(sentMessage('SendMessage', { message: 'hi' })).toBeNull();
+    expect(sentMessage('SendMessage', { to: '', message: 'hi' })).toBeNull();
+    expect(sentMessage('SendMessage', { to: 'x', message: '   ' })).toBeNull();
+    expect(
+      sentMessage('SendMessage', { to: 'x', message: { type: 'shutdown_request' } }),
+    ).toBeNull();
   });
 });

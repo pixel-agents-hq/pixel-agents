@@ -1004,10 +1004,17 @@ export const BUILDOUT_STEP_SEC = 0.12;
 export const BUILDOUT_WORK_TAIL_SEC = 1;
 
 // ── Message show ────────────────────────────────────────────
-/** How long a sender stands by each recipient with the gist in its bubble
- *  (also how long the gist shows in place, without the walk). */
+/** How long a sender stands by each recipient it walked to with a Message. */
 export const MESSAGE_SHOW_LINGER_MS = 4000;
-/** The gist bubble's widest (CSS px): longer gists wrap. */
-export const MESSAGE_BUBBLE_MAX_WIDTH_PX = 220;
-/** The gist's text size (CSS px). */
-export const MESSAGE_BUBBLE_FONT_SIZE_PX = 20;
+/** A Message's dialog opens as its sender reaches the recipient, or after
+ *  this long if it never does (its walk cut short). */
+export const MESSAGE_DIALOG_ARRIVE_TIMEOUT_MS = 15000;
+/** How long a Message's dialog stays (MessageDialogs), unless pressed away. */
+export const MESSAGE_DIALOG_LINGER_MS = 8000;
+/** How long a Message's dialog stays after the pointer leaves it, its time
+ *  being up: hovering holds it. */
+export const MESSAGE_DIALOG_HOVER_GRACE_MS = 1000;
+/** Message dialogs shown at once; a newer one pushes the oldest out. */
+export const MESSAGE_DIALOG_MAX_SHOWN = 3;
+/** A Message's words type out in at most this long, however many there are. */
+export const MESSAGE_DIALOG_TYPE_MAX_MS = 1200;

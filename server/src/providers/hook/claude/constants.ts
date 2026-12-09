@@ -108,6 +108,9 @@ export const CLAUDE_SESSION_RECORDS_DIR = 'sessions';
 /** The tool a Claude Code session messages another running session with. */
 export const CLAUDE_SEND_MESSAGE_TOOL = 'SendMessage';
 
+/** How SendMessage's address names a session by its inbox socket. */
+export const CLAUDE_SOCKET_ADDRESS_PREFIX = 'uds:';
+
 /** What a sender should know of a message sent with it (the tool's own terms). */
 export const CLAUDE_SEND_MESSAGE_NOTE =
   "It is left in that session's inbox and read at its next tool round; a session running in " +

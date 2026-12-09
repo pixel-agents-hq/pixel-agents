@@ -3,8 +3,8 @@
  * composed standalone server, mock-claude in real PTYs, as in
  * officeMcpMessaging.test.ts): list_agents names each agent's session as its
  * CLI's own session messaging addresses it, and send_message hands text for
- * an agent that is mid-turn, or one with no terminal of this office, back to
- * its sender with that address instead of typing it. The CLI's session records
+ * an agent with no terminal of this office back to its sender with that
+ * address; one with a terminal is typed into, mid-turn or not. The CLI's session records
  * are written here as Claude Code writes them (`~/.claude/sessions/<pid>.json`).
  */
 
@@ -62,7 +62,7 @@ describe('Session messaging (composed server, mock-claude in a PTY)', () => {
     expect(agents.find((agent) => agent.id === a.id)!.session_name).toBeNull();
   });
 
-  it('text for an agent that is mid-turn is handed back with its session name, typed nowhere, and shown', async () => {
+  it('an agent with a terminal is typed into even mid-turn and with a session name, and shown with the text', async () => {
     const a = await launch();
     const b = await launch();
     await settled(a.client, b.id);
@@ -70,158 +70,91 @@ describe('Session messaging (composed server, mock-claude in a PTY)', () => {
     recorded(b, 'workspace-b1');
     midTurn(b);
 
-    // No screen token: a busy screen never keeps one.
     const [result] = await sendMessage(a.client, {
       to: [b.id],
       text: 'the build is red',
       gist: 'Build is red',
-      screen_tokens: {},
     });
-    expect(result).toMatchObject({
-      agent_id: b.id,
-      delivered: false,
-      send_with: 'SendMessage',
-      session_name: 'workspace-b1',
-      message_tag: `[From ${characterName(a.id)}, agent ${a.id}] `,
-    });
-    expect(String(result.reason)).toMatch(/mid-turn/);
-    // The address stays in its own field: the sentence names the tool, never a session.
-    expect(String(result.reason)).toContain("your own SendMessage tool, to this result's");
-    expect(String(result.reason)).not.toContain('workspace-b1');
-    expect(result.screen).toBeUndefined();
-
-    await waitFor(() => shows().length > 0, 'the show');
-    expect(shows()).toEqual([
-      { type: 'agentMessageShow', fromId: a.id, toIds: [b.id], gist: 'Build is red' },
-    ]);
-    await new Promise((r) => setTimeout(r, 400));
-    expect(typed(b)).toEqual([]);
-  });
-
-  it('an idle agent is typed into as before, and keys always go to the terminal', async () => {
-    const a = await launch();
-    const b = await launch();
-    recorded(a, 'workspace-a1');
-    recorded(b, 'workspace-b1');
-    const { token } = await settled(a.client, b.id);
-
-    idle(b);
-    const [typedIn] = await sendMessage(a.client, {
-      to: [b.id],
-      text: 'hello',
-      screen_tokens: { [b.id]: token },
-    });
-    expect(typedIn).toEqual({ agent_id: b.id, delivered: true });
+    expect(result).toEqual({ agent_id: b.id, delivered: true });
     await waitFor(() => typed(b).length >= 2, 'the paste and its Enter');
-
-    // Keys answer what is on the screen: mid-turn or not, they need its token.
-    midTurn(b);
-    const [keys] = await sendMessage(a.client, { to: [b.id], keys: ['escape'], screen_tokens: {} });
-    expect(keys).toMatchObject({ agent_id: b.id, delivered: false });
-    expect(String(keys.reason)).toMatch(/No screen token/);
-    expect(keys.send_with).toBeUndefined();
-  });
-
-  it('with no session name on either side, a mid-turn agent is checked by its screen token as before', async () => {
-    const a = await launch();
-    const b = await launch();
-    const c = await launch();
-    await settled(a.client, b.id);
-    await settled(a.client, c.id);
-    // b has an inbox but its sender's CLI has no session messaging; c has none.
-    recorded(b, 'workspace-b1');
-    midTurn(b);
-    midTurn(c);
-
-    const results = await sendMessage(a.client, {
-      to: [b.id, c.id],
-      text: 'hi',
-      screen_tokens: {},
-    });
-    for (const result of results) {
-      expect(result).toMatchObject({ delivered: false });
-      expect(String(result.reason)).toMatch(/No screen token/);
-      // Told why a token will not hold, with the screen and token as before.
-      expect(String(result.reason)).toMatch(/mid-turn/);
-      expect(result.screen_token).toEqual(expect.any(String));
-      expect(result.send_with).toBeUndefined();
-    }
-    await new Promise((r) => setTimeout(r, 300));
-    expect(shows()).toEqual([]);
-  });
-
-  it('several recipients: typed, handed back and refused each on its own; the show visits the first two', async () => {
-    const a = await launch();
-    const b = await launch();
-    const c = await launch();
-    const d = await launch();
-    for (const [agent, name] of [
-      [a, 'workspace-a1'],
-      [b, 'workspace-b1'],
-      [c, 'workspace-c1'],
-      [d, 'workspace-d1'],
-    ] as const) {
-      recorded(agent, name);
-    }
-    const { token } = await settled(a.client, b.id);
-    await settled(a.client, c.id);
-    await settled(a.client, d.id);
-    idle(b);
-    midTurn(c);
-    idle(d);
-
-    const results = await sendMessage(a.client, {
-      to: [b.id, c.id, d.id],
-      text: 'stand-up in five',
-      gist: 'Stand-up in five',
-      screen_tokens: { [b.id]: token, [d.id]: '0000000000000000' },
-    });
-    expect(results[0]).toEqual({ agent_id: b.id, delivered: true });
-    expect(results[1]).toMatchObject({
-      agent_id: c.id,
-      delivered: false,
-      send_with: 'SendMessage',
-    });
-    expect(results[2]).toMatchObject({ agent_id: d.id, delivered: false });
-    expect(String(results[2].reason)).toMatch(/changed since you read it/);
-    expect(results[2].send_with).toBeUndefined();
 
     await waitFor(() => shows().length > 0, 'the show');
     expect(shows()).toEqual([
       {
         type: 'agentMessageShow',
         fromId: a.id,
-        toIds: [b.id, c.id],
-        gist: 'Stand-up in five',
+        toIds: [b.id],
+        gist: 'Build is red',
+        text: 'the build is red',
       },
     ]);
+
+    // Keys go to the terminal too, mid-turn or not, and are shown with their gist alone.
+    const [keys] = await sendMessage(a.client, {
+      to: [b.id],
+      keys: ['escape'],
+      gist: 'Stopped it',
+    });
+    expect(keys).toEqual({ agent_id: b.id, delivered: true });
+    await waitFor(() => shows().length > 1, 'the second show');
+    expect(shows()[1]).toEqual({
+      type: 'agentMessageShow',
+      fromId: a.id,
+      toIds: [b.id],
+      gist: 'Stopped it',
+    });
   });
 
-  it('only a mid-turn agent is handed back: one with a prompt open is checked by its token', async () => {
+  it('several recipients: typed, handed back and refused each on its own; only the typed one is shown', async () => {
     const a = await launch();
     const b = await launch();
-    const c = await launch();
     recorded(a, 'workspace-a1');
     recorded(b, 'workspace-b1');
-    recorded(c, 'workspace-c1');
     await settled(a.client, b.id);
-    await settled(a.client, c.id);
-    // b waits on its user; c shows a permission prompt over a running turn.
-    h.store.setAgentStatus(b.id, { active: false, awaitingInput: true });
-    midTurn(c);
-    h.store.get(c.id)!.permissionSent = true;
+    idle(b);
+    const base = { projectDir: h.workspace, jsonlFile: path.join(h.workspace, 'x.jsonl') };
+    // c: adopted, with an inbox; d: headless, with none.
+    h.store.set(
+      900,
+      createAgentState({ ...base, id: 900, sessionId: 'c-session', isExternal: true }),
+    );
+    h.store.set(
+      901,
+      createAgentState({ ...base, id: 901, sessionId: 'd-session', isExternal: false }),
+    );
+    sessionRecord(process.pid, 'c-session', 'workspace-c1');
 
     const results = await sendMessage(a.client, {
-      to: [b.id, c.id],
-      text: 'yes',
-      screen_tokens: {},
+      to: [b.id, 900, 901],
+      text: 'stand-up in five',
+      gist: 'Stand-up in five',
     });
-    for (const result of results) {
-      expect(result).toMatchObject({ delivered: false });
-      expect(String(result.reason)).toMatch(/No screen token/);
-      expect(String(result.reason)).not.toMatch(/mid-turn/);
-      expect(result.send_with).toBeUndefined();
-    }
+    expect(results[0]).toEqual({ agent_id: b.id, delivered: true });
+    expect(results[1]).toMatchObject({
+      agent_id: 900,
+      delivered: false,
+      send_with: 'SendMessage',
+      session_name: 'workspace-c1',
+      message_tag: `[From ${characterName(a.id)}, agent ${a.id}] `,
+    });
+    // The address stays in its own field: the sentence names the tool, never a session.
+    expect(String(results[1].reason)).toContain("your own SendMessage tool, to this result's");
+    expect(String(results[1].reason)).not.toContain('workspace-c1');
+    expect(results[2]).toMatchObject({ agent_id: 901, delivered: false });
+    expect(String(results[2].reason)).toMatch(/headless/);
+    expect(results[2].send_with).toBeUndefined();
+
+    await waitFor(() => shows().length > 0, 'the show');
+    await new Promise((r) => setTimeout(r, 200));
+    expect(shows()).toEqual([
+      {
+        type: 'agentMessageShow',
+        fromId: a.id,
+        toIds: [b.id],
+        gist: 'Stand-up in five',
+        text: 'stand-up in five',
+      },
+    ]);
   });
 
   it("a Teammate inside its Lead's session has no session name of its own; one with its own session does", async () => {
@@ -252,14 +185,14 @@ describe('Session messaging (composed server, mock-claude in a PTY)', () => {
     expect(nameOf(904)).toBeNull();
 
     // Text for the Teammate that shares the session goes to its Lead, as before.
-    const [inline] = await sendMessage(lead.client, { to: [901], text: 'hi', screen_tokens: {} });
+    const [inline] = await sendMessage(lead.client, { to: [901], text: 'hi' });
     expect(String(inline.reason)).toMatch(/message its lead/);
     expect(inline.send_with).toBeUndefined();
-    const [own] = await sendMessage(lead.client, { to: [903], text: 'hi', screen_tokens: {} });
+    const [own] = await sendMessage(lead.client, { to: [903], text: 'hi' });
     expect(own).toMatchObject({ send_with: 'SendMessage', session_name: 'workspace-mate' });
   });
 
-  it('an adopted agent with a session name: text is handed back, keys are refused', async () => {
+  it('an adopted agent with a session name: text is handed back and not shown, keys are refused', async () => {
     const a = await launch();
     recorded(a, 'workspace-a1');
     const adoptedId = 900;
@@ -275,11 +208,7 @@ describe('Session messaging (composed server, mock-claude in a PTY)', () => {
     );
     sessionRecord(process.pid, 'adopted-session', 'elsewhere-7');
 
-    const [text] = await sendMessage(a.client, {
-      to: [adoptedId],
-      text: 'hi',
-      screen_tokens: {},
-    });
+    const [text] = await sendMessage(a.client, { to: [adoptedId], text: 'hi' });
     expect(text).toMatchObject({
       agent_id: adoptedId,
       delivered: false,
@@ -287,12 +216,11 @@ describe('Session messaging (composed server, mock-claude in a PTY)', () => {
       session_name: 'elsewhere-7',
     });
     expect(String(text.reason)).toMatch(/adopted/);
+    // Shown only once its sender sends it (read off its transcript), never here.
+    await new Promise((r) => setTimeout(r, 300));
+    expect(shows()).toEqual([]);
 
-    const [keys] = await sendMessage(a.client, {
-      to: [adoptedId],
-      keys: ['enter'],
-      screen_tokens: {},
-    });
+    const [keys] = await sendMessage(a.client, { to: [adoptedId], keys: ['enter'] });
     expect(keys).toMatchObject({ agent_id: adoptedId, delivered: false });
     expect(String(keys.reason)).toMatch(/Leave the message to the user/);
     expect(keys.send_with).toBeUndefined();
@@ -301,11 +229,7 @@ describe('Session messaging (composed server, mock-claude in a PTY)', () => {
     fs.rmSync(
       path.join(h.home, '.claude', 'sessions', `${String(h.ptyManager.get(a.id)!.pid)}.json`),
     );
-    const [noTool] = await sendMessage(a.client, {
-      to: [adoptedId],
-      text: 'hi',
-      screen_tokens: {},
-    });
+    const [noTool] = await sendMessage(a.client, { to: [adoptedId], text: 'hi' });
     expect(String(noTool.reason)).toMatch(/Leave the message to the user/);
     expect(noTool.send_with).toBeUndefined();
   });

@@ -37,7 +37,7 @@ import { FileStateAdapter } from './fileStateAdapter.js';
 import { hostDirectory } from './hostDirectory.js';
 import { readLayoutFromFile, writeLayoutToFile } from './layoutPersistence.js';
 import { composeOfficeMcp, type OfficeMcpFeature } from './mcp/composeOfficeMcp.js';
-import { screenTokenGuard } from './mcp/messaging.js';
+import { terminalGuard } from './mcp/messaging.js';
 import type { OfficePlaceFacts } from './officeFacts.js';
 import {
   claudeProvider,
@@ -455,7 +455,7 @@ async function main(): Promise<void> {
         },
       },
       terminals,
-      deliveryGuard: screenTokenGuard(terminals),
+      deliveryGuard: terminalGuard(terminals),
       // launch_agent: the drawer's launch, as this host runs it.
       launch: (request, mcp) =>
         launchForOffice(
