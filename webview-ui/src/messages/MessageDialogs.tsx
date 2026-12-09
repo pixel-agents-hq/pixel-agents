@@ -76,10 +76,8 @@ function MessageDialogBox({ dialog }: { dialog: MessageDialog }) {
             @{t.name}{' '}
           </span>
         ))}
-        <span className={dialog.isGist ? 'message-dialog-gist' : undefined}>
-          {dialog.text.slice(0, letters)}
-          <span className="invisible">{dialog.text.slice(letters)}</span>
-        </span>
+        {dialog.text.slice(0, letters)}
+        <span className="invisible">{dialog.text.slice(letters)}</span>
       </p>
     </div>
   );

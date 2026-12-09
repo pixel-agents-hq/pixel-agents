@@ -902,10 +902,6 @@
   overflow-wrap: anywhere;
   color: var(--color-dialog-line);
 }
-/* Keys pressed: the sender's gist of them, set apart from words it wrote. */
-.message-dialog-gist {
-  opacity: 0.8;
-}
 /* A dialog box's shade behind its speaker's face and name (the Intro's
    greeter, a Message's sender), so the name reads over a busy office: darkest
    at the box's corner under the face, fading up and right (Pablo's design).

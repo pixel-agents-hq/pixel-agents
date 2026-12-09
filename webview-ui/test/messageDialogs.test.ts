@@ -31,7 +31,7 @@ import {
 } from '../src/messages/messageDialogs.js';
 
 const speaker = (id: number) => ({ id, palette: id, repeat: 0, name: `Agent ${id}` });
-const message = (text: string) => ({ from: speaker(1), to: [speaker(2)], text, isGist: false });
+const message = (text: string) => ({ from: speaker(1), to: [speaker(2)], text });
 const texts = () => messageDialogs().map((d) => d.text);
 /** The key of the dialog showing `text`. */
 const keyOf = (text: string) => messageDialogs().find((d) => d.text === text)!.key;

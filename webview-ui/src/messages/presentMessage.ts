@@ -15,10 +15,8 @@ import { messageDialogShown, type MessageSpeaker, showMessageDialog } from './me
 export interface PresentedMessage {
   fromId: number;
   toIds: readonly number[];
-  /** One line of it: said for keys, and where the words are absent. */
+  /** One line of it, all the dialog shows. */
   gist: string;
-  /** The words, when there are some. */
-  text?: string;
   /** Whether to open a dialog (false: the walk alone, e.g. a launch with no first message). */
   dialog?: boolean;
 }
@@ -55,12 +53,7 @@ export function presentMessage(
     const from = speaker(message.fromId);
     const to = message.toIds.map(speaker).filter((s): s is MessageSpeaker => s !== null);
     if (!from || to.length === 0) return;
-    key = showMessageDialog({
-      from,
-      to,
-      text: message.text ?? message.gist,
-      isGist: message.text === undefined,
-    });
+    key = showMessageDialog({ from, to, text: message.gist });
   };
   const walking = os.visits.showMessage(message.fromId, message.toIds, message.gist, {
     walk: !prefersReducedMotion(),

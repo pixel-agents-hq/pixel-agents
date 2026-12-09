@@ -62,7 +62,7 @@ describe('Session messaging (composed server, mock-claude in a PTY)', () => {
     expect(agents.find((agent) => agent.id === a.id)!.session_name).toBeNull();
   });
 
-  it('an agent with a terminal is typed into even mid-turn and with a session name, and shown with the text', async () => {
+  it('an agent with a terminal is typed into even mid-turn and with a session name, and shown with its gist', async () => {
     const a = await launch();
     const b = await launch();
     await settled(a.client, b.id);
@@ -85,7 +85,6 @@ describe('Session messaging (composed server, mock-claude in a PTY)', () => {
         fromId: a.id,
         toIds: [b.id],
         gist: 'Build is red',
-        text: 'the build is red',
       },
     ]);
 
@@ -152,7 +151,6 @@ describe('Session messaging (composed server, mock-claude in a PTY)', () => {
         fromId: a.id,
         toIds: [b.id],
         gist: 'Stand-up in five',
-        text: 'stand-up in five',
       },
     ]);
   });

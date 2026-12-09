@@ -30,10 +30,8 @@ export interface MessageDialog {
   key: number;
   from: MessageSpeaker;
   to: MessageSpeaker[];
-  /** The words sent, else (keys pressed) the sender's gist of them. */
+  /** The Message's gist: one short line. */
   text: string;
-  /** Whether the words are a gist (keys pressed), not the Message's own. */
-  isGist: boolean;
   shownAt: number;
   hovered: boolean;
   /** When the pointer last left it, or null. */
@@ -74,7 +72,7 @@ function set(next: MessageDialog[]): void {
 
 /** Show a Message (useExtensionMessages, on `agentMessageShow`). */
 export function showMessageDialog(
-  message: Pick<MessageDialog, 'from' | 'to' | 'text' | 'isGist'>,
+  message: Pick<MessageDialog, 'from' | 'to' | 'text'>,
   now: number = Date.now(),
 ): number {
   const shown = stillShown(dialogs, now);

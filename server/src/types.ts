@@ -62,9 +62,9 @@ export interface AgentState {
    *  its Directory, never a Teammate's name (`agentName`). */
   nickname?: string;
   /** The agent that launched this one through the Pixel Office MCP, and its
-   *  first message: told to the offices with its `agentCreated` only.
+   *  first message's gist: told to the offices with its `agentCreated` only.
    *  Transient, never persisted. */
-  launchedBy?: { id: number; text?: string };
+  launchedBy?: { id: number; gist?: string };
   /** The folder the session was last seen running in (a hook's cwd, a
    *  transcript's relocation record); how a move is noticed. Unknown until
    *  a signal says. Transient, never persisted. */

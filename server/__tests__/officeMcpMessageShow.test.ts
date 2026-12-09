@@ -3,7 +3,7 @@
  * from one agent to others (mock-claude in real PTYs, as in
  * officeMcpMessaging.test.ts) and what the open offices are told —
  * `agentMessageShow` with the sender, the recipients the message reached, the
- * gist and the words sent (text only), after delivery; never for a message that reached no one, and
+ * gist (never the words), after delivery; never for a message that reached no one, and
  * never replayed to an office that opens later.
  */
 
@@ -30,7 +30,7 @@ describe('Message show (composed server, mock-claude in a PTY)', () => {
     return h.received.filter((m) => m.type === 'agentMessageShow');
   }
 
-  it('a delivered message is shown to the open offices: sender, recipients in order, gist, text', async () => {
+  it('a delivered message is shown to the open offices: sender, recipients in order, the gist alone', async () => {
     const a = await launch();
     const b = await launch();
     const c = await launch();
@@ -50,7 +50,6 @@ describe('Message show (composed server, mock-claude in a PTY)', () => {
         fromId: a.id,
         toIds: [c.id, b.id],
         gist: 'Review the parser, please',
-        text: 'please review',
       },
     ]);
   });

@@ -12,7 +12,12 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { HookProvider } from '../../core/src/provider.js';
 import { createAgentState } from '../src/agentState.js';
 import { AgentStateStore } from '../src/agentStateStore.js';
-import { broadcastMessageShow, messageRecipients, showSessionMessage } from '../src/messageShow.js';
+import {
+  broadcastMessageShow,
+  gistOf,
+  messageRecipients,
+  showSessionMessage,
+} from '../src/messageShow.js';
 import { claudeProvider } from '../src/providers/hook/claude/claude.js';
 import { sentMessage } from '../src/providers/hook/claude/sessionMessaging.js';
 import { processTranscriptLine, setHookProvider } from '../src/transcriptParser.js';
@@ -74,14 +79,8 @@ describe('Message shows of session messages', () => {
     send(messaging, 1, { to: 'office-b', message: 'the build is red' });
     send(messaging, 1, { to: 'uds:/tmp/cc-socks/c.sock', message: 'and yours?' });
     expect(shows).toEqual([
-      {
-        type: 'agentMessageShow',
-        fromId: 1,
-        toIds: [2],
-        gist: 'the build is red',
-        text: 'the build is red',
-      },
-      { type: 'agentMessageShow', fromId: 1, toIds: [3], gist: 'and yours?', text: 'and yours?' },
+      { type: 'agentMessageShow', fromId: 1, toIds: [2], gist: 'the build is red' },
+      { type: 'agentMessageShow', fromId: 1, toIds: [3], gist: 'and yours?' },
     ]);
   });
 
@@ -137,9 +136,7 @@ describe('Message shows of session messages', () => {
       },
     };
     send(broken, 1, { to: 'researcher', message: 'go' });
-    expect(shows).toEqual([
-      { type: 'agentMessageShow', fromId: 1, toIds: [2], gist: 'go', text: 'go' },
-    ]);
+    expect(shows).toEqual([{ type: 'agentMessageShow', fromId: 1, toIds: [2], gist: 'go' }]);
   });
 
   it('only a message tool call is shown, and only from an agent of the office', () => {
@@ -158,7 +155,7 @@ describe('Message shows of session messages', () => {
 
   // ── What is shown ────────────────────────────────────────────
 
-  it("the words without the office's tag; the gist is the sender's summary, else the first line", () => {
+  it("the gist only: the sender's summary, else the first line without the office's tag", () => {
     agent(1, 'session-a');
     agent(2, 'session-b');
     const messaging = fakeMessaging({ 'office-b': 'session-b' });
@@ -173,46 +170,31 @@ describe('Message shows of session messages', () => {
       summary: 'Ready to ship',
     });
     expect(shows).toEqual([
-      {
-        type: 'agentMessageShow',
-        fromId: 1,
-        toIds: [2],
-        gist: 'Tests pass.',
-        text: 'Tests pass.\nShipping it next.',
-      },
-      {
-        type: 'agentMessageShow',
-        fromId: 1,
-        toIds: [2],
-        gist: 'Ready to ship',
-        text: 'Tests pass.\nShipping it next.',
-      },
+      { type: 'agentMessageShow', fromId: 1, toIds: [2], gist: 'Tests pass.' },
+      { type: 'agentMessageShow', fromId: 1, toIds: [2], gist: 'Ready to ship' },
     ]);
   });
 
-  it('long words are cut to 600 characters and a long gist to 80, each marked with an ellipsis', () => {
+  it('a long gist is cut to 80 characters, marked with an ellipsis', () => {
     agent(1, 'session-a');
     agent(2, 'session-b');
     send(fakeMessaging({ b: 'session-b' }), 1, { to: 'b', message: 'x'.repeat(700) });
-    const [show] = shows;
-    expect(String(show.text)).toHaveLength(600);
-    expect(String(show.text).endsWith('…')).toBe(true);
-    expect(String(show.gist)).toHaveLength(80);
-    expect(String(show.gist).endsWith('…')).toBe(true);
-
+    send(fakeMessaging({ b: 'session-b' }), 1, { to: 'b', message: 'y'.repeat(80) });
+    expect(String(shows[0].gist)).toHaveLength(80);
+    expect(String(shows[0].gist).endsWith('…')).toBe(true);
     // Exactly at the limit: left whole.
-    shows.length = 0;
-    send(fakeMessaging({ b: 'session-b' }), 1, { to: 'b', message: 'y'.repeat(600) });
-    expect(shows[0].text).toBe('y'.repeat(600));
+    expect(shows[1].gist).toBe('y'.repeat(80));
   });
 
-  it('broadcastMessageShow: no recipients, no show; no words, no text', () => {
-    broadcastMessageShow(store, { fromId: 1, toIds: [], gist: 'g', text: 'hi' });
+  it('gistOf: the first line, trimmed', () => {
+    expect(gistOf('  Tests pass.  \nShipping it next.')).toBe('Tests pass.');
+  });
+
+  it('broadcastMessageShow: no recipients, no show', () => {
+    broadcastMessageShow(store, { fromId: 1, toIds: [], gist: 'g' });
     broadcastMessageShow(store, { fromId: 1, toIds: [2], gist: 'Pressed enter' });
-    broadcastMessageShow(store, { fromId: 1, toIds: [2], gist: 'g', text: '[From A, agent 1] ' });
     expect(shows).toEqual([
       { type: 'agentMessageShow', fromId: 1, toIds: [2], gist: 'Pressed enter' },
-      { type: 'agentMessageShow', fromId: 1, toIds: [2], gist: 'g' },
     ]);
   });
 
@@ -240,15 +222,7 @@ describe('Message shows of session messages', () => {
         timers,
         timers,
       );
-      expect(shows).toEqual([
-        {
-          type: 'agentMessageShow',
-          fromId: 1,
-          toIds: [2],
-          gist: 'Review',
-          text: 'Review please',
-        },
-      ]);
+      expect(shows).toEqual([{ type: 'agentMessageShow', fromId: 1, toIds: [2], gist: 'Review' }]);
       for (const t of timers.values()) clearTimeout(t);
     } finally {
       setHookProvider(claudeProvider);

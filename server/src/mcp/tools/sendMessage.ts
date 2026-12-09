@@ -14,8 +14,8 @@ export const sendMessage = defineTool({
     'tagged `[From <your nickname, else your character, else your Directory>, agent <your id>] `; ' +
     'keys go bare. Text typed into an agent that is mid-turn waits in its input until its turn ' +
     'ends. Each recipient is reported on its own (delivered, or refused and why). The office ' +
-    'shows the Message to the user: your character walks over, and a dialog shows your text (or ' +
-    `\`gist\`, at most ${MESSAGE_GIST_MAX_LENGTH} characters, for keys). An agent without a ` +
+    'shows the Message to the user: your character walks over, and a dialog shows your `gist` ' +
+    `(at most ${MESSAGE_GIST_MAX_LENGTH} characters), never the text itself. An agent without a ` +
     'terminal of this office (headless, adopted) is reached only where your session and its ' +
     "own have their CLI's session messaging: it is reported `delivered: false` with " +
     '`send_with` (the tool of yours to send it with), `session_name` (its address) and ' +
@@ -39,7 +39,7 @@ export const sendMessage = defineTool({
       .min(1)
       .max(MESSAGE_GIST_MAX_LENGTH)
       .describe(
-        `What you said or answered, in at most ${MESSAGE_GIST_MAX_LENGTH} characters (shown for keys).`,
+        `What you said or answered, in at most ${MESSAGE_GIST_MAX_LENGTH} characters: all the user is shown of it.`,
       ),
   },
   group: 'agents',
@@ -64,12 +64,7 @@ export const sendMessage = defineTool({
     // sends it (messageShow.ts).
     const shown = deliveries.filter((d) => d.delivered).map((d) => d.id);
     if (shown.length > 0) {
-      office.messaging.showMessage({
-        fromId: caller,
-        toIds: shown,
-        gist,
-        ...(text !== undefined ? { text } : {}),
-      });
+      office.messaging.showMessage({ fromId: caller, toIds: shown, gist });
     }
     return ok({
       results: deliveries.map((d) =>

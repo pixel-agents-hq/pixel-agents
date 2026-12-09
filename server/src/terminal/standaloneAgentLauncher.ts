@@ -29,6 +29,7 @@ import { clearContextUsage } from '../contextUsage.js';
 import { startFileWatching } from '../fileWatcher.js';
 import { directoryNameFor } from '../hostDirectory.js';
 import { type AgentMcpAccess, officeMcpLaunchExtras } from '../mcp/officeMcp.js';
+import { gistOf } from '../messageShow.js';
 import { assignPaletteIfNeeded } from '../paletteAssigner.js';
 import { adoptResumedTranscript } from '../resumedTranscript.js';
 import { transcriptFileName } from '../transcriptNames.js';
@@ -159,7 +160,7 @@ export function launchStandaloneAgent(
       ? {
           launchedBy: {
             id: options.asks.launchedBy,
-            ...(options.asks.firstMessage ? { text: options.asks.firstMessage } : {}),
+            ...(options.asks.firstMessage ? { gist: gistOf(options.asks.firstMessage) } : {}),
           },
         }
       : {}),

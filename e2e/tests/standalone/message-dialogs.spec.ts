@@ -105,9 +105,11 @@ test.describe('Standalone / Message dialogs', () => {
       claudeScenario('recipient'),
     );
 
+    // The dialog shows the gist, never the whole text.
     const box = messageDialog(page);
     await expect(box).toBeVisible({ timeout: 30_000 });
-    await expect(box).toContainText(text);
+    await expect(box).toContainText('Review the parser diff');
+    await expect(box).not.toContainText(text);
     await page.waitForTimeout(1_500);
     await page.screenshot({ path: testInfo.outputPath('idle.png') });
 
@@ -148,7 +150,7 @@ test.describe('Standalone / Message dialogs', () => {
 
     const box = messageDialog(page);
     await expect(box).toBeVisible({ timeout: 30_000 });
-    await expect(box).toContainText(text);
+    await expect(box).toContainText('Renaming parseLine');
     await page.waitForTimeout(1_500);
     await page.screenshot({ path: testInfo.outputPath('busy.png') });
     await page.waitForTimeout(1_500);
@@ -239,7 +241,8 @@ test.describe('Standalone / Message dialogs', () => {
 
     const box = messageDialog(page);
     await expect(box).toBeVisible({ timeout: 30_000 });
-    await expect(box).toContainText(message);
+    await expect(box).toContainText('Parser review done');
+    await expect(box).not.toContainText(message);
     await page.waitForTimeout(1_500);
     await page.screenshot({ path: testInfo.outputPath('native.png') });
     await expect(box).toBeHidden({ timeout: 12_000 });

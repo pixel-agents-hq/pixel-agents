@@ -11,7 +11,7 @@
 
 import type { HookProvider } from '../../core/src/provider.js';
 import type { AgentStateStore } from './agentStateStore.js';
-import { MESSAGE_GIST_MAX_LENGTH, MESSAGE_SHOW_TEXT_MAX_LENGTH } from './constants.js';
+import { MESSAGE_GIST_MAX_LENGTH } from './constants.js';
 import type { MessageShow } from './mcp/officeOperations.js';
 import type { AgentState } from './types.js';
 
@@ -23,21 +23,23 @@ const MESSAGE_TAG = /^\[From [^\]\n]*\] /;
 /** The name a Claude team gives its lead, as its Teammates address it. */
 const TEAM_LEAD_ADDRESS = 'team-lead';
 
-/** At most `max` characters, the cut marked with an ellipsis. */
-function cut(text: string, max: number): string {
-  return text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
+/** A gist as the office shows it: one line of at most MESSAGE_GIST_MAX_LENGTH
+ *  characters, the cut marked with an ellipsis. */
+export function gistOf(text: string): string {
+  const line = text.trim().split('\n')[0].trim();
+  return line.length > MESSAGE_GIST_MAX_LENGTH
+    ? `${line.slice(0, MESSAGE_GIST_MAX_LENGTH - 1).trimEnd()}…`
+    : line;
 }
 
 /** Tell every open office about a Message (none when it reached no one). */
 export function broadcastMessageShow(store: AgentStateStore, show: MessageShow): void {
   if (show.toIds.length === 0) return;
-  const text = show.text?.replace(MESSAGE_TAG, '').trim();
   store.broadcast({
     type: 'agentMessageShow',
     fromId: show.fromId,
     toIds: [...show.toIds],
-    gist: cut(show.gist, MESSAGE_GIST_MAX_LENGTH),
-    ...(text ? { text: cut(text, MESSAGE_SHOW_TEXT_MAX_LENGTH) } : {}),
+    gist: gistOf(show.gist),
   });
 }
 
@@ -108,6 +110,5 @@ export function showSessionMessage(
   const toIds = messageRecipients(store, messaging, from, sent.to);
   const text = sent.text.replace(MESSAGE_TAG, '').trim();
   if (text === '') return; // the tag alone: nothing was said
-  const gist = sent.summary ?? text.split('\n')[0];
-  broadcastMessageShow(store, { fromId, toIds, gist, text });
+  broadcastMessageShow(store, { fromId, toIds, gist: sent.summary ?? text });
 }

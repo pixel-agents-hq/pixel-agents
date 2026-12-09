@@ -70,7 +70,7 @@ test.describe('Standalone / Pixel Office MCP', () => {
     },
   });
 
-  test('an agent launches another with a first message and messages it; the office shows the walk and the words @area:standalone', async ({
+  test('an agent launches another with a first message and messages it; the office shows the walk and the gist @area:standalone', async ({
     page,
     standalone,
   }) => {
@@ -140,15 +140,16 @@ test.describe('Standalone / Pixel Office MCP', () => {
     await expect(helperTerminal).toContainText(`> ${firstMessage}`, { timeout: 15_000 });
 
     // The Message show: a dialog at the office's foot says who sent what to
-    // whom, the words themselves (not the gist), and the sender's character
+    // whom, in the sender's gist (never the whole text), and the sender's character
     // walks over to the helper's.
     // (The launch's first message showed in one before it.)
     const messageDialog = page
       .locator('[data-testid="message-dialog"][data-from="1"]')
-      .filter({ hasText: text });
+      .filter({ hasText: gist });
     await expect(messageDialog).toBeVisible({ timeout: 30_000 });
     await expect(messageDialog).toHaveAttribute('data-to', '2');
-    await expect(messageDialog).toContainText(text);
+    await expect(messageDialog).toContainText(gist);
+    await expect(messageDialog).not.toContainText(text);
     // Beside it (polled: the helper is idle, so it may still be taking a step
     // when the sender arrives; the stop re-aims after it).
     await expect

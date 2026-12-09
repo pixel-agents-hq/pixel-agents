@@ -534,9 +534,8 @@ export function useExtensionMessages(
               {
                 fromId: launcher.id,
                 toIds: [id],
-                gist: launcher.text?.split('\n')[0] ?? '',
-                text: launcher.text,
-                dialog: launcher.text !== undefined,
+                gist: launcher.gist ?? '',
+                dialog: launcher.gist !== undefined,
               },
               () => os.releaseSpawn(id),
             );
