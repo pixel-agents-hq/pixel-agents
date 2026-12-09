@@ -37,7 +37,7 @@ export const TUTORIAL_QUESTS: readonly TutorialQuest[] = [
     title: 'Create your first character',
     goal: 'Open the roster (the arrow beside +), press + New, dress them up, and Save.',
     forGuide:
-      "Counts when an office saves the cast with a character that was not there before. There is no Characters button: the arrow beside the + card opens the roster, and its + New (or a card's pencil) opens the Characters view: the roster on the left, the wardrobe tabs, colours, the pixel editor; nothing is kept until Save. Follow-up: a Directory can wear it by default (its default characters, in the Directory's pencil), and the arrow beside + launches one agent as any character.",
+      "Counts when an office saves the cast with a character that was not there before. There is no Characters button: the arrow beside the + button opens the roster, and its + New (or a card's pencil) opens the Characters view: the roster on the left, the wardrobe tabs, colours, the pixel editor; nothing is kept until Save. Follow-up: a Directory can wear it by default (its default characters, in the Directory's pencil), and the arrow beside + launches one agent as any character.",
   },
   {
     id: 'add-directory',

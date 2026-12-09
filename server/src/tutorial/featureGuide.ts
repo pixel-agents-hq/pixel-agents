@@ -60,7 +60,7 @@ export const FEATURE_GUIDE: readonly FeatureGuideTopic[] = [
     id: 'launching',
     title: 'Launching agents: Directories, the roster, Worktrees',
     body:
-      'The + card (New agent) opens the launch drawer: a list of Directories, named folders agents launch into. ' +
+      'The + button (New agent; desktop: bottom-left toolbar) opens the launch drawer: a list of Directories, named folders agents launch into. ' +
       'The host contributes some (VS Code: workspace folders; standalone: the folder the server started in, shown when ' +
       '"Show Start Directory" is on) and the user adds their own with their pencil to edit (name, default characters, ' +
       'Worktree base and branch prefix). Pressing a Directory launches a Claude Code agent there. The arrow beside + ' +
@@ -83,7 +83,7 @@ export const FEATURE_GUIDE: readonly FeatureGuideTopic[] = [
     id: 'characters',
     title: 'The Characters view: wardrobe and custom items',
     body:
-      "The arrow beside the + card opens the roster; its + New, or a card's pencil, opens the Characters view, the cast designer: a roster of " +
+      "The arrow beside the + button opens the roster; its + New, or a card's pencil, opens the Characters view, the cast designer: a roster of " +
       'characters, an animated preview, and the wardrobe — tabs of items (hair, tops, outfits, shoes, hats, ' +
       'accessories…) each with colourways and colour sliders. A pixel editor paints over any worn piece; "Save as new ' +
       'item" turns those edits into a custom item any character can wear, and Export / Import PNG moves a piece sheet ' +
