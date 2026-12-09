@@ -14,8 +14,8 @@ export const TUTORIAL_NICKNAME = 'Guide';
 
 /** Every quest's id: the server's sightings name quests by these. */
 export const TUTORIAL_QUEST_IDS = [
-  'create-character',
   'add-directory',
+  'create-character',
   'launch-agent',
   'edit-layout',
 ] as const;
@@ -33,18 +33,18 @@ export interface TutorialQuest {
 
 export const TUTORIAL_QUESTS: readonly TutorialQuest[] = [
   {
-    id: 'create-character',
-    title: 'Create your first character',
-    goal: 'Open the roster (the arrow beside +), press + New, dress them up, and Save.',
-    forGuide:
-      "Counts when an office saves the cast with a character that was not there before. There is no Characters button: the arrow beside the + button opens the roster, and its + New (or a card's pencil) opens the Characters view: the roster on the left, the wardrobe tabs, colours, the pixel editor; nothing is kept until Save. Follow-up: a Directory can wear it by default (its default characters, in the Directory's pencil), and the arrow beside + launches one agent as any character.",
-  },
-  {
     id: 'add-directory',
     title: 'Add a project',
     goal: 'Press + and add a folder you work in as a Directory, so agents can start there.',
     forGuide:
       'Counts when a Directory that was not there before is saved. A Directory is a folder agents launch into; the + drawer lists them and each row launches an agent there. Follow-ups: give it an Area (its pencil, Area) so its agents sit together there — the default office has two, Studio (the room with desks) and Lounge — and default characters its agents wear.',
+  },
+  {
+    id: 'create-character',
+    title: 'Create your first character',
+    goal: 'Open the roster (the arrow beside +), press + New, dress them up, and Save.',
+    forGuide:
+      "Counts when an office saves the cast with a character that was not there before. There is no Characters button: the arrow beside the + button opens the roster, and its + New (or a card's pencil) opens the Characters view: the roster on the left, the wardrobe tabs, colours, the pixel editor; nothing is kept until Save. Follow-up: a Directory can wear it by default (its default characters, in the Directory's pencil), and the arrow beside + launches one agent as any character.",
   },
   {
     id: 'launch-agent',

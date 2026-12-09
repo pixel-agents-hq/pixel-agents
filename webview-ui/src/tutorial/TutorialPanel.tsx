@@ -4,7 +4,6 @@ import type { TutorialRun } from '../../../core/src/messages.js';
 import { tutorialQuest } from '../../../core/src/tutorial/quests.js';
 import { Button } from '../components/ui/Button.js';
 import { PixelIcon } from '../components/ui/PixelIcon.js';
-import { PixelText } from '../components/ui/PixelText.js';
 import {
   AGENT_CARD_HEIGHT_PX,
   TUTORIAL_COMPLETE_FADE_MS,
@@ -50,6 +49,33 @@ function QuestBox({ state }: { state: string }) {
   );
 }
 
+/** The run at a glance, one pip per quest in the checklist's order: lit when
+ *  done, a dash when skipped, an empty box while open. The count is said aloud. */
+function QuestPips({ states }: { states: string[] }) {
+  const closed = states.filter((state) => state !== 'open').length;
+  return (
+    <span
+      className="flex items-center gap-3"
+      role="img"
+      aria-label={`${closed} of ${states.length} done`}
+      data-testid="tutorial-pips"
+    >
+      {states.map((state, i) => (
+        <span
+          key={i}
+          className={`w-16 h-8 border-2 ${
+            state === 'done'
+              ? 'bg-status-success border-status-success'
+              : state === 'skipped'
+                ? 'bg-text-muted border-text-muted'
+                : 'border-text-muted'
+          }`}
+        />
+      ))}
+    </span>
+  );
+}
+
 /** Where a run's checklist is: showing, fading once every quest closed, gone. */
 type Phase = 'shown' | 'fading' | 'gone';
 
@@ -66,7 +92,6 @@ export function TutorialPanel({ run, onSkip, onQuit, rightInset, top }: Tutorial
   const [expanded, setExpanded] = useState<string | null>(null);
   // A run already finished when this office opened has nothing left to show.
   const [phase, setPhase] = useState<Phase>(run.finished ? 'gone' : 'shown');
-  const closed = run.quests.filter((q) => q.state !== 'open').length;
 
   // Keyed on the finish alone: the fade's own phase change must not cancel its end.
   useEffect(() => {
@@ -103,14 +128,16 @@ export function TutorialPanel({ run, onSkip, onQuit, rightInset, top }: Tutorial
         className="flex items-center justify-between gap-6"
         style={{ height: AGENT_CARD_HEIGHT_PX - 2 * BORDER_PX }}
       >
-        <span className="text-accent-bright flex items-center gap-6">
-          {run.finished ? (
-            'Tutorial complete!'
-          ) : (
-            <>
-              Tutorial <PixelText text={`${closed} / ${run.quests.length}`} />
-            </>
-          )}
+        <span className="flex items-center gap-8 min-w-0">
+          <span className="text-quest-star flex">
+            <PixelIcon name="star" scale={2} />
+          </span>
+          <span className="flex flex-col gap-4 min-w-0">
+            <span className="tutorial-title text-text">
+              {run.finished ? 'Tutorial complete!' : 'Tutorial'}
+            </span>
+            <QuestPips states={run.quests.map((q) => q.state)} />
+          </span>
         </span>
         {!run.finished && (
           <Button
@@ -175,7 +202,7 @@ export function TutorialPanel({ run, onSkip, onQuit, rightInset, top }: Tutorial
             {confirmQuit ? (
               <div className="flex flex-col gap-4">
                 <span className="text-xs">Quit the tutorial and close its session?</span>
-                <div className="flex gap-6">
+                <div className="flex justify-end gap-6">
                   <Button variant="default" size="sm" onClick={() => setConfirmQuit(false)}>
                     Keep Playing
                   </Button>
@@ -185,9 +212,11 @@ export function TutorialPanel({ run, onSkip, onQuit, rightInset, top }: Tutorial
                 </div>
               </div>
             ) : (
-              <Button variant="ghost" size="sm" onClick={() => setConfirmQuit(true)}>
-                Quit Tutorial
-              </Button>
+              <div className="flex justify-end">
+                <Button variant="ghost" size="sm" onClick={() => setConfirmQuit(true)}>
+                  Quit Tutorial
+                </Button>
+              </div>
             )}
           </div>
         </>

@@ -84,9 +84,9 @@ test.describe('Standalone / Tutorial', () => {
     await panel.getByRole('button', { name: 'Show quests' }).click();
 
     // Four first steps, none ahead of another: any one opens to its goal and Skip.
-    const ids = ['create-character', 'add-directory', 'launch-agent', 'edit-layout'];
+    const ids = ['add-directory', 'create-character', 'launch-agent', 'edit-layout'];
     for (const id of ids) await expect(quest(id)).toHaveAttribute('data-state', 'open');
-    await expect(panel).toContainText('Tutorial 0 / 4');
+    await expect(panel.getByTestId('tutorial-pips')).toHaveAccessibleName('0 of 4 done');
     const open = async (id: string) => quest(id).getByRole('button', { name: /./ }).first().click();
     await open('edit-layout');
     await expect(quest('edit-layout')).toContainText('Press Layout');
