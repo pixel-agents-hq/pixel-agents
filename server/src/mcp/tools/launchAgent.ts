@@ -13,8 +13,9 @@ export const launchAgent = defineTool({
     'get_layout show them) or an absolute folder path. `first_message` is sent as its first prompt, so ' +
     'it starts working at once. `character` is a roster label or palette index (list_agents shows ' +
     'both); `seat` a seat id from get_layout, taken when free (else the office picks one, and `notes` ' +
-    `says so). \`nickname\` (at most ${NICKNAME_MAX_LENGTH} characters) labels it "Directory · nickname · ` +
-    'worktree" on its card and over its character; it is only a label. `worktree` launches it into a new ' +
+    `says so). \`nickname\`: only when the user asks for one, never on your own (at most ` +
+    `${NICKNAME_MAX_LENGTH} characters); it labels it "Directory · nickname · worktree" on its card and ` +
+    'over its character, and is only a label. `worktree` launches it into a new ' +
     'Worktree of the Directory (`name`, and `from`: the branch to start from, `origin/<name>` for ' +
     "origin's). `resume_session_id` brings back a past conversation of the Directory (where it ran, " +
     'its own Worktree included). `model` and `permission_mode` go to the CLI; without a ' +
@@ -29,7 +30,12 @@ export const launchAgent = defineTool({
       .optional()
       .describe('A roster label or palette index.'),
     seat: z.string().min(1).optional().describe('A seat id (get_layout).'),
-    nickname: z.string().optional().describe('A short label shown after its Directory.'),
+    nickname: z
+      .string()
+      .optional()
+      .describe(
+        'A short label shown after its Directory. Only when the user asks for one: never give one on your own.',
+      ),
     worktree: z
       .object({
         name: z.string().min(1).optional().describe('The Worktree name (absent = generated).'),
