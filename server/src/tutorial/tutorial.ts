@@ -19,7 +19,7 @@
 
 import type { ServerMessage, TutorialStatus } from '../../../core/src/messages.js';
 import type { SkillPackaging } from '../../../core/src/provider.js';
-import { questById } from '../../../core/src/tutorial/quests.js';
+import { questById, type TutorialQuestId } from '../../../core/src/tutorial/quests.js';
 import type { AgentStateStore } from '../agentStateStore.js';
 import type { AgentMcpAccess } from '../mcp/officeMcp.js';
 import type { AgentLaunchOutcome } from '../mcp/officeOperations.js';
@@ -86,6 +86,14 @@ export interface TutorialDeps {
   /** How the Guide's CLI packages skills, or absent where it has none: the
    *  Guide is then sent to the `tutorial` tool's brief. */
   skills?: SkillPackaging;
+  /** What the user did for a quest that is done: the office's facts now seen
+   *  against the run's start (the new characters, Directories, agents, or what
+   *  changed in the layout), told to the Guide alone. */
+  describeDone?(
+    questId: TutorialQuestId,
+    from: TutorialFacts,
+    guideId: number,
+  ): Record<string, unknown> | null;
 }
 
 /** The `tutorial` tool's view, for the agent asking. */
@@ -105,6 +113,10 @@ export type TutorialView =
         goal: string;
         state: string;
         forGuide: string;
+        /** For the Guide, on a done quest: what the user did there. */
+        whatTheUserDid?: Record<string, unknown>;
+        /** For the Guide: done since it last asked. */
+        justDone?: true;
       }>;
     };
 
@@ -117,6 +129,11 @@ export class Tutorial {
   private baseline: TutorialFacts | null = null;
   /** The running Guide's name (its character's, read at start). */
   private name = '';
+  /** The done quests the Guide has been shown done (the rest are news to it). */
+  private toldDone = new Set<TutorialQuestId>();
+  /** The facts each done quest was seen against (the baseline as it stood
+   *  then: the layout's moves with agents' edits later). */
+  private doneFrom = new Map<TutorialQuestId, TutorialFacts>();
   /** The Guide's name the last offer gave. */
   private offeredName = '';
   private readonly detach: () => void;
@@ -250,6 +267,8 @@ export class Tutorial {
     }
     this.baseline = baseline;
     this.name = name;
+    this.toldDone = new Set();
+    this.doneFrom = new Map();
     this.apply({ kind: 'started', agentId: outcome.id });
     this.look();
     return { ok: true };
@@ -286,9 +305,23 @@ export class Tutorial {
       finished: isTutorialFinished(run),
       quests: run.quests.map(({ id, state }) => {
         const { title, goal, forGuide } = questById(id);
-        return { id, title, goal, state, forGuide };
+        return { id, title, goal, state, forGuide, ...(you ? this.newsOf(id, state) : {}) };
       }),
     };
+  }
+
+  /** For the Guide: what the user did for a done quest, and whether that is
+   *  news since it last asked (then it is told once). */
+  private newsOf(
+    id: TutorialQuestId,
+    state: string,
+  ): { whatTheUserDid?: Record<string, unknown>; justDone?: true } {
+    const from = this.doneFrom.get(id);
+    if (state !== 'done' || !from) return {};
+    const did = this.deps.describeDone?.(id, from, this.progress!.agentId) ?? null;
+    const fresh = !this.toldDone.has(id);
+    this.toldDone.add(id);
+    return { ...(did ? { whatTheUserDid: did } : {}), ...(fresh ? { justDone: true } : {}) };
   }
 
   /** The Guide skips a quest the user asked it to skip (as the checklist's Skip). */
@@ -340,7 +373,8 @@ export class Tutorial {
     if (!this.progress || !this.baseline) return;
     if (message.type === 'layoutLoaded') {
       // An agent's edit or an undo moved the layout: not the user's change.
-      this.baseline = { ...this.baseline, layout: this.deps.readFacts().layout };
+      const { layout, layoutDoc } = this.deps.readFacts();
+      this.baseline = { ...this.baseline, layout, layoutDoc };
     } else if (message.type === 'characterProfilesLoaded' || message.type === 'directoriesLoaded') {
       this.look();
     }
@@ -350,7 +384,11 @@ export class Tutorial {
   private look(): void {
     if (!this.progress || !this.baseline) return;
     const seen = questsSeen(this.baseline, this.deps.readFacts(), this.progress.agentId);
-    for (const questId of seen) this.apply({ kind: 'questDone', questId });
+    for (const questId of seen) {
+      const open = this.progress?.quests.some((q) => q.id === questId && q.state === 'open');
+      if (open) this.doneFrom.set(questId, this.baseline);
+      this.apply({ kind: 'questDone', questId });
+    }
   }
 
   private apply(event: TutorialProgressEvent): void {

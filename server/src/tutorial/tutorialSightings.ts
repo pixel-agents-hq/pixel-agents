@@ -18,6 +18,8 @@ export interface TutorialFacts {
   agentIds: readonly number[];
   /** The saved layout, as one comparable string (layoutSignature). */
   layout: string;
+  /** The saved layout itself, to say what changed in it (layoutChanges.ts). */
+  layoutDoc?: Record<string, unknown> | null;
 }
 
 /** The quests `now` shows done, seen against the run's start (`from`);

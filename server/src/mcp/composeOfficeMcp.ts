@@ -25,6 +25,7 @@ import {
 import type { AgentTerminals } from '../terminal/agentTerminals.js';
 import { Tutorial, type TutorialSurface } from '../tutorial/tutorial.js';
 import { GUIDE_FALLBACK_NAME } from '../tutorial/tutorialCopy.js';
+import { describeTutorialQuest } from '../tutorial/tutorialDetails.js';
 import { layoutSignature } from '../tutorial/tutorialSightings.js';
 import { invalidateAttributionDirectories } from '../worktreeAttribution.js';
 import { isRepo } from '../worktreeGit.js';
@@ -211,8 +212,12 @@ export function composeOfficeMcp(surface: OfficeMcpSurface): OfficeMcpFeature {
       characterIds: getCharacterProfiles().flatMap((p) => (p.id ? [p.id] : [])),
       directoryPaths: readConfig().directories.map((d) => d.path),
       layout: layoutSignature(facts.layout()),
+      layoutDoc: facts.layout(),
       agentIds: [...store.entries()].map(([id]) => id),
     }),
+    // Read when the Guide asks: `office` is composed below, before any run.
+    describeDone: (questId, from, guideId) =>
+      describeTutorialQuest(questId, from, office, facts.layout(), guideId),
     guideName: (palette) => {
       const cast = getCharacterProfiles();
       return cast[palette ?? greeterPalette(cast)]?.name || GUIDE_FALLBACK_NAME;

@@ -264,17 +264,30 @@ describe('the tutorial (composed server, the Guide in a PTY)', () => {
     layout.tiles[0] = 0;
     h.send({ type: 'saveLayout', layout });
     await waitFor(() => questState('edit-layout') === 'done', 'the layout quest');
+    // The Guide hears what the user did there, as news once.
+    const told = async (id: string) =>
+      (await h.callJson(client, 'tutorial', {})).quests.find((q: Json) => q.id === id);
+    const layoutNews = await told('edit-layout');
+    expect(layoutNews.justDone).toBe(true);
+    expect(layoutNews.whatTheUserDid.layoutChanges).toBeDefined();
+    expect((await told('edit-layout')).justDone).toBeUndefined();
 
     // An agent launched in the start Directory (the Guide's own launch never counted).
     expect(questState('launch-agent')).toBe('open');
     h.send({ type: 'launchAgent', directoryPath: h.workspace });
     await waitFor(() => questState('launch-agent') === 'done', 'the launch quest');
+    const agentNews = await told('launch-agent');
+    expect(agentNews.justDone).toBe(true);
+    expect(agentNews.whatTheUserDid.newAgents).toHaveLength(1);
 
     // A Directory added.
     const project = path.join(h.home, 'project');
     fs.mkdirSync(project, { recursive: true });
     h.send({ type: 'saveDirectory', name: 'Project', path: project });
     await waitFor(() => questState('add-directory') === 'done', 'the Directory quest');
+    expect((await told('add-directory')).whatTheUserDid).toMatchObject({
+      newDirectories: [{ name: 'Project', path: project, defaultCharacters: [] }],
+    });
 
     // A character saved that wasn't in the cast.
     h.send({
@@ -283,6 +296,9 @@ describe('the tutorial (composed server, the Guide in a PTY)', () => {
       saveId: 's1',
     });
     await waitFor(() => questState('create-character') === 'done', 'the character quest');
+    expect((await told('create-character')).whatTheUserDid).toMatchObject({
+      newCharacters: [{ name: 'Mine', body: 'flat' }],
+    });
     await waitFor(() => latest()?.run?.finished === true, 'the finish');
   }, 30_000);
 

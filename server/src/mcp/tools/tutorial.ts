@@ -8,7 +8,8 @@ export const tutorial = defineTool({
   description:
     "The office's hands-on tutorial, which the user starts from the Intro (its Guide runs it). " +
     '`status` (default): whether one runs, who runs it, and each quest (id, title, goal, state open | done | ' +
-    'skipped, and for the Guide what counts and what it leads to). Quests complete by themselves, in any order, ' +
+    'skipped, and for the Guide what counts and what it leads to; on a done quest, for the Guide, `whatTheUserDid` ' +
+    '(what the user made there) and `justDone` when it is news since its last call). Quests complete by themselves, in any order, ' +
     'when the office sees them happen; nobody marks one done. The Guide also gets the name of its skill, and with ' +
     '`brief: true` the whole brief (for when the skill is not loaded). ' +
     "`skip` with `quest_id`: the Guide skips a quest because the user asked it to (as the checklist's Skip).",
