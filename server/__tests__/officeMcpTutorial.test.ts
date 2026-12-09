@@ -179,7 +179,7 @@ describe('the tutorial (composed server, the Guide in a PTY)', () => {
     });
     expect(status.current).toBeUndefined();
     expect(status.brief).toBeUndefined();
-    expect(status.quests[0]).toMatchObject({ id: 'add-directory', state: 'open' });
+    expect(status.quests[0]).toMatchObject({ id: 'create-character', state: 'open' });
     expect(status.quests[0].forGuide).toMatch(/Counts when/);
     const withBrief = await h.callJson(client, 'tutorial', { brief: true });
     expect(withBrief.brief).toMatch(/You are Byte\./);

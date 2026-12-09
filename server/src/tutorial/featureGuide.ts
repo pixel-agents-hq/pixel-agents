@@ -161,7 +161,7 @@ export const FEATURE_GUIDE: readonly FeatureGuideTopic[] = [
       'Offered at the end of the Intro (and from Settings → Play the tutorial): the greeter (Byte, unless renamed) ' +
       'sits down at a desk and becomes the Guide, a real Claude Code agent that shows the user around in its ' +
       'terminal, as a conversation (its onboarding skill). A short checklist (top-right, collapsed) holds four first ' +
-      'steps done in any order: add a project (a Directory), create your first character, put an agent to work, ' +
+      'steps done in any order: create your first character, add a project (a Directory), put an agent to work, ' +
       'make the office yours (the layout). Each completes when the office sees it, any can be skipped, and Quit ends ' +
       "the tutorial and closes the Guide's session; once all are done the checklist goes and the Guide stays. It " +
       'needs the Pixel Office MCP turned on.',
