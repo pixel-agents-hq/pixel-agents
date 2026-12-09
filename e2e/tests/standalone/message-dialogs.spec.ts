@@ -248,7 +248,7 @@ test.describe('Standalone / Message dialogs', () => {
     await expect(box).toBeHidden({ timeout: 12_000 });
   });
 
-  test('an agent launching another walks to its seat; it appears as the launcher arrives, and its first message shows @area:standalone', async ({
+  test('an agent launching another walks to its seat; it appears as the launcher arrives, and its gist of the first message shows @area:standalone', async ({
     page,
     standalone,
   }, testInfo) => {
@@ -266,6 +266,7 @@ test.describe('Standalone / Message dialogs', () => {
         .callOfficeMcp('launch_agent', {
           directory: standalone.workspaceDir,
           first_message: firstMessage,
+          gist: 'Tests for parseRecord',
           nickname: 'tests',
         })
         .holdOpenFor(90_000)
@@ -300,7 +301,8 @@ test.describe('Standalone / Message dialogs', () => {
 
     // The launcher arrives: the character appears and the first message shows.
     await expect(box).toBeVisible({ timeout: 15_000 });
-    await expect(box).toContainText(firstMessage);
+    await expect(box).toContainText('Tests for parseRecord');
+    await expect(box).not.toContainText(firstMessage);
     expect(await spawnHeld()).toBeFalsy();
     await page.waitForTimeout(1_500);
     await page.screenshot({ path: testInfo.outputPath('launch.png') });

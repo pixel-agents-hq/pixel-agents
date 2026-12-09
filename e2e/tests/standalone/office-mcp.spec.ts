@@ -97,6 +97,7 @@ test.describe('Standalone / Pixel Office MCP', () => {
           {
             directory: standalone.workspaceDir,
             first_message: firstMessage,
+            gist: 'Review what I send you',
             nickname: 'reviewer',
           },
           { saveAs: 'launched' },

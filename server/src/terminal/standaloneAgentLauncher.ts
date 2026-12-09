@@ -159,8 +159,10 @@ export function launchStandaloneAgent(
     ...(options.asks?.launchedBy !== undefined
       ? {
           launchedBy: {
-            id: options.asks.launchedBy,
-            ...(options.asks.firstMessage ? { gist: gistOf(options.asks.firstMessage) } : {}),
+            id: options.asks.launchedBy.id,
+            ...(options.asks.launchedBy.gist !== undefined
+              ? { gist: gistOf(options.asks.launchedBy.gist) }
+              : {}),
           },
         }
       : {}),

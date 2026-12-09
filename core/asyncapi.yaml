@@ -298,8 +298,8 @@ components:
     AgentLauncher:
       description: >-
         The agent that launched another through the Pixel Office MCP
-        (launch_agent), and the gist of the first message it gave it
-        (`gist`: its first line, at most 80 characters). An office
+        (launch_agent), and its gist of the first message it gave it
+        (`gist`, at most 80 characters). An office
         showing the launcher walks it to the new agent's seat; the new
         character appears as it arrives and the first message shows as a
         Message. Only on the launch's own agentCreated: never in the connect
