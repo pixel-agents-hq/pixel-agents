@@ -58,7 +58,7 @@ export const TUTORIAL_QUESTS: readonly TutorialQuest[] = [
     title: 'Make the office yours',
     goal: 'Press Layout, change anything you like (paint a floor, move a desk, add a plant), and Save.',
     forGuide:
-      'Counts when an office saves a layout that differs from the one before. Your own layout edits never count, so never edit the layout for this one. The editor has floor, walls, furniture, Areas, undo and Save. Follow-up: agents the office launches, you included, can change the layout for them through the Pixel Office MCP when asked.',
+      'Counts when an office saves a layout that differs from the one before. Your own layout edits never count: edit the layout for this one only when the user asks you to, then skip it for them. The editor has floor, walls, furniture, Areas, undo and Save. Follow-up: agents the office launches, you included, can change the layout for them through the Pixel Office MCP when asked.',
   },
 ];
 
