@@ -1,10 +1,12 @@
 /**
  * The layout as the Pixel Office MCP reads and edits it: get_layout's
  * snapshot (seats with who holds each, Areas with their Directories),
- * list_catalog's assets, and agents' edits through layoutEdits.ts.
+ * list_catalog's assets, agents' edits through layoutEdits.ts, and pictures of it
+ * drawn by an open office (layoutPictures.ts).
  */
 
 import type { LayoutEdits } from './layoutEdits.js';
+import type { LayoutPictures } from './layoutPictures.js';
 import { type OfficeFacts, officeSnapshot } from './officeFacts.js';
 import type { LayoutOps, OfficeAssets, OfficeLayoutSnapshot } from './officeOperations.js';
 import { catalogOf } from './seatPlace.js';
@@ -14,7 +16,11 @@ export function officeAssets(facts: OfficeFacts): OfficeAssets {
   return { catalog: catalogOf(facts.catalog()), ...facts.assets() };
 }
 
-export function createLayoutOps(facts: OfficeFacts, layoutEdits: LayoutEdits): LayoutOps {
+export function createLayoutOps(
+  facts: OfficeFacts,
+  layoutEdits: LayoutEdits,
+  pictures: LayoutPictures,
+): LayoutOps {
   /** Area label → the Directories mapped to it. */
   function areaDirectories(): OfficeLayoutSnapshot['areaDirectories'] {
     const byArea = new Map<string, Array<{ name: string; path: string | null }>>();
@@ -53,5 +59,7 @@ export function createLayoutOps(facts: OfficeFacts, layoutEdits: LayoutEdits): L
     editLayout: (agentId, ops) => layoutEdits.edit(agentId, ops),
 
     undoLayoutEdit: () => layoutEdits.undo(),
+
+    picture: (area, grid) => pictures.picture(area, grid),
   };
 }

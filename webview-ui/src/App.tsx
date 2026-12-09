@@ -102,7 +102,7 @@ function App() {
     [editor.isEditMode, editor.isDirty],
   );
   // While the editor holds unsaved changes, agents' layout edits wait (the server's lock).
-  const agentLayoutEdits = useAgentLayoutEdits(editor.isEditMode && editor.isDirty);
+  const agentLayoutEdits = useAgentLayoutEdits(editor.isEditMode && editor.isDirty, getOfficeState);
 
   const {
     agents,

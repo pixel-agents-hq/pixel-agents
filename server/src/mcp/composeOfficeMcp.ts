@@ -31,6 +31,7 @@ import { createCharacterOps } from './charactersView.js';
 import { createDirectoryOps, officeDirectoryList } from './directoryOps.js';
 import { createLayoutEdits } from './layoutEdits.js';
 import { createLayoutOps, officeAssets } from './layoutOps.js';
+import { createLayoutPictures } from './layoutPictures.js';
 import { createClosing, createLaunching } from './lifecycle.js';
 import { createMessaging, type DeliveryGuard } from './messaging.js';
 import { type OfficeFacts, officeSnapshot } from './officeFacts.js';
@@ -172,12 +173,18 @@ export function composeOfficeMcp(surface: OfficeMcpSurface): OfficeMcpFeature {
     },
   });
 
+  // Drawn by an open office: the request goes to the privileged ones (usageLimits.ts).
+  const layoutPictures = createLayoutPictures({
+    broadcast: (message) => store.broadcast({ ...message }),
+    newId: () => randomUUID(),
+  });
+
   const visits = createVisitOps(facts);
   const closing = surface.close ? createClosing(facts, surface.close, terminals) : undefined;
   const launch = surface.launch;
   const office: OfficeOperations = {
     agents: createAgentsView(facts, (id) => terminals.has(id)),
-    layout: createLayoutOps(facts, layoutEdits),
+    layout: createLayoutOps(facts, layoutEdits, layoutPictures),
     messaging: createMessaging(store, terminals, surface.deliveryGuard),
     visits,
     characters: createCharacterOps(facts, userDirectoryDefaults, characterEdits),
@@ -229,6 +236,7 @@ export function composeOfficeMcp(surface: OfficeMcpSurface): OfficeMcpFeature {
       handleOfficeMcpMessage(message, {
         officeMcp,
         layoutEdits,
+        layoutPictures,
         characterEdits,
         client,
         broadcast: (m) => store.broadcast({ ...m }),
@@ -246,6 +254,7 @@ export function composeOfficeMcp(surface: OfficeMcpSurface): OfficeMcpFeature {
       // Every agent's token dies with the server (and its config files go).
       officeMcp.dispose();
       visits.dispose();
+      layoutPictures.dispose();
       closing?.dispose();
     },
   };

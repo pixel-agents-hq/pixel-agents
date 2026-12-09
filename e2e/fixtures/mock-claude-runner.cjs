@@ -449,7 +449,7 @@ function resolveMcpValue(value, context) {
  * `tools/call`, one POST each. Resolves with the tool's parsed JSON result, or
  * `{ error }`.
  */
-async function callOfficeMcp(configPath, tool, args) {
+async function callOfficeMcp(configPath, tool, args, images = []) {
   if (!configPath) return { error: 'launched without --mcp-config' };
   const servers = JSON.parse(fs.readFileSync(configPath, 'utf8')).mcpServers || {};
   // The server id Pixel Agents names its MCP (OFFICE_MCP_SERVER_NAME).
@@ -482,8 +482,13 @@ async function callOfficeMcp(configPath, tool, args) {
       { name: tool, arguments: args },
       { 'mcp-protocol-version': init.protocolVersion },
     );
-    const text = (result.content || []).map((part) => part.text || '').join('');
+    const content = result.content || [];
+    const text = content.map((part) => part.text || '').join('');
     if (result.isError) return { error: text };
+    // Pictures (picture_layout, character previews) go to the caller, decoded.
+    for (const part of content) {
+      if (part.type === 'image') images.push(Buffer.from(part.data, 'base64'));
+    }
     return JSON.parse(text);
   } catch (error) {
     return { error: error instanceof Error ? error.message : String(error) };
@@ -599,12 +604,24 @@ async function playScenario(homeDir, scenario, context) {
     if (action.kind === 'callOfficeMcp') {
       if (typeof action.waitMs === 'number' && action.waitMs > 0) await sleep(action.waitMs);
       const args = resolveMcpValue(action.args || {}, context);
-      const result = await callOfficeMcp(context.mcpConfigPath, action.tool, args);
+      const images = [];
+      const result = await callOfficeMcp(context.mcpConfigPath, action.tool, args, images);
       if (action.saveAs) context.mcp[action.saveAs] = result;
       logAction(homeDir, `callOfficeMcp ${action.tool} ${JSON.stringify({ args, result })}`);
+      // Each picture saved as <home>/mcp-images/<tool>-<n>.png, numbered across the
+      // scenario's calls, and its size shown (a PNG's width and height are bytes 16-23
+      // of its header).
+      const sizes = images.map((png) => {
+        const dir = path.join(homeDir, 'mcp-images');
+        fs.mkdirSync(dir, { recursive: true });
+        const n = fs.readdirSync(dir).filter((f) => f.startsWith(`${action.tool}-`)).length;
+        fs.writeFileSync(path.join(dir, `${action.tool}-${n}.png`), png);
+        return png.length >= 24 ? `${png.readUInt32BE(16)}x${png.readUInt32BE(20)}` : '?';
+      });
       echo(
         atMs,
-        `${ANSI_CYAN}mcp${ANSI_RESET} ${action.tool} → ${result && result.error ? `error: ${result.error}` : 'ok'}`,
+        `${ANSI_CYAN}mcp${ANSI_RESET} ${action.tool} → ${result && result.error ? `error: ${result.error}` : 'ok'}` +
+          (sizes.length ? ` (image ${sizes.join(', ')})` : ''),
       );
       continue;
     }

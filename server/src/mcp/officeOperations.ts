@@ -11,7 +11,7 @@
  */
 
 import type { FurnitureCatalog, OfficeLayout } from '../../../core/src/layout/index.js';
-import type { AgentMessageShow } from '../../../core/src/messages.js';
+import type { AgentMessageShow, TileRect } from '../../../core/src/messages.js';
 import type { MessageKey, TypedInput } from '../terminal/agentTerminals.js';
 import type { LaunchAsks } from '../terminal/launchAsks.js';
 
@@ -26,6 +26,7 @@ import type { CharacterRef } from './characterVocabulary.js';
 import type { DirectoryOp } from './directoryOps.js';
 import type { LayoutOp } from './layoutEditOps.js';
 import type { LayoutEditOutcome, LayoutUndoOutcome } from './layoutEdits.js';
+import type { LayoutPictureOutcome } from './layoutPictures.js';
 
 /** An agent's status, as the office shows it. */
 export type OfficeAgentStatus = 'active' | 'done' | 'waiting for input' | 'permission request';
@@ -123,6 +124,9 @@ export interface LayoutOps {
   /** Restore the layout before the newest agent edit; refused when it changed since, or
    *  while an office's layout editor has unsaved changes. */
   undoLayoutEdit(): LayoutUndoOutcome;
+  /** A PNG of the office as an open office draws it now, cropped to `area` (tiles), with
+   *  tile lines and numbers when `grid`; refused when no office answers (layoutPictures.ts). */
+  picture(area: TileRect | undefined, grid: boolean): Promise<LayoutPictureOutcome>;
 }
 
 /** Messages: reading agents' terminals and typing into them. */

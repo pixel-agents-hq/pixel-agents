@@ -38,6 +38,9 @@ export const PRIVILEGED_BROADCAST_TYPES: ReadonlySet<string> = new Set([
   'worktreesLoaded',
   // Who may act on the office through the Pixel Office MCP: the operator's setting.
   'officeMcpStatus',
+  // A Pixel Office MCP agent's picture of the layout: drawn by an office that
+  // may act, so a read-only one can't answer with a picture of its own making.
+  'layoutPictureRequest',
 ]);
 
 let cache: Record<string, StoredUsage> | null = null;

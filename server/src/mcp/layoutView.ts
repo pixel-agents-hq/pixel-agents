@@ -7,6 +7,8 @@
  */
 
 import {
+  AUTO_ON_FACING_DEPTH,
+  AUTO_ON_SIDE_DEPTH,
   catalogEntry,
   type CatalogItem,
   FURNITURE_CATEGORIES,
@@ -296,6 +298,33 @@ export function furnitureItems(
 // ── Tile map ─────────────────────────────────────────────────
 
 /**
+ * The tiles a crop keeps: the grid, narrowed to an Area's bounding box (grown by
+ * `areaMargin` tiles on each side, so a room's walls show) and/or `rect`, both
+ * when both are given. Null when nothing of the grid is left.
+ */
+export function cropBox(
+  layout: OfficeLayout,
+  crop: { area?: string; rect?: TileRect },
+  areaMargin = 0,
+): TileRect | null {
+  const grid: TileRect = { col: 0, row: 0, width: layout.cols, height: layout.rows };
+  let box: TileRect | null = grid;
+  if (crop.area !== undefined) {
+    const areaBox = areaExtent(layout, crop.area).box;
+    box =
+      areaBox &&
+      intersection(grid, {
+        col: areaBox.col - areaMargin,
+        row: areaBox.row - areaMargin,
+        width: areaBox.width + 2 * areaMargin,
+        height: areaBox.height + 2 * areaMargin,
+      });
+  }
+  if (box && crop.rect) box = intersection(box, crop.rect);
+  return box;
+}
+
+/**
  * get_layout's tiles level: an ASCII map of the grid (cropped to the Area's
  * bounding box and/or `rect`, both when both are given), one string per row.
  * Null when the crop holds no tile.
@@ -304,12 +333,7 @@ export function tileChart(
   layout: OfficeLayout,
   crop: { area?: string; rect?: TileRect },
 ): Record<string, unknown> | null {
-  let box: TileRect | null = { col: 0, row: 0, width: layout.cols, height: layout.rows };
-  if (crop.area !== undefined) {
-    const areaBox = areaExtent(layout, crop.area).box;
-    box = areaBox && intersection(box, areaBox);
-  }
-  if (box && crop.rect) box = intersection(box, crop.rect);
+  const box = cropBox(layout, crop);
   if (!box) return null;
 
   const letters = new Map<string, string>();
@@ -452,7 +476,19 @@ const CATALOG_RULES = {
   states:
     'on_type / states.on is the switched-on look of the same item (toggle swaps them). PCs are ' +
     'switched on automatically while an agent works at them; place the off type.',
-  seats: 'Every footprint tile of a chairs item below its background rows is a seat.',
+  seats:
+    'Every footprint tile of a chairs item below its background rows is a seat. A chair faces ' +
+    'the way its orientation says: front faces down, back faces up, left faces left, right (or ' +
+    'side) faces right.',
+  workstations:
+    'An agent works at a PC only from a chair RIGHT AGAINST its desk: the tile the seat faces ' +
+    'must be a tile of the desk itself, with no gap tile between them, and the PC must stand on ' +
+    `that desk within ${AUTO_ON_FACING_DEPTH} tiles ahead of the seat (or one tile to the side, up to ` +
+    `${AUTO_ON_SIDE_DEPTH} deep) with its screen facing the seat. So: a back chair on the row ` +
+    'just below the desk, working at a front PC; a front chair on the row just above it, at a ' +
+    'back PC; a left or right chair in the column right beside it, at a side PC turned to it. A ' +
+    'chair one tile off its desk is only a seat: its agent sits there, but its PC never lights ' +
+    'up. Check it with picture_layout.',
   floor:
     'A floor tile has a pattern (floor_patterns[].pattern) and a colour in colorize mode ' +
     '({h 0..360, s 0..100, b -100..100, c -100..100, colorize: true}).',
@@ -475,4 +511,8 @@ const CATALOG_RULES = {
     'edit_layout applies its ops in order to a copy and keeps all or none: check each placement ' +
     'against these rules, and read a refusal (op index + reason) to fix the batch. It is refused ' +
     'while someone has unsaved changes in the layout editor; undo_layout_edit reverts the newest edit.',
+  picture_layout:
+    'picture_layout shows the office as the user sees it (`area` or `rect` to crop, `grid` for ' +
+    'tile numbers): look after an edit to iterate, and always at least once before you finish, ' +
+    'checking the result against what was asked.',
 };

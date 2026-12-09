@@ -24,8 +24,10 @@ export const editCharacters = defineTool({
     'remove_from_directory {character, directory}. A character is an id, exact name, palette ' +
     'index or batch ref; a Directory is named as launch_agent names one. The reply lists what ' +
     'changed and pictures every character created or changed (PNG after the JSON: standing ' +
-    `facing down, up and right; at most ${CHARACTER_PREVIEW_LIMIT}): check it against what was ` +
-    'asked and adjust with update_character, then launch_agent with the character; ' +
+    `facing down, up and right; at most ${CHARACTER_PREVIEW_LIMIT}): look at it, adjust with ` +
+    'update_character and look again; before you finish, check the final picture of every ' +
+    'character you made or changed against what was asked (list_characters `preview` shows any ' +
+    'again). Then launch_agent with the character; ' +
     'undo_character_edit reverts the whole batch. Refused while ' +
     "someone has unsaved changes in the Characters view; the greeter's character (char-0) can't " +
     'be deleted.',

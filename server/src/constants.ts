@@ -414,6 +414,10 @@ export const CHARACTER_SUMMARY_NAMES = 3;
  *  replied when no turn end is heard (a CLI without hooks or transcript). */
 export const SELF_CLOSE_FALLBACK_MS = 10_000;
 
+// ── Layout pictures (server/src/mcp/layoutPictures.ts) ─────
+/** How long picture_layout waits for an open office to draw the layout. */
+export const LAYOUT_PICTURE_TIMEOUT_MS = 8_000;
+
 // ── Character art (server/src/characterArt.ts) ──────────────
 /** Screen pixels per sprite pixel in a character preview PNG (whole number, so the
  *  pixel art stays crisp): a 16x32 frame becomes 64x128. */

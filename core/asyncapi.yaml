@@ -107,6 +107,7 @@ components:
         # Message show (an agent messaged others through the Pixel Office MCP)
         - $ref: '#/components/schemas/AgentMessageShow'
         # Layout
+        - $ref: '#/components/schemas/LayoutPictureRequest'
         - $ref: '#/components/schemas/LayoutLoaded'
         - $ref: '#/components/schemas/AgentLayoutEditStatus'
         - $ref: '#/components/schemas/AgentCharacterEditStatus'
@@ -163,6 +164,7 @@ components:
         - $ref: '#/components/schemas/SaveAgentSeats'
         - $ref: '#/components/schemas/SaveLayout'
         - $ref: '#/components/schemas/LayoutEditing'
+        - $ref: '#/components/schemas/LayoutPicture'
         - $ref: '#/components/schemas/UndoAgentLayoutEdit'
         - $ref: '#/components/schemas/SaveCharacterProfiles'
         - $ref: '#/components/schemas/CharactersEditing'
@@ -1888,6 +1890,63 @@ components:
         layout:
           type: object
           description: Opaque layout object; format owned by the rendering layer.
+
+    LayoutPictureRequest:
+      description: |
+        The Pixel Office MCP's picture_layout: draw the office as it is now
+        (floors, walls, carpets, furniture in its state, characters, pets; no
+        hover, selection or editor overlays) into a PNG and answer with
+        `layoutPicture` carrying the same `requestId`. `area` crops it to a
+        rectangle of tiles; `grid` adds tile lines and column / row numbers
+        along the top and left edges. Privileged offices only; the first
+        answer is used, later ones are ignored.
+      type: object
+      additionalProperties: false
+      required: [type, requestId, grid]
+      properties:
+        type:
+          const: layoutPictureRequest
+        requestId:
+          type: string
+        area:
+          $ref: '#/components/schemas/TileRect'
+        grid:
+          type: boolean
+
+    TileRect:
+      description: A rectangle of tiles (its top-left tile and its size in tiles).
+      type: object
+      additionalProperties: false
+      required: [col, row, cols, rows]
+      properties:
+        col:
+          type: integer
+        row:
+          type: integer
+        cols:
+          type: integer
+        rows:
+          type: integer
+
+    LayoutPicture:
+      description: |
+        An office's answer to `layoutPictureRequest`: the picture as a base64
+        PNG, or `error` saying why it could not draw one. `editing`: its
+        layout editor holds unsaved changes, which the picture shows.
+      type: object
+      additionalProperties: false
+      required: [type, requestId]
+      properties:
+        type:
+          const: layoutPicture
+        requestId:
+          type: string
+        png:
+          type: string
+        error:
+          type: string
+        editing:
+          type: boolean
 
     LayoutEditing:
       description: |

@@ -371,12 +371,14 @@ export function handleClientMessage(
 
     case 'layoutEditing':
     case 'undoAgentLayoutEdit':
+    case 'layoutPicture':
     case 'charactersEditing':
     case 'undoAgentCharacterEdit':
     case 'officeMcpConsentResponse':
     case 'setOfficeMcpEnabled':
     case 'setOfficeMcpReadOnly':
-      // The Pixel Office MCP's consent, its switches, the editing lock and undo.
+      // The Pixel Office MCP's consent, its switches, the editing lock and undo,
+      // and an office's picture of the layout (picture_layout).
       ctx.officeMcp?.handleMessage(msg, ctx.client, (m) => send({ ...m }));
       break;
 

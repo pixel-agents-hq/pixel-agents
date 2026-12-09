@@ -6,6 +6,7 @@
  * tools with that agent's token. Asserted only on what the client gets back.
  */
 
+import { PNG } from 'pngjs';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import type { LoadedAssets, LoadedPetSprites } from '../src/assetLoader.js';
@@ -269,5 +270,65 @@ describe('get_layout and list_catalog (composed server, seeded layout.json)', ()
     const desks = await call(client, 'list_catalog', { category: 'desks' });
     expect((desks.furniture as Json[]).every((f) => f.category === 'desks')).toBe(true);
     expect(desks.furniture.length).toBeGreaterThan(0);
+  });
+
+  // ── picture_layout ──────────────────────────────────────────
+
+  /** The office's picture answer: a 2x1 PNG (what any office's drawing would be, to the server). */
+  const PICTURE = PNG.sync
+    .write(Object.assign(new PNG({ width: 2, height: 1 }), {}))
+    .toString('base64');
+
+  it('picture_layout: a privileged office draws the crop, the agent gets its PNG; a read-only office is never asked', async () => {
+    const { client } = await agentClient();
+    const viewer = await h.connectOffice({ privileged: false });
+    // The first office answers every request it gets, as the webview does.
+    const requests: Json[] = [];
+    h.socket.on('message', (data) => {
+      const msg = JSON.parse(String(data)) as Json;
+      if (msg.type !== 'layoutPictureRequest') return;
+      requests.push(msg);
+      send({ type: 'layoutPicture', requestId: msg.requestId, png: PICTURE });
+    });
+
+    const whole = await h.callTool(client, 'picture_layout');
+    expect(whole.isError, whole.text).toBe(false);
+    expect(whole.value!.shows).toBe('the whole office');
+    expect(whole.images).toEqual([{ data: PICTURE, mimeType: 'image/png' }]);
+    expect(requests[0]).toMatchObject({ grid: false });
+    expect(requests[0].area).toBeUndefined();
+
+    const rect = await h.callTool(client, 'picture_layout', {
+      rect: { col: 2, row: 3, width: 4, height: 2 },
+      grid: true,
+    });
+    expect(rect.value!.shows).toEqual({ col: 2, row: 3, width: 4, height: 2 });
+    expect(requests[1]).toMatchObject({ grid: true, area: { col: 2, row: 3, cols: 4, rows: 2 } });
+
+    // An Area: its bounding box plus a tile all round (inside the grid), so its walls show.
+    const room = await h.callTool(client, 'picture_layout', { area: 'blue ROOM' });
+    const { col, row, width, height } = room.value!.shows as Json;
+    expect(requests[2].area).toEqual({ col, row, cols: width, rows: height });
+    expect(col).toBe(0);
+    expect(width).toBeLessThan(room.value!.grid.cols);
+
+    expect(viewer.received.some((m) => m.type === 'layoutPictureRequest')).toBe(false);
+
+    const unknown = await h.callTool(client, 'picture_layout', { area: 'Attic' });
+    expect(unknown.isError).toBe(true);
+    expect(unknown.text).toContain('No Area "Attic"');
+  });
+
+  it('picture_layout: an office that cannot draw it says why, and the agent is told', async () => {
+    const { client } = await agentClient();
+    h.socket.on('message', (data) => {
+      const msg = JSON.parse(String(data)) as Json;
+      if (msg.type === 'layoutPictureRequest') {
+        send({ type: 'layoutPicture', requestId: msg.requestId, error: 'no canvas here' });
+      }
+    });
+    const reply = await h.callTool(client, 'picture_layout');
+    expect(reply.isError).toBe(true);
+    expect(reply.text).toContain('no canvas here');
   });
 });

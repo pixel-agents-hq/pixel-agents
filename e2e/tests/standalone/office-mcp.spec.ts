@@ -1,4 +1,7 @@
 import type { Page } from '@playwright/test';
+import * as fs from 'fs';
+import * as path from 'path';
+import { PNG } from 'pngjs';
 
 import { expect, test } from '../../fixtures/standalone';
 import { finishIntro } from '../../helpers/intro';
@@ -160,5 +163,51 @@ test.describe('Standalone / Pixel Office MCP', () => {
 
     // And the text reached the helper's terminal, tagged with who sent it.
     await expect(helperTerminal).toContainText(`agent 1] ${text}`, { timeout: 15_000 });
+  });
+
+  test('picture_layout: the open office draws the room and the agent gets the picture, whole or cropped, with a numbered grid @area:standalone', async ({
+    page,
+    standalone,
+  }) => {
+    test.setTimeout(90_000);
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible({ timeout: 30_000 });
+    await finishIntro(dialog, { mcp: true });
+    await waitForClaudeHookSetup(standalone.tmpHome);
+    await arrangeNextClaudeInvocation(
+      standalone.tmpHome,
+      claudeScenario('office mcp picture')
+        .at(1_000)
+        .callOfficeMcp('picture_layout', { grid: true })
+        .at(3_000)
+        .callOfficeMcp('get_layout', {})
+        .at(4_000)
+        .callOfficeMcp('picture_layout', { rect: { col: 2, row: 4, width: 1, height: 1 } })
+        .holdOpenFor(60_000)
+        .build(),
+    );
+    await clickAddAgent(page);
+    const card = page.getByTitle('Agent 1', { exact: true });
+    await expect(card).toBeVisible({ timeout: 15_000 });
+    await card.click();
+    const terminal = page.locator('.xterm:visible');
+    // 14x8 tiles plus a tile of headroom, at 4 pixels a sprite pixel, plus the grid's
+    // 28-pixel margin for the numbers.
+    await expect(terminal).toContainText('picture_layout → ok (image 924x604)', {
+      timeout: 15_000,
+    });
+    // One tile (the west chair), at the same zoom, with no grid.
+    await expect(terminal).toContainText('picture_layout → ok (image 64x128)', {
+      timeout: 15_000,
+    });
+
+    // The whole office, drawn: floor, walls and characters, not one flat colour.
+    const wholePng = fs.readFileSync(
+      path.join(standalone.tmpHome, 'mcp-images', 'picture_layout-0.png'),
+    );
+    const whole = PNG.sync.read(wholePng);
+    const colours = new Set<number>();
+    for (let i = 0; i < whole.data.length; i += 4) colours.add(whole.data.readUInt32BE(i));
+    expect(colours.size).toBeGreaterThan(20);
   });
 });

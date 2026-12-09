@@ -28,6 +28,7 @@ export type ServerMessage =
   | AgentContextUsage
   | AgentVisit
   | AgentMessageShow
+  | LayoutPictureRequest
   | LayoutLoaded
   | AgentLayoutEditStatus
   | AgentCharacterEditStatus
@@ -75,6 +76,7 @@ export type ClientMessage =
   | SaveAgentSeats
   | SaveLayout
   | LayoutEditing
+  | LayoutPicture
   | UndoAgentLayoutEdit
   | SaveCharacterProfiles
   | CharactersEditing
@@ -275,6 +277,20 @@ export interface AgentMessageShow {
   fromId: number;
   toIds: number[];
   gist: string;
+}
+
+export interface LayoutPictureRequest {
+  type: 'layoutPictureRequest';
+  requestId: string;
+  area?: TileRect;
+  grid: boolean;
+}
+
+export interface TileRect {
+  col: number;
+  row: number;
+  cols: number;
+  rows: number;
 }
 
 export interface LayoutLoaded {
@@ -748,6 +764,14 @@ export interface SaveLayout {
 export interface LayoutEditing {
   type: 'layoutEditing';
   dirty: boolean;
+}
+
+export interface LayoutPicture {
+  type: 'layoutPicture';
+  requestId: string;
+  png?: string;
+  error?: string;
+  editing?: boolean;
 }
 
 export interface UndoAgentLayoutEdit {

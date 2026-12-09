@@ -25,7 +25,11 @@ export const editLayout = defineTool({
     'launched into the Directory sit in the Area); resize_grid {left?, right?, top?, bottom?} ' +
     '(tiles to add, up to the grid limit in list_catalog rules; negative removes an edge, only when it is all void with no furniture). ' +
     'Growing left or top shifts every coordinate after it in the batch. `tiles` mixes {col,row} and ' +
-    '{col,row,width,height}; a tile off the grid refuses. A room is floor + walls + an Area. ' +
+    '{col,row,width,height}; a tile off the grid refuses. A room is floor + walls + an Area. A ' +
+    "desk's chair goes RIGHT AGAINST the desk, facing it, with no gap tile: one a tile away is " +
+    "only a seat, and its agent's PC never works (list_catalog rules: workstations). " +
+    'picture_layout shows the result as the user sees it: look after an edit, fix what is off, ' +
+    'and picture what you changed at least once before you finish. ' +
     'Refused while someone has unsaved changes in the layout editor. undo_layout_edit reverts the newest edit.',
   input: {
     ops: z

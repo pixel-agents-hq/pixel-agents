@@ -10,6 +10,7 @@ import { listCatalog } from './listCatalog.js';
 import { listCharacters } from './listCharacters.js';
 import { listDirectories } from './listDirectories.js';
 import { listWardrobe } from './listWardrobe.js';
+import { pictureLayout } from './pictureLayout.js';
 import { readAgentTerminal } from './readAgentTerminal.js';
 import { sendMessage } from './sendMessage.js';
 import { undoCharacterEdit } from './undoCharacterEdit.js';
@@ -34,5 +35,6 @@ export const OFFICE_TOOLS: readonly OfficeTool[] = [
   launchAgent,
   closeAgent,
   editLayout,
+  pictureLayout,
   undoLayoutEdit,
 ];

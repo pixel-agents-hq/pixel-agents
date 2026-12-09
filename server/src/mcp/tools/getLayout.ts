@@ -9,15 +9,7 @@ import {
   tileChart,
 } from '../layoutView.js';
 import { defineTool, ok, refuse } from '../tool.js';
-
-const rect = z
-  .object({
-    col: z.number().int().describe('Left column of the rectangle.'),
-    row: z.number().int().describe('Top row of the rectangle.'),
-    width: z.number().int().min(1).describe('Columns it spans.'),
-    height: z.number().int().min(1).describe('Rows it spans.'),
-  })
-  .describe('A rectangle of tiles: { col, row, width, height }.');
+import { tileRectInput as rect } from './tileRectInput.js';
 
 export const getLayout = defineTool({
   name: 'get_layout',

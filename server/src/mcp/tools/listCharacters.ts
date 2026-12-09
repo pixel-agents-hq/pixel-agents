@@ -32,7 +32,8 @@ export const listCharacters = defineTool({
     "character, and the agents wearing it now. Unset colours are the art's own (or a default: see " +
     "list_wardrobe's rules). `preview`: characters to picture (an id, exact name or palette index " +
     'each), returned as PNG images after the JSON, in `previews` order: each one standing facing ' +
-    `down, up and right, every sprite pixel a block (at most ${CHARACTER_PREVIEW_LIMIT} a call).`,
+    `down, up and right, every sprite pixel a block (at most ${CHARACTER_PREVIEW_LIMIT} a call): ` +
+    'the quick way to see a character while you build it.',
   input: {
     preview: z
       .array(z.union([z.string().min(1), z.number().int()]))

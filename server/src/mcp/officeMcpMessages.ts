@@ -4,18 +4,20 @@
  * webview alike): the consent (the Intro step) and the Settings switches — each an
  * absolute state, one config write, every office hearing the result; turning
  * it off revokes every agent's access at once — and the layout editor's
- * editing lock and "Undo <agent>'s edit", and the Characters view's editing lock and
- * "Undo <agent>'s edit".
+ * editing lock and "Undo <agent>'s edit", an office's picture of the layout
+ * (picture_layout), and the Characters view's editing lock and "Undo <agent>'s edit".
  */
 
 import type { ServerMessage } from '../../../core/src/messages.js';
 import type { CharacterEdits } from './characterEdits.js';
 import type { LayoutEdits } from './layoutEdits.js';
+import type { LayoutPictures } from './layoutPictures.js';
 import type { OfficeMcp } from './officeMcp.js';
 
 export interface OfficeMcpMessageContext {
   officeMcp: OfficeMcp;
   layoutEdits: LayoutEdits;
+  layoutPictures: Pick<LayoutPictures, 'answer'>;
   characterEdits: Pick<CharacterEdits, 'setEditing' | 'undo' | 'statusMessage'>;
   /** The office sending it, as the editing lock keys it (absent: no lock report). */
   client?: object;
@@ -53,6 +55,10 @@ export function handleOfficeMcpMessage(
       if (ctx.client && typeof msg.dirty === 'boolean') {
         layoutEdits.setEditing(ctx.client, msg.dirty);
       }
+      return true;
+    case 'layoutPicture':
+      // An office's picture for picture_layout (the first answer wins).
+      ctx.layoutPictures.answer(msg);
       return true;
     case 'charactersEditing':
       // The Characters view holds (or no longer holds) an unsaved draft: agents' Character edits wait.
