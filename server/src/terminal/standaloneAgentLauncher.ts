@@ -155,6 +155,14 @@ export function launchStandaloneAgent(
     seatId: options.asks?.seatId ?? options.resume?.seatId,
     worktree: options.worktree,
     nickname: options.asks?.nickname,
+    ...(options.asks?.launchedBy !== undefined
+      ? {
+          launchedBy: {
+            id: options.asks.launchedBy,
+            ...(options.asks.firstMessage ? { text: options.asks.firstMessage } : {}),
+          },
+        }
+      : {}),
     // Where its session runs: a hook naming this folder is no move.
     cwd,
   });

@@ -6,6 +6,7 @@ import {
   parseDiscordInvite,
 } from '../../../core/src/discordInvite.js';
 import type {
+  AgentLauncher,
   AgentMessageShow,
   AgentVisit,
   AgentWorktree,
@@ -18,12 +19,7 @@ import { handleCastMessage } from '../characters/castMessages.js';
 import { castStore } from '../characters/castStore.js';
 import { startOfficeSync } from '../characters/officeSprites.js';
 import { type Card, cardOrderOf } from '../components/cardBar.js';
-import { MESSAGE_DIALOG_ARRIVE_TIMEOUT_MS } from '../constants.js';
-import {
-  messageDialogShown,
-  type MessageSpeaker,
-  showMessageDialog,
-} from '../messages/messageDialogs.js';
+import { presentMessage } from '../messages/presentMessage.js';
 import { playChime } from '../notificationSound.js';
 import { clearAgentContextUsed, setAgentContextUsed } from '../office/contextGauge.js';
 import { applyAgentVisit } from '../office/engine/agentVisit.js';
@@ -528,6 +524,23 @@ export function useExtensionMessages(
           if (isHeadlessAgent(msg.isExternal as boolean | undefined, runsTerminals)) {
             os.setHeadless(id, true);
           }
+          // Launched by another agent (launch_agent): its launcher walks to its
+          // seat, and it appears as the launcher arrives, its first message said.
+          const launcher = msg.launchedBy as AgentLauncher | undefined;
+          if (launcher && os.characters.has(launcher.id)) {
+            os.holdSpawn(id);
+            presentMessage(
+              os,
+              {
+                fromId: launcher.id,
+                toIds: [id],
+                gist: launcher.text?.split('\n')[0] ?? '',
+                text: launcher.text,
+                dialog: launcher.text !== undefined,
+              },
+              () => os.releaseSpawn(id),
+            );
+          }
         }
         saveAgentSeats(os);
       } else if (msg.type === 'agentClosed') {
@@ -956,38 +969,10 @@ export function useExtensionMessages(
         // snapshot re-sends every agent's, so a reconnect takes it as the truth.
         applyAgentVisit(os, msg as AgentVisit);
       } else if (msg.type === 'agentMessageShow') {
-        // An agent messaged others: its character walks to each one (shown
-        // only by the offices open at the time; under reduced motion it stays).
+        // An agent messaged others: its character walks over, and the words
+        // show at the office's foot as it arrives (offices open at the time only).
         const show = msg as AgentMessageShow;
-        // Who said what to whom, at the office's foot (MessageDialogs): taken
-        // now, opened as the sender reaches its recipient, and the sender
-        // stays there until it closes.
-        const speaker = (id: number): MessageSpeaker | null => {
-          const ch = os.characters.get(id);
-          const name = os.pieces.nameOf(id);
-          return ch && name !== null ? { id, palette: ch.palette, repeat: ch.repeat, name } : null;
-        };
-        const from = speaker(show.fromId);
-        const to = show.toIds.map(speaker).filter((s): s is MessageSpeaker => s !== null);
-        let key: number | null = null;
-        const open = (): void => {
-          if (key !== null || !from || to.length === 0) return;
-          key = showMessageDialog({
-            from,
-            to,
-            text: show.text ?? show.gist,
-            isGist: show.text === undefined,
-          });
-        };
-        const walking = os.visits.showMessage(show.fromId, show.toIds, show.gist, {
-          walk: !prefersReducedMotion(),
-          onArrive: open,
-          holdWhile: () => key !== null && messageDialogShown(key),
-        });
-        // A walk cut short (a server Visit takes the sender) never arrives:
-        // the words show all the same.
-        if (walking) setTimeout(open, MESSAGE_DIALOG_ARRIVE_TIMEOUT_MS);
-        else open();
+        presentMessage(os, show);
       }
     };
     const unsubscribe = transport.onMessage(handler);

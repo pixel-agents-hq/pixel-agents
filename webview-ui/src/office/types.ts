@@ -192,6 +192,10 @@ export interface Character extends Blinker {
   matrixEffectTimer: number;
   /** Per-column random seeds (16 values) for staggered rain timing */
   matrixEffectSeeds: number[];
+  /** Not here yet: an agent another one launched, waiting for its launcher to
+   *  reach its seat (OfficeState.holdSpawn). Not drawn, labelled or hit, its
+   *  spawn effect held at its start until `releaseSpawn`. */
+  spawnHeld?: boolean;
   /** Directory name — the agent's origin label (only set for multi-root workspaces) */
   directoryName?: string;
   /** The Worktree the agent runs in (its label and card show the branch);

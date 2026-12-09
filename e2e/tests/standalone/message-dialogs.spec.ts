@@ -244,4 +244,64 @@ test.describe('Standalone / Message dialogs', () => {
     await page.screenshot({ path: testInfo.outputPath('native.png') });
     await expect(box).toBeHidden({ timeout: 12_000 });
   });
+
+  test('an agent launching another walks to its seat; it appears as the launcher arrives, and its first message shows @area:standalone', async ({
+    page,
+    standalone,
+  }, testInfo) => {
+    test.setTimeout(120_000);
+    const firstMessage =
+      'Write tests for parseRecord: empty lines, quoted commas, a trailing newline.';
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible({ timeout: 30_000 });
+    await finishIntro(dialog, { mcp: true });
+    await waitForClaudeHookSetup(standalone.tmpHome);
+    await arrangeNextClaudeInvocation(
+      standalone.tmpHome,
+      claudeScenario('launcher')
+        .at(4_000)
+        .callOfficeMcp('launch_agent', {
+          directory: standalone.workspaceDir,
+          first_message: firstMessage,
+          nickname: 'tests',
+        })
+        .holdOpenFor(90_000)
+        .build(),
+    );
+    await arrangeNextClaudeInvocation(
+      standalone.tmpHome,
+      claudeScenario('launched').holdOpenFor(90_000).build(),
+    );
+    await clickAddAgent(page);
+    await expect(page.getByTitle('Agent 1', { exact: true })).toBeVisible({ timeout: 15_000 });
+    await page.getByRole('button', { name: 'Hide terminal' }).click();
+    await page.mouse.move(1275, 450);
+
+    // The new agent joins (its card) while its character waits, unseen, for
+    // the launcher to reach its seat.
+    const spawnHeld = () =>
+      page.evaluate(() => {
+        interface Hooks {
+          getCharacters?: () => Array<{ id: number; spawnHeld?: boolean }>;
+        }
+        const hooks = (window as { __pixelAgentsTestHooks?: Hooks }).__pixelAgentsTestHooks;
+        return hooks?.getCharacters?.().find((ch) => ch.id === 2)?.spawnHeld ?? null;
+      });
+    await expect.poll(spawnHeld, { timeout: 30_000 }).toBe(true);
+    // (Its launch opened its terminal: the office back in full view.)
+    const hide = page.getByRole('button', { name: 'Hide terminal' });
+    if (await hide.isVisible()) await hide.click();
+    await page.mouse.move(1275, 450);
+    const box = messageDialog(page);
+    await expect(box).toBeHidden();
+
+    // The launcher arrives: the character appears and the first message shows.
+    await expect(box).toBeVisible({ timeout: 15_000 });
+    await expect(box).toContainText(firstMessage);
+    expect(await spawnHeld()).toBeFalsy();
+    await page.waitForTimeout(1_500);
+    await page.screenshot({ path: testInfo.outputPath('launch.png') });
+    await expect(box).toBeHidden({ timeout: 12_000 });
+    await page.waitForTimeout(3_000);
+  });
 });

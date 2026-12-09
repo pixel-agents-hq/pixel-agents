@@ -41,6 +41,7 @@ export type MatrixEffectTick = 'none' | 'running' | 'spawned' | 'despawned';
 
 export function advanceMatrixEffect(ch: Character, dt: number): MatrixEffectTick {
   if (!ch.matrixEffect) return 'none';
+  if (ch.spawnHeld) return 'running';
   ch.matrixEffectTimer += dt;
   if (ch.matrixEffectTimer < MATRIX_EFFECT_DURATION) return 'running';
   if (ch.matrixEffect === 'despawn') return 'despawned';

@@ -39,6 +39,9 @@ export interface LaunchAsks {
   /** A seat id: taken when free, else the office picks one. Wins over a
    *  resumed agent's old seat. */
   seatId?: string;
+  /** The agent that asked for this launch (launch_agent's caller): the office
+   *  walks it over as the new agent appears. */
+  launchedBy?: number;
 }
 
 /** Asks that passed the check: the Nickname trimmed, the permission mode

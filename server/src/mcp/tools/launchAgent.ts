@@ -67,7 +67,7 @@ export const launchAgent = defineTool({
   group: 'agents',
   changes: true,
   uses: ['launch'],
-  run: async (args, { office }) => {
+  run: async (args, { caller, office }) => {
     const result = await office.launch.launchAgent({
       directory: args.directory,
       character: args.character,
@@ -79,6 +79,8 @@ export const launchAgent = defineTool({
         firstMessage: args.first_message,
         model: args.model,
         permissionMode: args.permission_mode,
+        // The office walks the caller over to its new agent's seat.
+        launchedBy: caller,
       },
     });
     if (!result.ok) return refuse(result.reason);

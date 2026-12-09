@@ -142,7 +142,10 @@ test.describe('Standalone / Pixel Office MCP', () => {
     // The Message show: a dialog at the office's foot says who sent what to
     // whom, the words themselves (not the gist), and the sender's character
     // walks over to the helper's.
-    const messageDialog = page.locator('[data-testid="message-dialog"][data-from="1"]');
+    // (The launch's first message showed in one before it.)
+    const messageDialog = page
+      .locator('[data-testid="message-dialog"][data-from="1"]')
+      .filter({ hasText: text });
     await expect(messageDialog).toBeVisible({ timeout: 30_000 });
     await expect(messageDialog).toHaveAttribute('data-to', '2');
     await expect(messageDialog).toContainText(text);

@@ -23,6 +23,7 @@ export function agentCreatedMessage(id: number, agent: AgentState): Record<strin
     // The office shows name and branch; the folder stays server-side.
     worktree: officeWorktree(agent),
     nickname: agent.nickname,
+    launchedBy: agent.launchedBy,
   };
 }
 

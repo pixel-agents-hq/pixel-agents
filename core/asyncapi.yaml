@@ -292,6 +292,25 @@ components:
             The Nickname the agent was launched with (Pixel Office MCP
             launch_agent): shown after its Directory on its card and label.
             Only a label: it never makes the agent a Teammate.
+        launchedBy:
+          $ref: '#/components/schemas/AgentLauncher'
+
+    AgentLauncher:
+      description: >-
+        The agent that launched another through the Pixel Office MCP
+        (launch_agent), and the first message it gave it (`text`). An office
+        showing the launcher walks it to the new agent's seat; the new
+        character appears as it arrives and the first message shows as a
+        Message. Only on the launch's own agentCreated: never in the connect
+        snapshot.
+      type: object
+      additionalProperties: false
+      required: [id]
+      properties:
+        id:
+          type: integer
+        text:
+          type: string
 
     AgentClosed:
       description: An agent has been removed from the office.

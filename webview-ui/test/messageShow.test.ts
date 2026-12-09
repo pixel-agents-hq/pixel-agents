@@ -281,3 +281,22 @@ test('without a walk the dialog opens at once', () => {
   os.visits.showMessage(1, [2], 'Quietly', { walk: false, onArrive: () => opened++ });
   assert.equal(opened, 1);
 });
+
+test('an agent launched by another stays unseen until released, and one removed meanwhile just goes', () => {
+  const os = office();
+  os.addAgent(4, undefined, undefined, undefined, false);
+  os.holdSpawn(4);
+  run(os, 2);
+  const held = os.characters.get(4)!;
+  assert.equal(held.spawnHeld, true);
+  assert.equal(held.matrixEffect, 'spawn', 'its spawn effect waits at its start');
+  assert.equal(os.getCharacterAt(held.x, held.y - 4), null, 'nothing to click');
+
+  os.releaseSpawn(4);
+  runUntil(os, () => os.characters.get(4)!.matrixEffect === null, 'the spawn to play');
+
+  os.addAgent(5, undefined, undefined, undefined, false);
+  os.holdSpawn(5);
+  os.removeAgent(5);
+  assert.equal(os.characters.has(5), false);
+});

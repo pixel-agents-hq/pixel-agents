@@ -387,6 +387,7 @@ export function renderScene(
 
   // Characters
   for (const ch of characters) {
+    if (ch.spawnHeld) continue; // not here yet: its launcher is on its way
     const sprites = getCharacterSprites(ch.palette, ch.repeat, ch.blinkShut > 0);
     const spriteData = getCharacterSprite(ch, sprites);
     const cached = getCachedSprite(spriteData, zoom);
