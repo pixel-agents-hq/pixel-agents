@@ -323,6 +323,13 @@ export interface HookProvider {
    *  (Claude: `relocated`, `worktree-state`), else null. What the runtime
    *  follows an agent by without hooks. Undefined = no such records. */
   sessionMoveFromRecord?(record: unknown): SessionWhereabouts | null;
+  /** Whether a transcript record says the CLI's response stream broke midway
+   *  and the CLI did not retry it, leaving the agent idle mid-task (Claude: the
+   *  synthetic "API Error: Connection lost mid-response" message). The office
+   *  then types `continue` into the agent's terminal after a quiet while
+   *  (server/src/autoResume.ts). Only that one error: never a refusal, an
+   *  authentication or usage-limit error. Undefined = never auto-resumed. */
+  isStreamCut?(record: unknown): boolean;
   /** How this CLI loads a set of instructions for one session (Claude: a
    *  plugin folder holding a skill). Undefined = it has no such thing: the
    *  session is sent to the instructions another way (the tutorial's brief

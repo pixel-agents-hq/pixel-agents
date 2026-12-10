@@ -117,6 +117,13 @@ export function setTeamSwitchCallback(
  *  which misses the main store and changes nothing. */
 let sessionMovedCallback: ((agentId: number, where: SessionWhereabouts) => void) | null = null;
 
+/** Told every record read off an agent's transcript (autoResume.ts). */
+let transcriptRecordCallback: ((agentId: number, record: unknown) => void) | null = null;
+
+export function setTranscriptRecordCallback(cb: typeof transcriptRecordCallback): void {
+  transcriptRecordCallback = cb;
+}
+
 export function setSessionMovedCallback(cb: typeof sessionMovedCallback): void {
   sessionMovedCallback = cb;
 }
@@ -344,6 +351,8 @@ export function processTranscriptLine(
     // hook names the session's folder at once and leads; the records, read
     // later, are history — replaying an old one would move the agent back
     // where a later hook already moved it from) --
+    transcriptRecordCallback?.(agentId, record);
+
     const moved = hookProvider?.sessionMoveFromRecord?.(record);
     if (moved && !agent.hookDelivered) sessionMovedCallback?.(agentId, moved);
 

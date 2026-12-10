@@ -425,6 +425,16 @@ export const MESSAGE_SCREEN_TOKEN_LENGTH = 16;
  *  keypresses are — a TUI may read one chunk of several keys as one input. */
 export const MESSAGE_KEY_DELAY_MS = 50;
 
+// ── Auto-resume (server/src/autoResume.ts) ─────────────────
+/** How long an agent whose response stream broke midway stays quiet before
+ *  the office types `continue` into its terminal. */
+export const AUTO_RESUME_DELAY_MS = 30_000;
+/** Auto-resumes in a row per agent before the office leaves it to the user
+ *  (a turn that ends normally starts the count again). */
+export const AUTO_RESUME_MAX_IN_A_ROW = 3;
+/** What the office types to resume it. */
+export const AUTO_RESUME_TEXT = 'continue';
+
 // ── Visits (server/src/visits.ts) ────────────────────────────
 /** A visit without `stay` is over once its character has walked there and
  *  lingered (core's VISIT_LINGER_MS); this is the walk's allowance. An office
