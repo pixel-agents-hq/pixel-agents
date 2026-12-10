@@ -46,6 +46,9 @@ export interface AgentState {
   pendingClear?: boolean;
   /** Hook-generated tool ID for PreToolUse/PostToolUse correlation */
   currentHookToolId?: string;
+  /** The last turn end was "waiting for input" (idle prompt), not a finished turn.
+   *  Replayed to late clients with the waiting status. */
+  awaitingInput?: boolean;
   /** Tool name from the most recent PreToolUse, used to correlate a later SubagentStart
    *  event with the parent tool that launched it. */
   currentHookToolName?: string;

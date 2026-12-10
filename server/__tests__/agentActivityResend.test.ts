@@ -253,6 +253,16 @@ describe('resendAgentActivity', () => {
     expect(sent.filter((m) => m.type === 'agentTeamInfo')).toHaveLength(0);
   });
 
+  it('tells a connecting office the agent waits for input, not that it is done', () => {
+    const store = new AgentStateStore();
+    store.set(1, createTestAgent({ id: 1, isWaiting: true, awaitingInput: true }));
+    store.set(2, createTestAgent({ id: 2, isWaiting: true, awaitingInput: false }));
+    const sent: Array<Record<string, unknown>> = [];
+    resendAgentActivity((msg) => sent.push(msg), store);
+    expect(sent.find((m) => m.id === 1)).toMatchObject({ status: 'waiting', awaitingInput: true });
+    expect(sent.find((m) => m.id === 2)?.awaitingInput).toBeUndefined();
+  });
+
   it('sends waiting status only when agent is waiting', () => {
     let store = new AgentStateStore();
     store.set(1, createTestAgent({ id: 1, isWaiting: true }));

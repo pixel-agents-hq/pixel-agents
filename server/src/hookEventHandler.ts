@@ -782,6 +782,7 @@ export class HookEventHandler {
     agent.permissionSent = false;
     agent.hadToolsInTurn = false;
     agent.currentHookToolId = undefined;
+    agent.awaitingInput = awaitingInput;
     this.agents.broadcast({
       type: 'agentStatus',
       id: agentId,
