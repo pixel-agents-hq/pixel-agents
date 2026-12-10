@@ -4,6 +4,7 @@ import * as path from 'path';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { folderSize } from '../src/worktreeInspect.js';
+import { removeTempDir } from './helpers/removeTempDir.js';
 
 /**
  * A Worktree's size, as the Worktrees list shows it: every byte under its
@@ -13,7 +14,7 @@ import { folderSize } from '../src/worktreeInspect.js';
 describe('folderSize', () => {
   const dirs: string[] = [];
   afterEach(() => {
-    for (const dir of dirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
+    for (const dir of dirs.splice(0)) removeTempDir(dir);
   });
 
   function tree(): string {
