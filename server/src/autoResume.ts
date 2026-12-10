@@ -7,8 +7,10 @@
  * upstream blips, so when an agent's transcript ends on one and stays quiet
  * for AUTO_RESUME_DELAY_MS, the office types `continue` into its terminal, as
  * its user would. At most AUTO_RESUME_MAX_IN_A_ROW times in a row per agent:
- * a turn that ends normally starts the count again, and past the cap the
- * agent is left to its user. Only that error (the provider's `isStreamCut`):
+ * work done since (a tool that finished, or a turn that ended normally) starts
+ * the count again, and past the cap the agent is left to its user. A long
+ * autonomous run never ends its turn, so a cut an hour into it is a new blip,
+ * not the same one again. Only that error (the provider's `isStreamCut`):
  * a refusal, a login or a usage limit is never answered with `continue`.
  *
  * Fed every transcript record (transcriptParser's record callback); types
@@ -30,11 +32,18 @@ import type { AgentTerminals } from './terminal/agentTerminals.js';
 import { PLAIN_INPUT_MODES, typeInto } from './terminal/agentTerminals.js';
 
 interface AgentResumes {
-  /** Resumes typed since the last turn that ended normally. */
+  /** Resumes typed with no work done since (no tool finished, no turn ended). */
   inARow: number;
   /** The last conversation record (a user's or an assistant's) was a stream cut. */
   endsOnCut: boolean;
   timer?: ReturnType<typeof setTimeout>;
+}
+
+/** A user record answering a tool call: the agent got work done. */
+function carriesToolResult(record: Record<string, unknown>): boolean {
+  if (record.type !== 'user' || !isRecord(record.message)) return false;
+  const content = record.message.content;
+  return Array.isArray(content) && content.some((b) => isRecord(b) && b.type === 'tool_result');
 }
 
 export interface AutoResumeOptions {
@@ -73,6 +82,7 @@ export class AutoResume {
       // The conversation went on (its user typed, or our `continue` landed).
       state.endsOnCut = false;
       this.disarm(state);
+      if (carriesToolResult(record)) state.inARow = 0;
       return;
     }
     // A turn that ended normally starts the count again. (The CLI may close

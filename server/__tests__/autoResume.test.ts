@@ -25,6 +25,10 @@ const LOGIN = apiError('Login expired · Please run /login', { error: 'authentic
 const BAD_REQUEST = apiError('API Error: 400 {"type":"error"}', { error: 'invalid_request' });
 const TURN_END = { type: 'system', subtype: 'turn_duration', durationMs: 1000 };
 const USER = { type: 'user', message: { role: 'user', content: 'continue' } };
+const TOOL_RESULT = {
+  type: 'user',
+  message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 't1', content: 'ok' }] },
+};
 const ASSISTANT = {
   type: 'assistant',
   message: { role: 'assistant', content: [{ type: 'text', text: 'Going on.' }] },
@@ -131,6 +135,18 @@ describe('AutoResume', () => {
     resume.record(1, STREAM_CUT);
     await vi.advanceTimersByTimeAsync(DELAY + 100);
     expect(continues()).toBe(4);
+  });
+
+  it('starts the count again once a tool finishes after a resume', async () => {
+    // A long run whose turn never ends: each cut comes after real work.
+    for (let i = 0; i < 5; i++) {
+      resume.record(1, STREAM_CUT);
+      await vi.advanceTimersByTimeAsync(DELAY + 100);
+      resume.record(1, USER);
+      resume.record(1, ASSISTANT);
+      resume.record(1, TOOL_RESULT);
+    }
+    expect(continues()).toBe(5);
   });
 
   it('counts each agent alone', async () => {
