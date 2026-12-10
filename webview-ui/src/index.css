@@ -59,12 +59,12 @@
 
   /* The Intro's dialog box: its frame and its words */
   --color-dialog-line: #ffffff;
+  /* The shade behind a dialog box's speaker name (Pablo's design). */
+  --color-dialog-name-shade: rgba(0, 0, 0, 0.92);
   /* About's wordmark: the banner's letters and their two offset shadows. */
   --color-logo: #e3e3e3;
   --color-logo-green: #00e436;
   --color-logo-pink: #ff77a8;
-  /* The shade behind a dialog box's speaker name (Pablo's design). */
-  --color-dialog-name-shade: rgba(0, 0, 0, 0.92);
 
   /* Shadow */
   --color-shadow: #0a0a14;
@@ -809,6 +809,12 @@
 .intro-menu-wrap:has(> .intro-menu > :last-child:not(.intro-options)) {
   margin-bottom: var(--intro-speaker-h);
 }
+/* A closable Intro's options stack keeps clear of the close button over the
+   box's right end (.intro-dialog-close: 20px tall, 5px up; the menu's gap
+   adds 10px), as panels keep clear of the speaker. */
+.intro-closable .intro-menu-wrap {
+  margin-bottom: 16px;
+}
 /* The menu scrolls when it is taller than the office; the padding keeps its
    boxes' outlines and shadows inside the scrolled area. */
 .intro-menu {
@@ -838,18 +844,19 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 5px);
   width: 20px;
   height: 20px;
-  margin-bottom: 3px;
   padding: 0;
-  background: var(--color-bg);
-  border: 2px solid var(--color-dialog-line);
-  color: var(--color-dialog-line);
+  background: transparent;
+  border: none;
+  color: var(--color-text-muted);
   cursor: pointer;
 }
 .intro-dialog-close:hover {
-  background: var(--color-dialog-line);
-  color: var(--color-bg);
+  color: var(--color-dialog-line);
 }
 .intro-dialog-name {
   font-size: var(--text-base);

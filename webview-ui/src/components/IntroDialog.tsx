@@ -563,7 +563,7 @@ export function IntroDialog({
       // Nothing in the Intro is selected by a press (a click on the box goes on,
       // and double clicks would select the words); the install command keeps
       // its select-all, and fields their own selection.
-      className="absolute flex flex-col items-end select-none"
+      className={`absolute flex flex-col items-end select-none ${closable ? 'intro-closable' : ''}`}
       style={{
         left: '50%',
         transform: 'translateX(-50%)',
@@ -698,22 +698,24 @@ export function IntroDialog({
         >
           <CharacterMugShot palette={palette} repeat={0} zoom={INTRO_SPEAKER_MUG_ZOOM} />
           <span className="intro-dialog-name">{greeterName}</span>
-          {/* A replayed tour's way out, at every step: beside the speaker's
-              name, where no menu ever reaches (a stack of options sits at the
-              box's right, a panel keeps clear of the speaker). */}
-          {closable && (
-            <button
-              type="button"
-              data-testid="intro-close"
-              aria-label="Close the Intro"
-              title="Close"
-              className="intro-dialog-close"
-              onClick={onClose}
-            >
-              <PixelIcon name="close" />
-            </button>
-          )}
         </div>
+        {/* A replayed tour's way out, at every step: a ghost button on the
+            box's top border at its right end, level with the speaker's name. */}
+        {closable && (
+          <button
+            type="button"
+            data-testid="intro-close"
+            aria-label="Close the Intro"
+            title="Close"
+            className="intro-dialog-close"
+            onClick={(e) => {
+              e.stopPropagation();
+              onClose();
+            }}
+          >
+            <PixelIcon name="close" />
+          </button>
+        )}
         <p className="intro-dialog-text m-0" aria-live="polite" aria-label={text}>
           <span aria-hidden>
             {text.slice(0, letters)}

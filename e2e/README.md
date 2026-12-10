@@ -400,7 +400,7 @@ This section is auto-generated. Do not edit between the markers; CI fails on dri
 - `e2e/standalone/mobile.spec.ts:502` — a trackpad drag from the pad to either screen edge sweeps a full line (Standalone / mobile shell)
 - `e2e/standalone/mobile.spec.ts:562` — the arrow on the + card toggles the roster: a tap launches as that character, a hold edits it (Standalone / mobile shell)
 - `e2e/standalone/pc-shells.spec.ts:255` — the first tap shows the label, the second opens the selector, and the shell slides in (Standalone / PC shells › on a phone)
-- `e2e/standalone/settings.spec.ts:490` — Settings fills the screen with the category list; a tap opens a page, Back returns to the list (Standalone / Settings window on a phone)
+- `e2e/standalone/settings.spec.ts:492` — Settings fills the screen with the category list; a tap opens a page, Back returns to the list (Standalone / Settings window on a phone)
 
 ### `@area:pets` (3 tests)
 

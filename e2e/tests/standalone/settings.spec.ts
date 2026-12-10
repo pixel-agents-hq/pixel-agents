@@ -449,9 +449,10 @@ test.describe('Standalone / Settings window, the Intro replayed', () => {
       return dialog;
     };
 
-    // On its first message: the x beside the greeter's name.
+    // On its first message: the x at the box's right end, level with the greeter's name.
     let dialog = await replay();
     await expect(dialog).toContainText('Welcome to Pixel Agents!');
+    await page.screenshot({ path: test.info().outputPath('replay-first.png') });
     await dialog.getByRole('button', { name: 'Close the Intro' }).click();
     await expect(dialog).toBeHidden();
     await expect(page.getByRole('button', { name: 'Settings', exact: true })).toBeVisible();
@@ -461,7 +462,7 @@ test.describe('Standalone / Settings window, the Intro replayed', () => {
     await advanceIntroToChoices(dialog);
     const close = dialog.getByRole('button', { name: 'Close the Intro' });
     await expect(close).toBeVisible();
-    // The x stands clear of the step's menu: a press on either is never the other's.
+    // The x (at the box's right end) stands clear of the step's menu: a press on either is never the other's.
     const [closeBox, menuBox] = await Promise.all([
       close.boundingBox(),
       dialog.getByTestId('intro-menu').boundingBox(),
@@ -472,6 +473,7 @@ test.describe('Standalone / Settings window, the Intro replayed', () => {
       closeBox!.y + closeBox!.height <= menuBox!.y ||
       menuBox!.y + menuBox!.height <= closeBox!.y;
     expect(apart).toBe(true);
+    await page.screenshot({ path: test.info().outputPath('replay-choices.png') });
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
 
