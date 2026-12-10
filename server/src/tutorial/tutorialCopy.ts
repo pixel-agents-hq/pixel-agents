@@ -19,6 +19,7 @@ export const TUTORIAL_PREAPPROVED_TOOLS: readonly string[] = [
   'list_agents',
   'get_layout',
   'list_catalog',
+  'picture_layout',
 ];
 
 export { TUTORIAL_NICKNAME } from '../../../core/src/tutorial/quests.js';

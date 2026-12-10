@@ -148,7 +148,9 @@ export const FEATURE_GUIDE: readonly FeatureGuideTopic[] = [
       "With the user's consent, every agent the office launches gets the Pixel Agents Office MCP (server " +
       '"pixel-office"), its own key passed with --mcp-config. Through it an agent lists the agents (list_agents), reads ' +
       'the layout and catalogue (get_layout, list_catalog), edits the layout (edit_layout; an office shows it as a ' +
-      'buildout from where the agent sits, and the editor offers "Undo <agent>\'s edit"), walks its character ' +
+      'buildout from where the agent sits, and the editor offers "Undo <agent>\'s edit") and sees it as a picture ' +
+      'an open office draws (picture_layout), designs characters and sees them pictured (list_characters, ' +
+      'edit_characters), walks its character ' +
       '(visit), sets up Directories — a new project with its Areas and default characters (list_directories, ' +
       "edit_directories) — reads and types into other agents' terminals (read_agent_terminal, send_message), and on standalone " +
       'launches and closes agents (launch_agent, close_agent). Agents adopted from outside never get it. Settings turns ' +

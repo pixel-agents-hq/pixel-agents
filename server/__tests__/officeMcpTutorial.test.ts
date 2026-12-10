@@ -120,12 +120,13 @@ describe('the tutorial (composed server, the Guide in a PTY)', () => {
     expect(args[args.indexOf('--model') + 1]).toBe('opus');
     expect(args).not.toContain('--dangerously-skip-permissions');
     const tools = args.indexOf('--allowedTools');
-    expect(args.slice(tools + 1, tools + 6)).toEqual([
+    expect(args.slice(tools + 1, tools + 7)).toEqual([
       'mcp__pixel-office__tutorial',
       'mcp__pixel-office__get_feature_guide',
       'mcp__pixel-office__list_agents',
       'mcp__pixel-office__get_layout',
       'mcp__pixel-office__list_catalog',
+      'mcp__pixel-office__picture_layout',
     ]);
     expect(args.slice(-2)).toEqual(['--', tutorialFirstMessage(claudeProvider.skills)]);
     expect(tutorialFirstMessage(claudeProvider.skills)).toBe('/pixel-agents:onboarding');
