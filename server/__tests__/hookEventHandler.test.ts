@@ -214,6 +214,11 @@ describe('HookEventHandler', () => {
     expect(msg).toBeTruthy();
     // idle_prompt = waiting on the user -> awaitingInput true ("Waiting for input")
     expect(msg?.awaitingInput).toBe(true);
+    // Kept on the agent, so a client that connects later gets it too.
+    expect(agent.awaitingInput).toBe(true);
+
+    handler.handleEvent('claude', { hook_event_name: 'Stop', session_id: 'sess-1' });
+    expect(agent.awaitingInput).toBe(false);
   });
 
   // ── Stop ────────────────────────────────────────────────────

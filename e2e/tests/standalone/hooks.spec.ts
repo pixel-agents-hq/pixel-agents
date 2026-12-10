@@ -111,6 +111,51 @@ test.describe('Standalone / hooks', () => {
   });
 });
 
+test.describe('Standalone / waiting for input', () => {
+  // idle_prompt means Claude waits on the user, who may come back much later:
+  // the label must outlast the 2 s "done" checkmark and survive a reload.
+  test('keeps "Waiting for input" until the agent works again, also after a reload @area:standalone', async ({
+    page,
+    standalone,
+  }) => {
+    await setSettings(page, { alwaysShowLabels: true, watchAllSessions: true });
+    const sessionId = 'standalone-waiting-for-input';
+    await sendHookEvent(
+      standalone.hookServerConfig,
+      sessionStartStartup(sessionId, standalone.workspaceDir),
+    );
+    await sendHookEvent(standalone.hookServerConfig, {
+      session_id: sessionId,
+      hook_event_name: 'PreToolUse',
+      tool_name: 'Read',
+      tool_input: { file_path: path.join(standalone.workspaceDir, 'demo.ts') },
+    });
+    await expectOverlayCount(page, 1);
+    await sendHookEvent(standalone.hookServerConfig, {
+      session_id: sessionId,
+      hook_event_name: 'Notification',
+      notification_type: 'idle_prompt',
+    });
+    await expectOverlayVisible(page, 'Waiting for input');
+
+    // Past WAITING_BUBBLE_DURATION_SEC (2 s): the label must still be there.
+    await page.waitForTimeout(3000);
+    await expectOverlayVisible(page, 'Waiting for input');
+
+    // A client that connects now learns it from the server's replay.
+    await page.reload();
+    await expectOverlayVisible(page, 'Waiting for input');
+
+    await sendHookEvent(standalone.hookServerConfig, {
+      session_id: sessionId,
+      hook_event_name: 'PreToolUse',
+      tool_name: 'Read',
+      tool_input: { file_path: path.join(standalone.workspaceDir, 'demo.ts') },
+    });
+    await expectOverlayVisible(page, 'Reading demo.ts');
+  });
+});
+
 test.describe('Standalone / context after /clear', () => {
   // /clear empties the context: a real 0, so the gauge over the character and
   // the bar along the agent's card both drop to FULL rather than vanishing.

@@ -84,6 +84,9 @@ export class OfficeState {
   furniture: FurnitureInstance[];
   walkableTiles: Array<{ col: number; row: number }>;
   characters: Map<number, Character> = new Map();
+  /** "Waiting for input" told before the character exists (a late
+   *  client restores agents only once the layout is built): applied on creation. */
+  private pendingAwaitingInput = new Set<number>();
   pets: Pet[] = [];
   /** Accumulated time for furniture animation frame cycling */
   furnitureAnimTimer = 0;
@@ -521,6 +524,11 @@ export class OfficeState {
       startMatrixEffect(ch, 'spawn');
     }
     this.characters.set(id, ch);
+    if (this.pendingAwaitingInput.delete(id)) {
+      ch.bubbleType = 'waiting';
+      ch.waitingAwaitingInput = true;
+      ch.bubbleTimer = WAITING_BUBBLE_DURATION_SEC;
+    }
   }
 
   // ── Greeter ───────────────────────────────────────────────────
@@ -908,6 +916,13 @@ export class OfficeState {
 
   setAgentActive(id: number, active: boolean): void {
     const ch = this.characters.get(id);
+    if (active) this.pendingAwaitingInput.delete(id);
+    if (ch && active && ch.bubbleType === 'waiting') {
+      // Working again: "Waiting for input" no longer holds (it has no timer).
+      ch.bubbleType = null;
+      ch.waitingAwaitingInput = false;
+      ch.bubbleTimer = 0;
+    }
     if (ch) {
       const turnEnded = !active && ch.isActive;
       ch.isActive = active;
@@ -1002,6 +1017,10 @@ export class OfficeState {
 
   showWaitingBubble(id: number, awaitingInput = false): void {
     const ch = this.characters.get(id);
+    if (!ch) {
+      if (awaitingInput) this.pendingAwaitingInput.add(id);
+      else this.pendingAwaitingInput.delete(id);
+    }
     if (ch) {
       ch.bubbleType = 'waiting';
       ch.waitingAwaitingInput = awaitingInput;
@@ -1239,8 +1258,9 @@ export class OfficeState {
         );
       }
 
-      // Tick bubble timer for waiting bubbles
-      if (ch.bubbleType === 'waiting') {
+      // Tick bubble timer for waiting bubbles. "Waiting for input" stays until the
+      // agent works again (setAgentActive): the human may come back much later.
+      if (ch.bubbleType === 'waiting' && !ch.waitingAwaitingInput) {
         ch.bubbleTimer -= dt;
         if (ch.bubbleTimer <= 0) {
           ch.bubbleType = null;
