@@ -120,13 +120,12 @@ describe('the tutorial (composed server, the Guide in a PTY)', () => {
     expect(args[args.indexOf('--model') + 1]).toBe('opus');
     expect(args).not.toContain('--dangerously-skip-permissions');
     const tools = args.indexOf('--allowedTools');
-    expect(args.slice(tools + 1, tools + 7)).toEqual([
+    expect(args.slice(tools + 1, tools + 6)).toEqual([
       'mcp__pixel-office__tutorial',
       'mcp__pixel-office__get_feature_guide',
       'mcp__pixel-office__list_agents',
       'mcp__pixel-office__get_layout',
       'mcp__pixel-office__list_catalog',
-      'mcp__pixel-office__picture_layout',
     ]);
     expect(args.slice(-2)).toEqual(['--', tutorialFirstMessage(claudeProvider.skills)]);
     expect(tutorialFirstMessage(claudeProvider.skills)).toBe('/pixel-agents:onboarding');
@@ -157,16 +156,18 @@ describe('the tutorial (composed server, the Guide in a PTY)', () => {
     const { start, client } = await startGuide();
     const args = start.args;
     const tools = args.indexOf('--allowedTools');
-    expect(args.slice(tools + 1, tools + 4)).toEqual([
+    expect(args.slice(tools + 1, tools + 5)).toEqual([
       'mcp__pixel-office__tutorial',
       'mcp__pixel-office__get_layout',
       'mcp__pixel-office__list_catalog',
+      'mcp__pixel-office__picture_layout',
     ]);
-    expect(args[tools + 4]).toBe('--');
+    expect(args[tools + 5]).toBe('--');
     // And the Guide is offered exactly what the user set, plus its own tool.
     expect((await client.listTools()).tools.map((t) => t.name).sort()).toEqual([
       'get_layout',
       'list_catalog',
+      'picture_layout',
       'tutorial',
     ]);
   });

@@ -69,7 +69,7 @@ export const TOOL_GROUP_COPY: Readonly<Record<ToolGroup, { title: string; descri
     layout: {
       title: 'Layout',
       description:
-        'See the floor plan and the furniture catalogue; edit the layout and undo that edit.',
+        'See the floor plan, the furniture catalogue and a picture of the office; edit the layout and undo that edit.',
     },
     characters: {
       title: 'Characters',

@@ -49,6 +49,7 @@ describe('Pixel Office MCP tool groups (composed server, mock-claude launches)',
       { name: 'get_layout', title: expect.any(String), changes: false, on: true },
       { name: 'list_catalog', title: expect.any(String), changes: false, on: true },
       { name: 'edit_layout', title: expect.any(String), changes: true, on: true },
+      { name: 'picture_layout', title: expect.any(String), changes: false, on: true },
       { name: 'undo_layout_edit', title: expect.any(String), changes: true, on: true },
     ]);
     expect(groupOf(status, 'agents').tools.map((t: Json) => t.name)).toEqual([
@@ -62,7 +63,7 @@ describe('Pixel Office MCP tool groups (composed server, mock-claude launches)',
     // tutorial is no setting: in no group.
     const named = (status.toolGroups as Json[]).flatMap((g) => g.tools.map((t: Json) => t.name));
     expect(named).not.toContain('tutorial');
-    expect(named).toHaveLength(22);
+    expect(named).toHaveLength(23);
   });
 
   it('read-only offers a group’s reading tools alone, and a call to one that is off is refused naming Settings', async () => {
@@ -136,7 +137,7 @@ describe('Pixel Office MCP tool groups (composed server, mock-claude launches)',
     expect((await h.callTool(client, 'tutorial', {})).isError).toBe(false);
 
     await h.setToolGroup('all', 'full');
-    expect(await offered(client)).toHaveLength(23);
+    expect(await offered(client)).toHaveLength(24);
   });
 
   it('every privileged office hears each change; an unprivileged one is told nothing and refused', async () => {
