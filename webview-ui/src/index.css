@@ -59,6 +59,8 @@
 
   /* The Intro's dialog box: its frame and its words */
   --color-dialog-line: #ffffff;
+  /* The shade behind a dialog box's speaker name (Pablo's design). */
+  --color-dialog-name-shade: rgba(0, 0, 0, 0.92);
 
   /* Shadow */
   --color-shadow: #0a0a14;
@@ -835,6 +837,22 @@
   color: var(--color-dialog-line);
   text-shadow: 1px 0 0 currentColor;
   letter-spacing: 1px;
+}
+/* A dialog box's shade behind its speaker's face and name (the Intro's
+   greeter, a Message's sender), so the name reads over a busy office: darkest
+   at the box's corner under the face, fading up and right (Pablo's design).
+   Smooth on purpose, unlike the rest of the pixel art. */
+.intro-dialog-box:has(> .intro-dialog-speaker)::before {
+  content: '';
+  position: absolute;
+  /* From the middle of the speaker's face (12px in, a 40px mug), so the
+     shade's own start stays hidden behind it. */
+  left: 32px;
+  right: -4px;
+  bottom: calc(100% + 4px);
+  height: 34px;
+  background: linear-gradient(to top right, var(--color-dialog-name-shade) 0%, transparent 52%);
+  pointer-events: none;
 }
 .intro-dialog-text {
   font-size: 26px;
