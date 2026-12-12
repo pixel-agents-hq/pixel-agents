@@ -635,6 +635,7 @@ describe('HookEventHandler', () => {
       'ext-sess',
       '/projects/test/ext-sess.jsonl',
       '/projects/test',
+      undefined,
     );
     // Stop was re-processed after agent creation
     const agent = agents.get(2);
@@ -780,6 +781,27 @@ describe('HookEventHandler', () => {
       'no-transcript-sess',
       undefined,
       '/projects/test',
+      undefined,
+    );
+  });
+
+  it('SessionStart agent_name reaches onExternalSessionDetected as the agent name', () => {
+    const onExternalSessionDetected = vi.fn();
+    handler.setLifecycleCallbacks({ onExternalSessionDetected });
+
+    handler.handleEvent('claude', {
+      hook_event_name: 'SessionStart',
+      session_id: 'named-sess',
+      cwd: '/projects/test',
+      agent_name: 'tm-backend',
+    });
+    handler.handleEvent('claude', { hook_event_name: 'Stop', session_id: 'named-sess' });
+
+    expect(onExternalSessionDetected).toHaveBeenCalledWith(
+      'named-sess',
+      undefined,
+      '/projects/test',
+      'tm-backend',
     );
   });
 

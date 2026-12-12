@@ -67,6 +67,9 @@ export type AgentEvent =
       /** Working directory the session was started in. Used to match pending
        *  external sessions against known Directories. */
       cwd?: string;
+      /** Name the CLI gives this session's agent (e.g. OpenCode's agent id). Shown
+       *  on the character's label. Absent for CLIs that don't name agents. */
+      agentName?: string;
     }
   | { kind: 'sessionEnd'; reason?: string };
 
