@@ -114,6 +114,39 @@ export function creditedContributors(
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    version: '1.7',
+    sections: [
+      {
+        title: 'Features',
+        items: [
+          'Pixel Office MCP: agents you launch can see the office, rearrange it, launch helpers and message each other',
+          'A hands-on tutorial: the greeter becomes a real agent and shows you around',
+          'Worktrees: launch an agent into a branch of its own, tidied up when it leaves',
+          'PCs open a shell on the host, and furniture can say how it reacts',
+          'The Intro is a dialog box, and signs Claude Code in when it needs it',
+          'Eight new wall sets, and select whole sections or several items at once',
+          'Send files to a terminal by dropping, attaching or pasting them',
+          'A Settings window: permission mode, chime volume, agent labels, MCP tool groups',
+        ],
+      },
+      {
+        title: 'Fixes',
+        items: [
+          'Agents follow a typed /resume, and a broken state file is never saved over',
+          'An agent whose response broke off is told to continue',
+        ],
+      },
+    ],
+    contributors: [
+      {
+        name: '@pablodelucca',
+        url: 'https://github.com/pablodelucca',
+        description:
+          'The Pixel Office MCP, the tutorial, Worktrees, PC shells, the Intro, walls and Settings',
+      },
+    ],
+  },
+  {
     version: '1.6',
     sections: [
       {

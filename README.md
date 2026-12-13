@@ -44,6 +44,9 @@ Claude Code is supported today; Codex, Gemini, Cursor, and others are on the roa
 - **Office radio** — procedural 8-bit background music with moods and shareable song codes
 - **Agents that work the office** — with the [Pixel Office MCP](#pixel-office-mcp), agents you launch can see the office, rearrange it, launch helpers and message each other, and you watch them walk over to do it
 - **A hands-on tutorial** — at the end of the first-run Intro, [the greeter, Byte, can become a real agent](#the-tutorial) and show you around the office
+- **Worktrees** — launch an agent into a git Worktree of its own; when it leaves, the office removes, parks or asks about it depending on what it holds
+- **PCs that open a shell** — click a free PC for a terminal on the host in its Area's Directory
+- **Files to the terminal** — drop, attach or paste files into an agent's terminal: they are saved on the host and their paths typed in
 
 <p align="center">
   <img src="webview-ui/public/characters.png" alt="Pixel Agents characters" width="600" style="image-rendering: pixelated;">
@@ -139,13 +142,13 @@ Picking a character in the roster and then a Directory launches an agent as that
 
 ## Pixel Office MCP
 
-The **Pixel Agents Office MCP** (Pixel Office MCP for short) lets the agents you launch from the office see and act on it. An agent can list who else is working and what they are doing, read and rearrange the office, launch a helper into another Directory with a first instruction, read another agent's terminal and message it, and close agents when the work is done. You see it happen in the office: a character walks over to the agent it messages and says the gist in a speech bubble, an agent sent on a visit walks to the spot, and a layout edit builds outward from where the editing agent's character stands.
+The **Pixel Agents Office MCP** (Pixel Office MCP for short) lets the agents you launch from the office see and act on it. An agent can list who else is working and what they are doing, read and rearrange the office, launch a helper into another Directory with a first instruction, read another agent's terminal and message it, and close agents when the work is done. You see it happen in the office: a character walks over to the agent it messages and the gist opens in a dialog at the office's foot, an agent sent on a visit walks to the spot, and a layout edit builds outward from where the editing agent's character stands.
 
 ### Turning it on
 
 - **The Intro asks.** The first-run tour's choices step has a box for it (off to start) beside the live updates and usage bars ones; if you finished the tour before it existed, the greeter asks this one alone. Unanswered means no: agents launched meanwhile get nothing.
 - **Settings → Pixel Office MCP** turns it on or off at any time. Off takes effect at once, also for agents already running.
-- **Settings → Pixel Office MCP Read-only** lets agents look (list agents, read the layout, the catalogue and terminals) but not change anything, launch, close or message. Also at once.
+- **Tool groups** — on the same page, each group of tools (layout, characters, agents, Directories, shells, help) is off, read-only (agents may look but not change anything) or full, and the group's **Tools** button switches single tools by hand. Also at once.
 
 Ask an agent in plain words — "start an agent in the api repo to review the README", "tell agent 3 the tests pass", "make a room for the docs repo" — and it picks the tools.
 
@@ -165,12 +168,16 @@ Ask an agent in plain words — "start an agent in the api repo to review the RE
 | `get_layout`          | Read the office: a summary of Areas, seats and furniture by default, or the furniture list, or a tile map                                                                                                   |
 | `list_catalog`        | See what can be placed: furniture, floor patterns, wall sets, carpets, pets                                                                                                                                 |
 | `edit_layout`         | Change the office in one all-or-nothing batch: furniture, floors, walls, erase, carpets, pets, Areas and their Directories, grid size                                                                       |
+| `picture_layout`      | Take a picture of the office as you see it, to check a layout edit                                                                                                                                          |
 | `undo_layout_edit`    | Undo the last agent layout edit (also a button in the layout editor: "Undo <agent>'s edit")                                                                                                                 |
 | `visit`               | Walk a character to a tile or next to a piece of furniture, briefly or to stay until its agent has work                                                                                                     |
 | `launch_agent`        | Launch an agent into a Directory with a first message, character, seat, nickname, new Worktree, model or permission mode, or resume a past conversation (skipping permissions only when Settings allows it) |
 | `close_agent`         | Close an agent, answering the Worktree question if its Worktree has uncommitted files                                                                                                                       |
 | `read_agent_terminal` | Read another agent's terminal screen                                                                                                                                                                        |
-| `send_message`        | Type text (tagged with who sent it) or press keys (to answer a prompt or a menu) in other agents' terminals, refused if their screen changed since it was read                                              |
+| `send_message`        | Type text (tagged with who sent it) or press keys (to answer a prompt or a menu) in other agents' terminals                                                                                                 |
+| `list_characters`     | See the cast (with pictures on request) and `list_wardrobe` what characters are made of; `edit_characters` creates, changes and deletes them, `undo_character_edit` undoes the last agent edit              |
+| `list_directories`    | See the Directories, with their Areas, default characters and Worktree settings; `edit_directories` adds, changes and removes yours                                                                         |
+| `list_pc_shells`      | See the PCs' shells; `open_pc_shell`, `read_pc_shell`, `type_in_pc_shell` and `close_pc_shell` drive them as you would (standalone only)                                                                    |
 | `get_feature_guide`   | Read what Pixel Agents does, feature by feature, to answer your questions about the office accurately                                                                                                       |
 | `tutorial`            | The tutorial's quests and progress; its Guide also gets its skill's name (the brief on request) and skips a quest when you ask it to. Quests tick when the office sees them                                 |
 
