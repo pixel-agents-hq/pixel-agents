@@ -24,10 +24,13 @@ import {
   readConfig,
   type UserDirectory,
   withDirectoryCharacters,
+  withDirectoryWorktrees,
   writeConfig,
 } from './configPersistence.js';
 import { DIRECTORY_WRITE_FAILED_REASON } from './constants.js';
 import { directoryNameFor } from './hostDirectory.js';
+import { invalidateAttributionDirectories } from './worktreeAttribution.js';
+import { branchPrefixProblem, hasOriginRemote, isRepo } from './worktreeGit.js';
 
 /** What a host contributes to the union. `source` is the union's business, so
  *  a host only says what and where. */
@@ -101,8 +104,31 @@ export function buildDirectoryUnion(
   userDirectories: UserDirectory[],
   hostDirectories: HostDirectoryEntry[],
 ): Directory[] {
-  const byPath = new Map<string, Directory>();
+  // Insertion order is irrelevant here: the result is sorted below.
+  const rows = [...unionByPath(userDirectories, hostDirectories).values()];
+  return rows
+    .map((d) => ({ ...d, ...repoFacts(d.path) }))
+    .sort((a, b) => {
+      if (a.source !== b.source) return a.source === 'host' ? -1 : 1;
+      return a.name.localeCompare(b.name);
+    });
+}
+
+/** A stored user-defined Directory as the office sees it. */
+function userDirectory(user: UserDirectory): Directory {
+  return { ...user, source: 'user', ...repoFacts(user.path) };
+}
+
+/** The union's rule, without the repo facts: deduped by normalized path,
+ *  host rows first and a user entry overwriting a host one at the same path;
+ *  insertion order kept. */
+function unionByPath(
+  userDirectories: UserDirectory[],
+  hostDirectories: HostDirectoryEntry[],
+): Map<string, Omit<Directory, 'isRepo' | 'hasOrigin'>> {
+  const byPath = new Map<string, Omit<Directory, 'isRepo' | 'hasOrigin'>>();
   for (const host of hostDirectories) {
+    // A host row has no settings of its own: its Worktrees take the defaults.
     byPath.set(normalizeDirectoryPath(host.path), {
       name: host.name,
       path: host.path,
@@ -110,25 +136,36 @@ export function buildDirectoryUnion(
     });
   }
   // User entries are applied second, so they overwrite a host entry at the same
-  // path. Insertion order is irrelevant: the result is sorted below.
+  // path.
   for (const user of userDirectories) {
-    byPath.set(normalizeDirectoryPath(user.path), userDirectory(user));
+    byPath.set(normalizeDirectoryPath(user.path), { ...user, source: 'user' });
   }
-
-  return [...byPath.values()].sort((a, b) => {
-    if (a.source !== b.source) return a.source === 'host' ? -1 : 1;
-    return a.name.localeCompare(b.name);
-  });
+  return byPath;
 }
 
-/** A stored user-defined Directory as the office sees it. */
-function userDirectory(user: UserDirectory): Directory {
-  return { ...user, source: 'user' };
+/** What the office needs to know about a Directory's repo: whether it is
+ *  one, and whether it has an origin (stated only when it has). */
+function repoFacts(directoryPath: string): Pick<Directory, 'isRepo' | 'hasOrigin'> {
+  const repo = isRepo(directoryPath);
+  return repo && hasOriginRemote(directoryPath)
+    ? { isRepo: true, hasOrigin: true }
+    : { isRepo: repo };
 }
 
 /** The union for this host, read fresh from the shared config. */
 export function listDirectories(hostDirectories: HostDirectoryEntry[]): Directory[] {
   return buildDirectoryUnion(readConfig().directories, hostDirectories);
+}
+
+/** Where this host's Directories are, by name: the union without the `.git`
+ *  probe each `isRepo` costs, for the scanners' worktree attribution. */
+export function listDirectoryLocations(
+  hostDirectories: HostDirectoryEntry[],
+): Array<{ name: string; path: string }> {
+  return [...unionByPath(readConfig().directories, hostDirectories).values()].map((d) => ({
+    name: d.name,
+    path: d.path,
+  }));
 }
 
 /**
@@ -143,10 +180,20 @@ export function saveUserDirectory(input: {
   /** Default characters, as sent (validated here). */
   characters?: unknown;
   characterOrder?: unknown;
+  /** Worktree settings, as sent (validated here). */
+  worktreeBase?: unknown;
+  worktreeBranchPrefix?: unknown;
 }): DirectoryStoreResult {
   const validation = validateDirectoryPath(input.path);
   if (!validation.ok) {
     return validation;
+  }
+  const prefixProblem =
+    typeof input.worktreeBranchPrefix === 'string'
+      ? branchPrefixProblem(input.worktreeBranchPrefix.trim())
+      : null;
+  if (prefixProblem) {
+    return { ok: false, reason: prefixProblem };
   }
   const resolvedPath = validation.path;
   const name = input.name.trim() || directoryNameFor(resolvedPath);
@@ -162,7 +209,10 @@ export function saveUserDirectory(input: {
     const key = normalizeDirectoryPath(entry.path);
     return key !== newKey && key !== previousKey;
   });
-  const stored = withDirectoryCharacters({ name, path: resolvedPath }, input);
+  const stored = withDirectoryWorktrees(
+    withDirectoryCharacters({ name, path: resolvedPath }, input),
+    input,
+  );
   cfg.directories.push(stored);
 
   if (!writeConfig(cfg)) {
@@ -246,6 +296,8 @@ export function handleDirectoryClientMessage(
         previousPath: typeof msg.previousPath === 'string' ? msg.previousPath : undefined,
         characters: msg.characters,
         characterOrder: msg.characterOrder,
+        worktreeBase: msg.worktreeBase,
+        worktreeBranchPrefix: msg.worktreeBranchPrefix,
       });
       if (!result.ok) {
         deps.reply({ type: 'directoryRejected', path: submittedPath, reason: result.reason });
@@ -288,6 +340,7 @@ export function handleDirectoryClientMessage(
 }
 
 function broadcastDirectories(deps: DirectoryMessageDeps): void {
+  invalidateAttributionDirectories();
   deps.broadcast({
     type: 'directoriesLoaded',
     directories: listDirectories(deps.hostDirectories()),
