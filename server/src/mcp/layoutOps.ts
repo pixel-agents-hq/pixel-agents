@@ -5,11 +5,11 @@
  * drawn by an open office (layoutPictures.ts).
  */
 
+import { catalogOf } from '../officeFacts.js';
 import type { LayoutEdits } from './layoutEdits.js';
 import type { LayoutPictures } from './layoutPictures.js';
 import { type OfficeFacts, officeSnapshot } from './officeFacts.js';
 import type { LayoutOps, OfficeAssets, OfficeLayoutSnapshot } from './officeOperations.js';
-import { catalogOf } from './seatPlace.js';
 
 /** The office's loaded assets, as list_catalog describes them and edit_layout checks against. */
 export function officeAssets(facts: OfficeFacts): OfficeAssets {

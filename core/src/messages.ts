@@ -68,6 +68,11 @@ export type ServerMessage =
   | TerminalAvailability
   | TerminalSessionOpened
   | TerminalSessionClosed
+  | PcShellsLoaded
+  | PanelsInUse
+  | PcShellReady
+  | PcShellCloseQuestion
+  | PcShellRejected
   | AgentDiagnostics;
 
 export type ClientMessage =
@@ -118,6 +123,8 @@ export type ClientMessage =
   | RequestWorktrees
   | RequestWorktreeOptions
   | DecideWorktree
+  | OpenPcShell
+  | ClosePcShell
   | RequestDiagnostics;
 
 export interface ProviderCapabilities {
@@ -358,6 +365,35 @@ export interface FurnitureAssetMessage {
   rotationScheme?: string;
   animationGroup?: string;
   frame?: number;
+  interactive?: FurnitureInteractive;
+}
+
+export interface FurnitureInteractive {
+  agentUse?: FurnitureAgentUse;
+  label?: FurnitureLabelSpec;
+  panel?: FurniturePanel;
+  states?: FurnitureStateRule[];
+}
+
+export type FurnitureAgentUse = 'workstation';
+
+export interface FurnitureLabelSpec {
+  name: string;
+  lines?: FurnitureLabelLine[];
+}
+
+export interface FurnitureLabelLine {
+  when: FurnitureCondition[];
+  text: string;
+}
+
+export type FurnitureCondition = 'agentWorking' | 'panelInUse' | 'free';
+
+export type FurniturePanel = 'terminal';
+
+export interface FurnitureStateRule {
+  state: string;
+  when: FurnitureCondition[];
 }
 
 export interface CharacterProfilesLoaded {
@@ -747,6 +783,40 @@ export interface TerminalSessionClosed {
   exitCode?: number;
 }
 
+export interface PcShellsLoaded {
+  type: 'pcShellsLoaded';
+  shells: PcShell[];
+}
+
+export interface PcShell {
+  id: number;
+  uid: string;
+  furnitureType: string;
+  directoryName?: string;
+}
+
+export interface PanelsInUse {
+  type: 'panelsInUse';
+  uids: string[];
+}
+
+export interface PcShellReady {
+  type: 'pcShellReady';
+  id: number;
+}
+
+export interface PcShellCloseQuestion {
+  type: 'pcShellCloseQuestion';
+  id: number;
+  command?: string;
+}
+
+export interface PcShellRejected {
+  type: 'pcShellRejected';
+  uid: string;
+  reason: string;
+}
+
 export interface AgentDiagnostics {
   type: 'agentDiagnostics';
   agents: Record<string, any>[];
@@ -1026,6 +1096,18 @@ export interface DecideWorktree {
 }
 
 export type WorktreeChoice = 'save' | 'keep' | 'discard' | 'remove' | 'deleteBranch';
+
+export interface OpenPcShell {
+  type: 'openPcShell';
+  uid: string;
+  directory?: string;
+}
+
+export interface ClosePcShell {
+  type: 'closePcShell';
+  id: number;
+  confirmed?: boolean;
+}
 
 export interface RequestDiagnostics {
   type: 'requestDiagnostics';
