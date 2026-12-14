@@ -271,6 +271,66 @@ describe('directories', () => {
       ]);
     });
 
+    it('saveDirectory on a host row stores its default characters and nothing else', () => {
+      handleDirectoryClientMessage(
+        {
+          type: 'saveDirectory',
+          name: 'Renamed',
+          path: alpha,
+          previousPath: beta,
+          characters: [2, 0],
+          characterOrder: 'random',
+          worktreeBranchPrefix: 'feature/',
+        },
+        deps(),
+      );
+
+      // Still the host's row, under the host's name and path.
+      const hostRow = {
+        name: 'beta',
+        path: beta,
+        source: 'host',
+        isRepo: false,
+        characters: [2, 0],
+        characterOrder: 'random',
+      };
+      expect(replies).toEqual([{ type: 'directorySaved', directory: hostRow }]);
+      expect(broadcasts).toEqual([{ type: 'directoriesLoaded', directories: [hostRow] }]);
+      expect(readConfig().directories).toEqual([]);
+      expect(readConfig().hostDirectoryDefaults).toEqual([
+        { path: beta, characters: [2, 0], characterOrder: 'random' },
+      ]);
+      // A launch into it finds them.
+      expect(directoryAt(beta, [{ name: 'beta', path: beta }])?.characters).toEqual([2, 0]);
+    });
+
+    it('a host row saved with no characters forgets the ones it had', () => {
+      const save = (characters: number[]) =>
+        handleDirectoryClientMessage(
+          { type: 'saveDirectory', name: 'beta', path: beta, previousPath: beta, characters },
+          deps(),
+        );
+      save([1]);
+      save([]);
+
+      expect(readConfig().hostDirectoryDefaults).toBeUndefined();
+      expect(listDirectories([{ name: 'beta', path: beta }])).toEqual([
+        { name: 'beta', path: beta, source: 'host', isRepo: false },
+      ]);
+    });
+
+    it("a Directory added at a host row's path is the user's, and shadows it", () => {
+      handleDirectoryClientMessage(
+        { type: 'saveDirectory', name: 'Mine', path: beta, characters: [3] },
+        deps(),
+      );
+
+      expect(readConfig().hostDirectoryDefaults).toBeUndefined();
+      expect(listDirectories([{ name: 'beta', path: beta }])).toEqual([
+        { name: 'Mine', path: beta, source: 'user', isRepo: false, characters: [3] },
+      ]);
+    });
+
     it('saveDirectory tells the saver the name and path the host stored, not what was typed', () => {
       // `~` with no name: the host resolves the path and names the entry after
       // the RESOLVED basename. That name is the Area-mapping key, so the office

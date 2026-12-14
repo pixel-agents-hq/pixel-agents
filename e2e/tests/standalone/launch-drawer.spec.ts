@@ -30,9 +30,10 @@ import {
 
 /**
  * The standalone launch surface: the host contributes the directory the server
- * was started from as a read-only Directory, a plain press of the launch button
- * opens the drawer (it never launches by itself), and clicking a row launches
- * an agent into that Directory.
+ * was started from as a Directory whose name and path are its own (only its
+ * default characters can be set), a plain press of the launch button opens the
+ * drawer (it never launches by itself), and clicking a row launches an agent
+ * into that Directory.
  *
  * Terminal-driven, so it follows the scenario-builder rule (e2e/README.md
  * "Mocking model & rules"): the mock performs all timed actions; the test only
@@ -74,8 +75,8 @@ test.describe('Standalone / launch drawer', () => {
     const row = drawer.getByRole('button', { name: directoryName, exact: true });
     await expect(row).toBeVisible();
     await expect(row.getByText('host', { exact: true })).toBeVisible();
-    // Host-contributed rows are not editable in the office: the row is the only
-    // control, with no nested edit affordance.
+    // The row is the only control inside it, with no nested edit affordance
+    // (a row's buttons hang beside the drawer).
     await expect(row.locator('button')).toHaveCount(0);
 
     await row.click();
@@ -85,6 +86,46 @@ test.describe('Standalone / launch drawer', () => {
     // the press that opened the drawer launched nothing.
     await expectOverlayCount(page, 1);
     await expectOverlayVisibleWithTexts(page, ['Running: npm test', directoryName]);
+  });
+});
+
+test.describe('Standalone / host Directory characters', () => {
+  test("the start directory's pencil sets its default characters and nothing else @area:standalone", async ({
+    page,
+    standalone,
+  }) => {
+    const directoryName = path.basename(standalone.workspaceDir);
+    let drawer = await openLaunchDrawer(page);
+    await (await directoryPencil(page, drawer, directoryName)).click();
+
+    // The modal shows the row as the host defines it: no name or path to
+    // type, no Worktree settings, nothing to delete. Only the characters.
+    const modal = getDirectoryModal(page);
+    await expect(modal.locator('[data-testid="directory-host-row"]')).toContainText(directoryName);
+    await expect(modal.getByPlaceholder('Project name')).toHaveCount(0);
+    await expect(modal.getByPlaceholder('~/code/my-project')).toHaveCount(0);
+    await expect(modal.locator('[data-testid="directory-worktrees"]')).toHaveCount(0);
+    await expect(modal.getByRole('button', { name: 'Delete', exact: true })).toHaveCount(0);
+
+    await modal.getByRole('button', { name: 'Add a default character' }).click();
+    await modal.locator('[data-testid="directory-character-options"] button').first().click();
+    await modal.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(modal).toHaveCount(0);
+
+    // Still the host's row, badge and all, now with the character to launch as.
+    drawer = await openLaunchDrawer(page);
+    const row = drawer.locator('[data-testid="directory-row"]', { hasText: directoryName });
+    await expect(row.getByText('host', { exact: true })).toBeVisible();
+    await expect(row.locator('[data-testid="directory-characters"] button')).toHaveCount(1);
+
+    // Stored beside the user's Directories, never as one of them.
+    const configPath = path.join(standalone.tmpHome, '.pixel-agents', 'config.json');
+    const config = JSON.parse(fs.readFileSync(configPath, 'utf8')) as {
+      directories?: unknown[];
+      hostDirectoryDefaults?: Array<{ characters: number[] }>;
+    };
+    expect(config.directories ?? []).toEqual([]);
+    expect(config.hostDirectoryDefaults?.map((d) => d.characters.length)).toEqual([1]);
   });
 });
 
