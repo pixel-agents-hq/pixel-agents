@@ -10,8 +10,8 @@ import assert from 'node:assert/strict';
 
 import { beforeEach, test } from 'vitest';
 
+import { awaitingAnswer } from '../src/awaitingAnswer.js';
 import {
-  awaitingAnswer,
   handleUsageMessage,
   resetUsageStoreForTests,
   usageEntry,

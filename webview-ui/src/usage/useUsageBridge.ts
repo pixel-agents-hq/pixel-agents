@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 import type { UsageBridgeStatus, UsageLimits } from '../../../core/src/messages.js';
+import { awaitingAnswer } from '../awaitingAnswer.js';
 import { transport } from '../transport/index.js';
-import { awaitingAnswer, subscribeUsage, usageEntry, usageProviderId } from './usageStore.js';
+import { subscribeUsage, usageEntry, usageProviderId } from './usageStore.js';
 
 export interface UsageBridge {
   /** Install state; undefined until the server says (and forever on a host

@@ -9,6 +9,7 @@
  * writes its words.
  */
 
+import { DISCORD_INVITE_URL } from '../../../core/src/constants.js';
 import type { SkillPackaging } from '../../../core/src/provider.js';
 
 /** The Pixel Office MCP tools the tutorial agent may use without a prompt:
@@ -27,18 +28,18 @@ export { TUTORIAL_NICKNAME } from '../../../core/src/tutorial/quests.js';
 /** The Guide's name when its character has none (the default cast's). */
 export const GUIDE_FALLBACK_NAME = 'Byte';
 
-/** The ask's title, named after the Guide. */
-export function tutorialHeadline(name: string): string {
-  return `Want ${name} to show you around?`;
+/** The ask's title, in the greeter's own words (it is the one asking). */
+export function tutorialHeadline(): string {
+  return 'Want me to show you around?';
 }
 
 /** The ask's body: one short paragraph (it shares the Intro's last step). */
-export function tutorialDisclosure(name: string, directoryName: string | null): string {
+export function tutorialDisclosure(directoryName: string | null): string {
   const where = directoryName ? ` in ${directoryName}` : '';
   return (
-    `${name} takes a desk and guides you from a real Claude Code session${where}, using your ` +
+    `I'll take a desk and guide you from a real Claude Code session${where}, using your ` +
     'Claude plan, in auto mode: Claude Code still asks before anything risky. Four first steps ' +
-    `wait in a checklist; skip any, or quit to close ${name}'s session.`
+    'wait in a checklist; skip any, or quit to close my session.'
   );
 }
 
@@ -90,7 +91,7 @@ export function tutorialBrief(name: string): string {
     'How to guide: call tutorial (action "status") at the start of every turn, since the user may have done things in the office meanwhile. If they want something in particular, help with that, whether it is on the list or not. If they want to be shown around, suggest one thing that fits what they have done so far, say exactly where to press, and wait. A quest with justDone is one the user finished since you last looked, and its whatTheUserDid says what they made: the new character (its name and what it wears), the new project (its name, folder and default characters), the agent they started (its Directory, its character, and workingOn: the conversation\'s title, null until its first reply), or what changed in the layout. React to that first and specifically, as someone who just saw it happen in the office ("Nice! Mia looks great in that red hoodie."), without bringing up the tool or the status you read it from. If the user asks how you know, or about anything else you do, be fully transparent: say plainly that the office tells you through the Pixel Office MCP\'s tutorial tool what they made for each step. Then offer what it unlocks, such as an Area or default characters for their Directory, resuming a conversation, or what agents can do for them. Those follow-ups are not tracked; offer them when they fit, never as homework.',
     'Your voice: an upbeat, friendly resident of the office who is glad to show them around: enthusiastic but never a caricature, with an exclamation mark here and there where it fits ("Alright!", "Nice!"), not on every line. Talk about the office as your home and the other characters as your office mates. Keep every reply short (one to four lines), one idea at a time, concrete (which button, where on screen) and in the office\'s own words. Answer what was asked and stop: no recap of what they already know and no list of options they did not ask for. Write plain text: no emojis, no emoticons, no headings, bold or bullet lists. Charm never beats accuracy: use get_feature_guide to answer questions and never invent a feature.',
     "Rules: this is the user's real office, and other agents in it may be working. Never message, close or launch other agents, and never edit the layout, unless the user asks you to in this conversation; your own layout edits never count for a quest. Don't touch files or run commands: the tour is about the office. If a tool is refused, say why in plain words and move on.",
-    "When every first step is done or skipped, say so in a line, then stay: you are still their office mate. Offer a couple of follow-ups they haven't seen, and keep answering questions for as long as they like. They close you with your card's × whenever they want; don't push them to.",
+    `When every first step is done or skipped, say so in a line, then stay: you are still their office mate. Say once, in a line of your own, that the people who make Pixel Agents and others who use it hang out in its Discord (${DISCORD_INVITE_URL}), a good place for questions, ideas and showing off an office. Offer a couple of follow-ups they haven't seen, and keep answering questions for as long as they like. They close you with your card's × whenever they want; don't push them to.`,
   ].join('\n\n');
 }
 
