@@ -6,13 +6,14 @@
  * pixel edits go over; then it is tinted and stacked in LAYERS order, and the props
  * (reading glasses, unless the eyes read bare, and the paper) go on top.
  *
- * DOM-free: works on RGBA buffers, so it runs in tests as it does in the webview.
+ * DOM-free: works on RGBA buffers, so it runs in tests and on the server as it does in the webview.
  */
 
-import { CHAR_FRAME_H } from '../../../core/src/assets/constants.js';
-import type { CharacterColor, CharacterPixelEdits } from '../../../core/src/characterProfiles.js';
+import { luminance } from '../assets/colorUtils.js';
+import { CHAR_FRAME_H } from '../assets/constants.js';
+import type { CharacterColor, CharacterPixelEdits } from '../characterProfiles.js';
 import { DEFAULT_COLORS } from './art/artColors.js';
-import { colorKey, hexLum, hexToRgb, lum, rgbHex, rgbToHsl, tintPixels } from './color.js';
+import { colorKey, hexLum, hexToRgb, rgbHex, rgbToHsl01, tintPixels } from './color.js';
 import { CLOTHES_COLOR_KEYS } from './repeatClothes.js';
 import { cellAt, isOpaque, SHEET_H, SHEET_W } from './sheet.js';
 import {
@@ -73,6 +74,8 @@ export class CharacterRenderer {
   private readonly layerCache = new Map<string, Layer>();
   private readonly sheetCache = new Map<string, Uint8ClampedArray>();
   private readonly beardCache = new Map<string, CharacterColor>();
+  /** Each edits object's cache key (editsKey). */
+  private readonly editsKeys = new WeakMap<CharacterPixelEdits, string>();
   readonly wardrobe: Wardrobe;
 
   constructor(wardrobe: Wardrobe) {
@@ -157,13 +160,13 @@ export class CharacterRenderer {
    * stop short of pushing highlights to white.
    */
   swatchValue(art: Art | null, hex: string, key: ColorKey): CharacterColor {
-    const [h, s, tl] = rgbToHsl(...hexToRgb(hex));
+    const [h, s, tl] = rgbToHsl01(...hexToRgb(hex));
     const src = this.source(art);
     const ls: number[] = [];
     if (src) {
       for (let i = 0; i < src.length; i += 4) {
         if (!isOpaque(src[i + 3])) continue;
-        const v = lum(src[i], src[i + 1], src[i + 2]);
+        const v = luminance(src[i], src[i + 1], src[i + 2]);
         if (v < SWATCH_FIT.glint) ls.push(v);
       }
     }
@@ -214,7 +217,7 @@ export class CharacterRenderer {
    * over its whole range, then hue and saturation nudged. Whole steps can miss by a shade.
    */
   hexValue(art: Art | null, hex: string, c: number): CharacterColor {
-    const [h0, s0] = rgbToHsl(...hexToRgb(hex));
+    const [h0, s0] = rgbToHsl01(...hexToRgb(hex));
     let best: CharacterColor = {
       h: Math.round(h0 * 360) % 360,
       s: Math.round(s0 * 100),
@@ -256,7 +259,7 @@ export class CharacterRenderer {
     const px = cv ? this.tint(art.path, src, cv, art.path) : src;
     let dark = 1;
     for (let i = 0; i < px.length; i += 4) {
-      if (isOpaque(px[i + 3])) dark = Math.min(dark, lum(px[i], px[i + 1], px[i + 2]));
+      if (isOpaque(px[i + 3])) dark = Math.min(dark, luminance(px[i], px[i + 1], px[i + 2]));
     }
     let r = 0;
     let g = 0;
@@ -264,7 +267,7 @@ export class CharacterRenderer {
     let k = 0;
     for (let i = 0; i < px.length; i += 4) {
       if (!isOpaque(px[i + 3])) continue;
-      const l = lum(px[i], px[i + 1], px[i + 2]);
+      const l = luminance(px[i], px[i + 1], px[i + 2]);
       if (l > dark && l < SWATCH_FIT.glint) {
         r += px[i];
         g += px[i + 1];
@@ -312,7 +315,7 @@ export class CharacterRenderer {
     const src = this.source(art);
     if (!art || !src) return null;
     const edits = editsOf(p, layer.pix);
-    const key = `${art.path}|${editsKey(edits)}`;
+    const key = `${art.path}|${this.editsKey(edits)}`;
     const cached = this.layerCache.get(key);
     if (cached) return cached;
 
@@ -360,7 +363,7 @@ export class CharacterRenderer {
 
   /** The finished sheet, cached by everything that changes it. Callers must not mutate it. */
   sheet(p: RenderProfile): Uint8ClampedArray {
-    const key = sheetKey(p);
+    const key = this.sheetKey(p);
     let d = this.sheetCache.get(key);
     if (!d) {
       d = this.buildSheet(p);
@@ -369,25 +372,24 @@ export class CharacterRenderer {
     }
     return d;
   }
-}
 
-/** Each edits object's content as a cache key, computed once per object (profiles are immutable snapshots). */
-const editsKeys = new WeakMap<CharacterPixelEdits, string>();
-function editsKey(edits: CharacterPixelEdits | undefined): string {
-  if (!edits) return '';
-  let key = editsKeys.get(edits);
-  if (key === undefined) {
-    key = JSON.stringify(edits.cells);
-    editsKeys.set(edits, key);
+  /** An edits object's content as a cache key, computed once per object (profiles are immutable snapshots). */
+  private editsKey(edits: CharacterPixelEdits | undefined): string {
+    if (!edits) return '';
+    let key = this.editsKeys.get(edits);
+    if (key === undefined) {
+      key = JSON.stringify(edits.cells);
+      this.editsKeys.set(edits, key);
+    }
+    return key;
   }
-  return key;
-}
 
-/** The fields a sheet depends on (part ids, colours, edits, eyes, blink), by content. */
-function sheetKey(p: RenderProfile): string {
-  const edits = Object.entries(p.edits ?? {}).map(([k, e]) => `${k}=${editsKey(e)}`);
-  const look = { ...p, name: undefined, v: undefined, edits: undefined };
-  return JSON.stringify([look, edits]);
+  /** The fields a sheet depends on (part ids, colours, edits, eyes, blink), by content. */
+  private sheetKey(p: RenderProfile): string {
+    const edits = Object.entries(p.edits ?? {}).map(([k, e]) => `${k}=${this.editsKey(e)}`);
+    const look = { ...p, name: undefined, v: undefined, edits: undefined };
+    return JSON.stringify([look, edits]);
+  }
 }
 
 /** The back view: the sheet's middle (up) row of frames. */
