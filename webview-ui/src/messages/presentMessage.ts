@@ -10,7 +10,11 @@
 import { MESSAGE_DIALOG_ARRIVE_TIMEOUT_MS } from '../constants.js';
 import { prefersReducedMotion } from '../hooks/usePresence.js';
 import type { OfficeState } from '../office/engine/officeState.js';
-import { messageDialogShown, type MessageSpeaker, showMessageDialog } from './messageDialogs.js';
+import {
+  messageDialogShown,
+  type MessageSpeaker,
+  showMessageDialog,
+} from './messageDialogStore.js';
 
 export interface PresentedMessage {
   fromId: number;

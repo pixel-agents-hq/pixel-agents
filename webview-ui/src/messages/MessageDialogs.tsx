@@ -21,7 +21,7 @@ import {
   nextGoneAt,
   pruneMessageDialogs,
   subscribeMessageDialogs,
-} from './messageDialogs.js';
+} from './messageDialogStore.js';
 
 /** A face and a name, as the Intro's speaker stands on its box. */
 function Speaker({ who }: { who: MessageSpeaker }) {

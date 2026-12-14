@@ -28,7 +28,7 @@ import {
   showMessageDialog,
   stillShown,
   subscribeMessageDialogs,
-} from '../src/messages/messageDialogs.js';
+} from '../src/messages/messageDialogStore.js';
 
 const speaker = (id: number) => ({ id, palette: id, repeat: 0, name: `Agent ${id}` });
 const message = (text: string) => ({ from: speaker(1), to: [speaker(2)], text });

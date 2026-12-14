@@ -229,7 +229,7 @@ webview-ui/                          React 19 + Canvas UI (depends only on core/
     officeMcp/                       The MCP in the office: agent edit status + undo bars, consent store, picture_layout drawing
     pcShells/                        PC shells in the office: store, panels, Directory selector, close dialog
     tutorial/                        The tutorial in the office: store, ask, checklist panel
-    messages/                        Message dialogs: messageDialogs (store + timing rules), MessageDialogs, presentMessage (walk → dialog)
+    messages/                        Message dialogs: messageDialogStore (store + timing rules), MessageDialogs, presentMessage (walk → dialog)
     usage/                           UsageBars, PixelHeart, usageBarView (pure), usageStore
       useUsageBarsShown.ts           Whether the bars are drawn: bridge on, account has plan limits
     signIn/                          The CLI sign-in in the office: signInStore, useCliSignIn
