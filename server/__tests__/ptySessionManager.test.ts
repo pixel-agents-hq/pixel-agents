@@ -53,7 +53,7 @@ class FakePty implements IPty {
 interface Harness {
   manager: PtySessionManager;
   spawned: FakePty[];
-  spawnArgs: Array<{ file: string; args: string[]; options: Record<string, unknown> }>;
+  spawnArgs: Array<{ file: string; args: string[] | string; options: Record<string, unknown> }>;
 }
 
 function harness(overrides: Partial<PtyModuleResolution> = {}): Harness {

@@ -1628,10 +1628,12 @@ export function reassignAgentToFile(
   }
   pollingTimers.delete(agentId);
 
-  // Clear activity
+  // Clear activity. The session was replaced, no prompt was sent: read as a
+  // turn starting, a /clear left the agent marked active until its next turn
+  // ended.
   cancelWaitingTimer(agentId, waitingTimers);
   cancelPermissionTimer(agentId, permissionTimers);
-  clearAgentActivity(agent, agentId, agents, permissionTimers);
+  clearAgentActivity(agent, agentId, agents, permissionTimers, 'over');
 
   // Permanently dismiss old file so scanners never re-adopt it as external
   dismissalTracker!.permanentlyDismiss(agent.jsonlFile);

@@ -15,12 +15,11 @@ import {
 } from '../../server/src/agentPersistence.js';
 import { createAgentState } from '../../server/src/agentState.js';
 import { AgentStateStore } from '../../server/src/agentStateStore.js';
-import { JSONL_POLL_INTERVAL_MS } from '../../server/src/constants.js';
+import { JSONL_POLL_INTERVAL_MS, RESUME_FALLBACK_POLLS } from '../../server/src/constants.js';
 import { clearContextUsage } from '../../server/src/contextUsage.js';
 import {
   ensureProjectScan,
   readNewLines,
-  reassignAgentToFile,
   startFileWatching,
 } from '../../server/src/fileWatcher.js';
 import { loadLayout } from '../../server/src/layoutPersistence.js';
@@ -28,8 +27,10 @@ import { type AgentMcpAccess, officeMcpLaunchExtras } from '../../server/src/mcp
 import { assignPaletteIfNeeded } from '../../server/src/paletteAssigner.js';
 import { CLAUDE_TERMINAL_NAME_PREFIX } from '../../server/src/providers/hook/claude/constants.js';
 import { claudeProvider } from '../../server/src/providers/index.js';
+import { adoptResumedTranscript } from '../../server/src/resumedTranscript.js';
 import { sessionMarkersUnset } from '../../server/src/terminal/terminalEnv.js';
 import { cancelPermissionTimer, cancelWaitingTimer } from '../../server/src/timerManager.js';
+import { transcriptFileName, transcriptSuffix } from '../../server/src/transcriptNames.js';
 import type { AgentState } from '../../server/src/types.js';
 import { visitSnapshot } from '../../server/src/visits.js';
 import { retireWorktreesLeftBy } from '../../server/src/worktreeLeave.js';
@@ -174,7 +175,11 @@ export async function launchNewTerminal(
   terminal.sendText([launch.command, ...launch.args].map(shellWord).join(' '));
 
   // Pre-register expected JSONL file so project scan won't treat it as a /clear file
-  const expectedFile = path.join(projectDir, `${sessionId}.jsonl`);
+  const suffix = transcriptSuffix(claudeProvider.sessionFilePattern);
+  const expectedFile = path.join(
+    projectDir,
+    transcriptFileName(sessionId, claudeProvider.sessionFilePattern),
+  );
   knownJsonlFiles.add(expectedFile);
 
   // Create agent immediately (before JSONL file exists)
@@ -256,13 +261,13 @@ export async function launchNewTerminal(
           permissionTimers,
         );
         readNewLines(id, agents, waitingTimers, permissionTimers);
-      } else if (pollCount === 10) {
-        // After 10s of polling, warn with path details to help diagnose path encoding mismatches
+      } else if (pollCount === RESUME_FALLBACK_POLLS) {
+        // After RESUME_FALLBACK_POLLS polls, warn with path details to help diagnose path encoding mismatches
         const dirExists = fs.existsSync(projectDir);
         let dirContents = '';
         if (dirExists) {
           try {
-            const files = fs.readdirSync(projectDir).filter((f) => f.endsWith('.jsonl'));
+            const files = fs.readdirSync(projectDir).filter((f) => f.endsWith(suffix));
             dirContents =
               files.length > 0
                 ? `Dir has ${files.length} JSONL file(s): ${files.slice(0, 3).join(', ')}${files.length > 3 ? '...' : ''}`
@@ -274,41 +279,26 @@ export async function launchNewTerminal(
           dirContents = 'Dir does not exist';
         }
         console.warn(
-          `[Pixel Agents] Terminal: Agent ${id} - JSONL file not found after 10s. ` +
+          `[Pixel Agents] Terminal: Agent ${id} - JSONL file not found after ${(RESUME_FALLBACK_POLLS * JSONL_POLL_INTERVAL_MS) / 1000}s. ` +
             `Expected: ${agent.jsonlFile}. ${dirContents}`,
         );
-      } else if (pollCount > 10) {
+      } else if (pollCount > RESUME_FALLBACK_POLLS) {
         // Possible /resume: terminal started a different session than expected.
         // Check every tick for a file modified after the agent was created.
         try {
-          const trackedFiles = new Set([...agents.values()].map((a) => path.resolve(a.jsonlFile)));
-          const candidates = fs
-            .readdirSync(projectDir)
-            .filter((f) => f.endsWith('.jsonl'))
-            .map((f) => {
-              const full = path.join(projectDir, f);
-              return { file: full, mtime: fs.statSync(full).mtimeMs };
-            })
-            .filter((c) => !trackedFiles.has(path.resolve(c.file)) && c.mtime > createdAt)
-            .sort((a, b) => b.mtime - a.mtime); // newest first
-
-          if (candidates.length > 0) {
-            console.log(
-              `[Pixel Agents] Terminal: Agent ${id} - /resume detected, reassigning to ${path.basename(candidates[0].file)}`,
-            );
-            clearInterval(pollTimer);
-            jsonlPollTimers.delete(id);
-            reassignAgentToFile(
-              id,
-              candidates[0].file,
-              agents,
-              fileWatchers,
-              pollingTimers,
-              waitingTimers,
-              permissionTimers,
-              persistAgents,
-            );
-          }
+          adoptResumedTranscript({
+            id,
+            store: agents,
+            projectDir,
+            since: createdAt,
+            sessionFilePattern: claudeProvider.sessionFilePattern,
+            timers: { fileWatchers, pollingTimers, waitingTimers, permissionTimers },
+            persist: persistAgents,
+            stopPolling: () => {
+              clearInterval(pollTimer);
+              jsonlPollTimers.delete(id);
+            },
+          });
         } catch {
           /* ignore scan errors */
         }

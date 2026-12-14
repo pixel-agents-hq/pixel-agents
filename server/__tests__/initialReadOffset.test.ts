@@ -23,6 +23,7 @@ import {
 } from '../src/fileWatcher.js';
 import { claudeProvider } from '../src/providers/hook/claude/claude.js';
 import { setHookProvider } from '../src/transcriptParser.js';
+import { removeTempDir } from './helpers/removeTempDir.js';
 
 describe('initialReadOffset', () => {
   let dir: string;
@@ -36,7 +37,7 @@ describe('initialReadOffset', () => {
 
   afterEach(() => {
     vi.useRealTimers();
-    fs.rmSync(dir, { recursive: true, force: true });
+    removeTempDir(dir);
   });
 
   it('reads a file that just came to life (a /clear transcript) from the start', () => {
@@ -125,7 +126,7 @@ describe('resuming a session', () => {
       for (const w of fileWatchers.values()) w.close();
       for (const t of pollingTimers.values()) clearInterval(t);
       vi.useRealTimers();
-      fs.rmSync(dir, { recursive: true, force: true });
+      removeTempDir(dir);
     }
   });
 });
@@ -178,7 +179,64 @@ describe('clearing a session', () => {
     } finally {
       for (const w of fileWatchers.values()) w.close();
       for (const t of pollingTimers.values()) clearInterval(t);
-      fs.rmSync(dir, { recursive: true, force: true });
+      removeTempDir(dir);
+    }
+  });
+
+  it.each([
+    ['an agent at rest stays at rest, with nothing told', 'done', []],
+    [
+      'an agent mid-turn is done',
+      'active',
+      [{ type: 'agentStatus', id: 1, status: 'waiting', awaitingInput: false }],
+    ],
+  ] as const)('starts no turn: %s', (_name, before, told) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pixel-agents-clear-'));
+    const fileWatchers = new Map<number, fs.FSWatcher>();
+    const pollingTimers = new Map<number, ReturnType<typeof setInterval>>();
+    try {
+      setHookProvider(claudeProvider);
+      setFileWatcherHookProvider(claudeProvider);
+      setDismissalTracker(new DismissalTracker());
+      // The fresh transcript as the CLI writes it: the command, run by the
+      // CLI itself and never sent as a prompt.
+      const cleared = path.join(dir, 'cleared-session.jsonl');
+      const records = [
+        { type: 'user', isMeta: true, message: { content: '<local-command-caveat>…' } },
+        { type: 'user', message: { content: '<command-name>/clear</command-name>' } },
+      ];
+      fs.writeFileSync(cleared, records.map((r) => `${JSON.stringify(r)}\n`).join(''));
+
+      const agents = new AgentStateStore();
+      const messages: Array<Record<string, unknown>> = [];
+      agents.on('broadcast', (m) => messages.push(m as Record<string, unknown>));
+      const agent = createAgentState({
+        id: 1,
+        sessionId: 'old-session',
+        isExternal: false,
+        projectDir: dir,
+        jsonlFile: path.join(dir, 'old-session.jsonl'),
+      });
+      agent.turnStatus = before;
+      agents.set(1, agent);
+
+      reassignAgentToFile(
+        1,
+        cleared,
+        agents,
+        fileWatchers,
+        pollingTimers,
+        new Map(),
+        new Map(),
+        () => {},
+      );
+
+      expect(agent.turnStatus).toBe('done');
+      expect(messages.filter((m) => m.type === 'agentStatus')).toEqual(told);
+    } finally {
+      for (const w of fileWatchers.values()) w.close();
+      for (const t of pollingTimers.values()) clearInterval(t);
+      removeTempDir(dir);
     }
   });
 });

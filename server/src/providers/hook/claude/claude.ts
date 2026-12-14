@@ -193,10 +193,12 @@ function getAllSessionRoots(): string[] {
 // read HERE and HERE ONLY. Downstream (hookEventHandler.ts) sees only the normalized
 // AgentEvent union.
 //
-// Sentinel 'current' toolIds are returned for PostToolUse/SubagentStop because the
-// raw hook payload doesn't carry the id; the handler correlates using its own
-// currentHookToolId state. Synthetic hook-* ids are returned for PreToolUse because
-// the real tool id arrives later via JSONL polling.
+// PreToolUse and PostToolUse carry the call's `tool_use_id`, so both name the
+// same `hook-<tool_use_id>` row: parallel calls (two PreToolUse before either
+// PostToolUse) each close their own row. A payload without the id (an older CLI)
+// falls back to a minted `hook-<time>` id on PreToolUse and the sentinel
+// 'current' on PostToolUse, which the handler resolves to its newest hook tool.
+// (hook-* ids, not the real ones: the JSONL path broadcasts under the real id.)
 
 function normalizeHookEvent(
   raw: Record<string, unknown>,
@@ -212,6 +214,13 @@ function normalizeHookEvent(
     where.transcriptPath = raw.transcript_path;
   }
   return where.cwd || where.transcriptPath ? { ...normalized, where } : normalized;
+}
+
+/** The row id a PreToolUse / PostToolUse pair shares, from the call's own id. */
+function hookToolIdOf(raw: Record<string, unknown>): string | undefined {
+  return typeof raw.tool_use_id === 'string' && raw.tool_use_id
+    ? `hook-${raw.tool_use_id}`
+    : undefined;
 }
 
 function normalizeEvent(
@@ -232,7 +241,7 @@ function normalizeEvent(
         sessionId,
         event: {
           kind: 'toolStart',
-          toolId: `hook-${Date.now()}`,
+          toolId: hookToolIdOf(raw) ?? `hook-${Date.now()}`,
           toolName,
           input: toolInput,
           runInBackground: toolInput.run_in_background === true,
@@ -242,7 +251,7 @@ function normalizeEvent(
 
     case 'PostToolUse':
     case 'PostToolUseFailure':
-      return { sessionId, event: { kind: 'toolEnd', toolId: 'current' } };
+      return { sessionId, event: { kind: 'toolEnd', toolId: hookToolIdOf(raw) ?? 'current' } };
 
     case 'Stop':
       return { sessionId, event: { kind: 'turnEnd' } };

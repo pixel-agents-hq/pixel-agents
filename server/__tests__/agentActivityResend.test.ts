@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { resendAgentActivity } from '../src/agentActivityResend.js';
 import { AgentStateStore } from '../src/agentStateStore.js';
+import { TOOL_DONE_DELAY_MS } from '../src/constants.js';
 import { claudeProvider } from '../src/providers/hook/claude/claude.js';
 import { processTranscriptLine, setHookProvider } from '../src/transcriptParser.js';
 import type { AgentState } from '../src/types.js';
@@ -151,6 +152,57 @@ describe('resendAgentActivity', () => {
     expect(sent.find((m) => m.id === 1)?.permissionActive).toBe(true);
     expect(sent.find((m) => m.id === 2)?.permissionActive).toBeUndefined();
   });
+
+  // Hooks announce a tool under an id of their own (`hook-<ts>`); a replay
+  // names it by its transcript id, the only one the server keeps. An office
+  // that reloaded while a question dialog was open held that tool, flagged as
+  // a permission wait, and never heard it finish: its agent stayed amber
+  // after the answer, for the rest of the turn.
+  it.each([
+    ['hooks flowing', true],
+    ['no hooks', false],
+  ])(
+    'a tool replayed to a connecting office is announced done under the id it was replayed with (%s)',
+    (_name, hookDelivered) => {
+      setHookProvider(claudeProvider);
+      vi.useFakeTimers();
+      try {
+        const store = new AgentStateStore();
+        store.set(1, createTestAgent({ id: 1, hookDelivered }));
+        const parse = (record: unknown) =>
+          processTranscriptLine(1, JSON.stringify(record), store, new Map(), new Map());
+
+        // The agent asks a question; the dialog is a permission request.
+        parse({
+          type: 'assistant',
+          message: {
+            content: [{ type: 'tool_use', id: 'toolu_q', name: 'AskUserQuestion', input: {} }],
+          },
+        });
+        store.get(1)!.permissionSent = true;
+
+        // An office connects while it is open: the tool, as a permission wait.
+        const replayed: Array<Record<string, unknown>> = [];
+        resendAgentActivity((msg) => replayed.push(msg), store);
+        expect(replayed.find((m) => m.type === 'agentToolStart')).toMatchObject({
+          toolId: 'toolu_q',
+          permissionActive: true,
+        });
+
+        // The user answers: that office hears the tool it holds is done.
+        const live: Array<Record<string, unknown>> = [];
+        store.on('broadcast', (m) => live.push(m as Record<string, unknown>));
+        parse({
+          type: 'user',
+          message: { content: [{ type: 'tool_result', tool_use_id: 'toolu_q', content: 'ok' }] },
+        });
+        vi.advanceTimersByTime(TOOL_DONE_DELAY_MS);
+        expect(live).toContainEqual({ type: 'agentToolDone', id: 1, toolId: 'toolu_q' });
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
 
   it('handles background tools with flags and promoted skip logic', () => {
     const store = new AgentStateStore();

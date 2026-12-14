@@ -453,6 +453,12 @@ degradation path (see open question 3).
   spec (`e2e/tests/standalone/terminal.spec.ts`) covers launch → drawer → I/O → reload → close on
   macOS/Linux, but skips the PTY-launch path on Windows: it spawns `claude` directly (no shell
   hop), and running a `.cmd` shim that way is exactly the untested part.
+  One failure was reported from a real Windows machine (v1.6.0): the PTY library looks for a
+  file named exactly as given, so a bare `claude` never found `claude.exe` and every launch
+  failed with "File not found". `terminal/spawnTarget.ts` now resolves the command over PATH and
+  PATHEXT before the spawn; a `.cmd` (an npm install) goes through `cmd.exe /d /s /c`, escaped
+  as cross-spawn does. Unit-tested on every OS, the `.exe` path confirmed by the report's own
+  reproduction, the `.cmd` path not yet run on Windows.
 - **`npx` install size.** Adds one prebuilt `.node` (~100–200 KB) for the host platform only.
 - **Non-loopback `--host`.** A user who sets `--host 0.0.0.0` exposes a token-guarded shell.
   Warned at startup; not blocked (blocking would be a behavior change to an existing flag).

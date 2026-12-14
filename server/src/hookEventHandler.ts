@@ -342,7 +342,7 @@ export class HookEventHandler {
         // Both PostToolUse and PostToolUseFailure normalize to toolEnd. Distinguishing
         // them inside handlers would require extra info; the existing behavior was
         // identical for both (agentToolDone + clear currentHookToolId), so one branch suffices.
-        return this.handlePostToolUse(agent, agentId);
+        return this.handlePostToolUse(normEvent, agent, agentId);
       case 'subagentStart':
         return this.provider.team ? this.handleSubagentStart(event, agent, agentId) : undefined;
       case 'subagentEnd':
@@ -425,7 +425,7 @@ export class HookEventHandler {
     const toolName = normEvent.toolName;
     const toolInput = (normEvent.input as Record<string, unknown> | undefined) ?? {};
     const status = this.provider.formatToolStatus(toolName, toolInput);
-    const hookToolId = `hook-${Date.now()}`;
+    const hookToolId = normEvent.toolId;
 
     // Track for PostToolUse/SubagentStart correlation (always, even if suppressed below).
     // currentHookIsTeammateSpawn is the authoritative teammate-vs-subagent discriminator.
@@ -467,16 +467,22 @@ export class HookEventHandler {
    * Stop hook handles the idle transition. This is here for completeness and
    * to serve as a confirmation event for pending external sessions.
    */
-  private handlePostToolUse(agent: AgentState, agentId: number): void {
-    if (agent.currentHookToolId) {
-      // Suppress tool display when lead has inline teammates (see handlePreToolUse)
-      if (!hasInlineTeammates(agentId, this.agents)) {
-        this.agents.broadcast({
-          type: 'agentToolDone',
-          id: agentId,
-          toolId: agent.currentHookToolId,
-        });
-      }
+  private handlePostToolUse(
+    normEvent: Extract<AgentEvent, { kind: 'toolEnd' }>,
+    agent: AgentState,
+    agentId: number,
+  ): void {
+    // The provider names the call that ended; 'current' (no id in the payload)
+    // means the newest one. Closing the newest by default left the first of two
+    // parallel calls open for the rest of the turn, and a permission request
+    // later in the turn marked that stale row "needs approval".
+    const toolId = normEvent.toolId === 'current' ? agent.currentHookToolId : normEvent.toolId;
+    if (!toolId) return;
+    // Suppress tool display when lead has inline teammates (see handlePreToolUse)
+    if (!hasInlineTeammates(agentId, this.agents)) {
+      this.agents.broadcast({ type: 'agentToolDone', id: agentId, toolId });
+    }
+    if (agent.currentHookToolId === toolId) {
       agent.currentHookToolId = undefined;
       agent.currentHookToolName = undefined;
     }
