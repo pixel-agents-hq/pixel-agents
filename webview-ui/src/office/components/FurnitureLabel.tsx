@@ -15,8 +15,9 @@ interface FurnitureLabelProps {
   readOnly: boolean;
   /** No label shows (the Directory selector stands where it would). */
   hidden: boolean;
-  /** Always Show Labels: the pieces whose panel is in use (a PC with a live
-   *  shell) keep their label up with nobody hovering them. */
+  /** Labels stay up at rest (agents' resting labels show in some status):
+   *  the pieces whose panel is in use (a PC with a live shell) keep their
+   *  label up with nobody hovering them. */
   alwaysShow: boolean;
   /** Close a piece's live PC shell (the label's ×, like an agent's label);
    *  absent where this office can't (read-only, no terminals). */
@@ -26,9 +27,9 @@ interface FurnitureLabelProps {
 /**
  * The Furniture labels: the small box over the hovered piece (OfficeState.pieces.hovered)
  * showing the line its rules pick (core's pieceView; its name only where no line holds), the furniture's
- * counterpart of an agent's activity label (ToolOverlay), styled and positioned like
+ * counterpart of an agent label (ToolOverlay), styled and positioned like
  * it: through the shared world-to-screen projection, re-read every frame so it
- * follows the camera and says what is true now. Under Always Show Labels every
+ * follows the camera and says what is true now. While labels stay up at rest, every
  * piece whose panel is in use (a PC with a live shell) keeps its label up too,
  * as the agents' labels stay up.
  */
@@ -45,7 +46,7 @@ export function FurnitureLabel({
   const { pieces } = officeState;
   const hoveredUid = useSyncExternalStore(pieces.subscribeHover, () => pieces.hoveredUid);
   // Every frame while a label may show: the in-use pieces reach the office outside
-  // React, so under Always Show Labels the tick is also what notices them.
+  // React, so while labels stay up at rest the tick is also what notices them.
   useFrameTick(!hidden && (hoveredUid !== null || alwaysShow));
 
   // A hover that lingers after the mouse left the piece (pieces.hoverAt) ends

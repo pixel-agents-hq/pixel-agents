@@ -1,41 +1,39 @@
 import { Fragment, useEffect, useLayoutEffect, useRef } from 'react';
 
-import { Button } from '../../components/ui/Button.js';
-import { PixelIcon } from '../../components/ui/PixelIcon.js';
+import type {
+  AgentLabelSetting,
+  AgentLabelStatus,
+} from '../../../../core/src/agentLabelSetting.js';
 import {
+  AGENT_ACTIVITY_TEXT,
   BUBBLE_FADE_DURATION_SEC,
   BUBBLE_SITTING_OFFSET_PX,
   BUBBLE_VERTICAL_OFFSET_PX,
   CHARACTER_SITTING_OFFSET_PX,
-  CONTEXT_GAUGE_GAP_PX,
-  CONTEXT_GAUGE_HEIGHT_PX,
-  CONTEXT_GAUGE_WIDTH_PX,
   MESSAGE_BUBBLE_FONT_SIZE_PX,
   MESSAGE_BUBBLE_MAX_WIDTH_PX,
   OVERLAY_BUBBLE_Z_INDEX,
   OVERLAY_LABEL_SELECTED_Z_INDEX,
   OVERLAY_LABEL_Z_INDEX,
-  TEAM_LEAD_COLOR,
-  TEAM_ROLE_COLOR,
   TOOL_OVERLAY_GAP_PX,
   TOOL_OVERLAY_VERTICAL_OFFSET,
 } from '../../constants.js';
 import type { SubagentCharacter } from '../../hooks/useExtensionMessages.js';
 import { useFrameTick } from '../../hooks/useFrameTick.js';
-import { ContextBar } from '../ContextBar.js';
-import { contextLeft } from '../contextGauge.js';
+import {
+  type AgentLabelFacts,
+  agentLabelView,
+  speechBubbleKind,
+  speechBubbleShown,
+  waitsForInput,
+} from '../agentLabelView.js';
 import type { OfficeState } from '../engine/officeState.js';
 import { overlayProjection } from '../projection.js';
 import { getCachedSprite } from '../sprites/spriteCache.js';
-import { BUBBLE_PERMISSION_SPRITE, BUBBLE_WAITING_SPRITE } from '../sprites/spriteData.js';
-import type { ToolActivity } from '../types.js';
+import { speechBubbleSprite } from '../sprites/spriteData.js';
+import type { Character, ToolActivity } from '../types.js';
 import { CharacterState } from '../types.js';
-
-// Both turn-end states show the green checkmark bubble. A finished turn (Stop)
-// shows ONLY the checkmark (the label falls through to its normal idle text);
-// going idle waiting on the user (Notification(idle_prompt)) additionally
-// surfaces this label. Driven by Character.waitingAwaitingInput.
-const WAITING_INPUT_ACTIVITY_TEXT = 'Waiting for input';
+import { AgentLabel } from './AgentLabel.js';
 
 interface ToolOverlayProps {
   officeState: OfficeState;
@@ -47,7 +45,12 @@ interface ToolOverlayProps {
   zoom: number;
   panRef: React.RefObject<{ x: number; y: number }>;
   onCloseAgent: (id: number) => void;
-  alwaysShowOverlay: boolean;
+  /** How labels are shown (Settings → Agents). */
+  agentLabel: AgentLabelSetting;
+  /** The layout editor is open: resting labels are hidden. */
+  editing: boolean;
+  /** The name of the character a palette wears (the cast's), for the name part. */
+  characterNameOf: (palette: number) => string | undefined;
 }
 
 /** Derive a short human-readable activity string from tools/status */
@@ -58,18 +61,18 @@ function getActivityText(
   bubbleType: 'permission' | 'waiting' | null,
   waitingAwaitingInput: boolean,
 ): string {
-  if (bubbleType === 'permission') return 'Needs approval';
+  if (bubbleType === 'permission') return AGENT_ACTIVITY_TEXT.needsApproval;
   // Only the idle case ("Waiting for input") gets a dedicated label. A finished
   // turn (Stop, waitingAwaitingInput=false) falls through so the checkmark alone
   // signals "done", same as the original behavior.
-  if (bubbleType === 'waiting' && waitingAwaitingInput) return WAITING_INPUT_ACTIVITY_TEXT;
+  if (bubbleType === 'waiting' && waitingAwaitingInput) return AGENT_ACTIVITY_TEXT.waitingForInput;
 
   const tools = agentTools[agentId];
   if (tools && tools.length > 0) {
     // Find the latest non-done tool
     const activeTool = [...tools].reverse().find((t) => !t.done);
     if (activeTool) {
-      if (activeTool.permissionWait) return 'Needs approval';
+      if (activeTool.permissionWait) return AGENT_ACTIVITY_TEXT.needsApproval;
       return activeTool.status;
     }
     // All tools done but agent still active (mid-turn) — keep showing last tool status
@@ -79,7 +82,82 @@ function getActivityText(
     }
   }
 
-  return 'Idle';
+  return AGENT_ACTIVITY_TEXT.idle;
+}
+
+/** What the label over character `id` is about, as the label rule reads it. */
+function labelFactsOf(
+  id: number,
+  ch: Character,
+  isSelected: boolean,
+  agentTools: Record<number, ToolActivity[]>,
+  subagentTools: Record<number, Record<string, ToolActivity[]>>,
+  subagentCharacters: SubagentCharacter[],
+  characterNameOf: (palette: number) => string | undefined,
+): AgentLabelFacts {
+  const isSub = ch.isSubagent;
+  const hasWaitingBubble = ch.bubbleType === 'waiting';
+  const subHasPermission = isSub && ch.bubbleType === 'permission';
+  let activity: string;
+  if (hasWaitingBubble && ch.waitingAwaitingInput) {
+    // Idle, waiting on the user -> dedicated label. A finished turn (Stop)
+    // shows only the checkmark and falls through to the normal idle text.
+    activity = AGENT_ACTIVITY_TEXT.waitingForInput;
+  } else if (isSub) {
+    if (subHasPermission) {
+      activity = AGENT_ACTIVITY_TEXT.needsApproval;
+    } else {
+      // Hover shows the subtask title; SELECTING the sub reveals its live
+      // tool activity (watched sub-agents stream it via subagentToolStart).
+      const sub = subagentCharacters.find((s) => s.id === id);
+      const rows = sub ? subagentTools[sub.parentAgentId]?.[sub.parentToolId] : undefined;
+      const activeRow = isSelected && rows ? [...rows].reverse().find((t) => !t.done) : undefined;
+      activity = activeRow?.status ?? (sub?.label || 'Subtask');
+    }
+  } else {
+    activity = getActivityText(
+      id,
+      agentTools,
+      ch.isActive,
+      ch.bubbleType,
+      ch.waitingAwaitingInput ?? false,
+    );
+  }
+
+  const tools = agentTools[id];
+  const hasPermission = subHasPermission || !!tools?.some((t) => t.permissionWait && !t.done);
+  const hasActiveTools = tools?.some((t) => !t.done);
+  let dot: AgentLabelFacts['dot'] = null;
+  if (hasPermission || hasWaitingBubble) dot = 'attention';
+  else if (ch.isActive && hasActiveTools) dot = 'active';
+
+  // The glossary's status. Waiting for input lasts until the next turn (the
+  // bubble's fade doesn't end it); an agent that never took a turn is Done.
+  let status: AgentLabelStatus = 'done';
+  if (hasPermission || ch.bubbleType === 'permission') status = 'permissionRequest';
+  else if (ch.isActive) status = 'active';
+  else if (waitsForInput(ch)) status = 'waitingForInput';
+
+  const teamRole = ch.isTeamLead ? 'LEAD' : ch.agentName || null;
+  return {
+    status,
+    isSubagent: isSub,
+    activity,
+    dot,
+    teamRole: teamRole ? { text: teamRole, lead: !!ch.isTeamLead } : null,
+    directory: ch.directoryName || null,
+    nickname: ch.nickname || null,
+    characterName: characterNameOf(ch.palette) || null,
+    branch: ch.worktree?.branch ?? null,
+    // Every agent gets one — lead, teammate, adopted, headless — as soon as the
+    // server reports its context (a cleared session's 0 included: a full
+    // gauge). Sub-agents never do: no session of their own, nothing reported.
+    gauge:
+      !isSub && ch.contextReported === true
+        ? { tokens: ch.contextTokens, maxTokens: ch.maxContextTokens }
+        : null,
+    checkmarkShowing: hasWaitingBubble && !ch.waitingAwaitingInput,
+  };
 }
 
 /** A speech-bubble sprite blitted into a DOM canvas. Bubbles live in the DOM
@@ -141,7 +219,9 @@ export function ToolOverlay({
   zoom,
   panRef,
   onCloseAgent,
-  alwaysShowOverlay,
+  agentLabel,
+  editing,
+  characterNameOf,
 }: ToolOverlayProps) {
   useFrameTick();
   // Each shown gist bubble's height (CSS px), measured when its text changes:
@@ -179,13 +259,16 @@ export function ToolOverlay({
 
         const isSelected = selectedId === id;
         const isHovered = hoveredId === id;
-        const isSub = ch.isSubagent;
 
         // Speech bubble (permission dots / done checkmark) — rendered here in
         // the DOM, above the label panels (OVERLAY_BUBBLE_Z_INDEX over the label panels), for every
         // character regardless of label visibility. Mirrors the geometry the
-        // canvas renderer used. The idle "Waiting for input" state speaks
-        // through its label, not a bubble.
+        // canvas renderer used. Waiting for input speaks through its label,
+        // not a bubble (`speechBubbleKind` says why).
+        const bubbleKind = speechBubbleKind({
+          bubbleType: ch.bubbleType,
+          waitingForInput: waitsForInput(ch),
+        });
         let bubbleNode = null;
         // Screen y of the bubble's top edge, when one shows: the label stacks above it.
         let bubbleTop: number | null = null;
@@ -217,13 +300,15 @@ export function ToolOverlay({
               <GistBubble text={gist} id={id} heights={gistHeights.current} />
             </div>
           );
-        } else if (ch.bubbleType && !(ch.bubbleType === 'waiting' && ch.waitingAwaitingInput)) {
-          const cachedBubble = getCachedSprite(
-            ch.bubbleType === 'permission' ? BUBBLE_PERMISSION_SPRITE : BUBBLE_WAITING_SPRITE,
-            zoom,
-          );
+        } else if (
+          bubbleKind &&
+          // The permission bubble switch (Settings → Agents → Labels): off,
+          // no "…" and no room kept for it; the request is otherwise unchanged.
+          speechBubbleShown(agentLabel, bubbleKind)
+        ) {
+          const cachedBubble = getCachedSprite(speechBubbleSprite(bubbleKind), zoom);
           const alpha =
-            ch.bubbleType === 'waiting' && ch.bubbleTimer < BUBBLE_FADE_DURATION_SEC
+            bubbleKind === 'waiting' && ch.bubbleTimer < BUBBLE_FADE_DURATION_SEC
               ? ch.bubbleTimer / BUBBLE_FADE_DURATION_SEC
               : 1;
           bubbleTop = bubbleAnchorY - (cachedBubble.height + zoom) / dpr;
@@ -239,17 +324,31 @@ export function ToolOverlay({
                 opacity: alpha,
                 zIndex: OVERLAY_BUBBLE_Z_INDEX,
               }}
+              data-testid="agent-speech-bubble"
+              data-bubble={bubbleKind}
+              data-agent-id={id}
             >
               <OverlayBubble cached={cachedBubble} dpr={dpr} />
             </div>
           );
         }
 
-        // Only show the label for hovered or selected agents (unless
-        // always-show is on) — the bubble renders regardless.
-        if (!alwaysShowOverlay && !isSelected && !isHovered) {
-          return bubbleNode && <Fragment key={id}>{bubbleNode}</Fragment>;
-        }
+        const facts = labelFactsOf(
+          id,
+          ch,
+          isSelected,
+          agentTools,
+          subagentTools,
+          subagentCharacters,
+          characterNameOf,
+        );
+        const view = agentLabelView(agentLabel, facts, {
+          hovered: isHovered,
+          selected: isSelected,
+          subagentHovered: id === hoveredSubParentId,
+          editing,
+        });
+        if (!view) return bubbleNode && <Fragment key={id}>{bubbleNode}</Fragment>;
 
         // Position above character: the sprite's top edge (the tallest hair
         // reaches it), or the bubble's when one shows over the head.
@@ -258,181 +357,23 @@ export function ToolOverlay({
         const screenY = project.toScreenY(ch.y + sittingOffset - TOOL_OVERLAY_VERTICAL_OFFSET);
         const labelBottom = Math.min(screenY, bubbleTop ?? screenY) - TOOL_OVERLAY_GAP_PX;
 
-        // A "Done" agent (finished turn: waiting bubble without awaitingInput)
-        // shows ONLY its floating green checkmark bubble, never the label panel
-        // (the panel would cover the bubble). Render an empty positioned marker
-        // so overlay counts stay stable and hover/select can still bring the
-        // panel back. When always-show is off, the early return above already
-        // keeps the panel hidden for idle agents.
-        // Likewise for a label that gives way: a sub-agent's shows only while
-        // hovered or selected, even with always-show on (the lead's label
-        // already names the subtask), and a hovered sub-agent's lead hides
-        // its own so the sub's isn't covered.
-        const isDone = ch.bubbleType === 'waiting' && !ch.waitingAwaitingInput;
-        const givesWay = (isSub && !isSelected && !isHovered) || id === hoveredSubParentId;
-        if ((isDone && !isSelected && !isHovered) || givesWay) {
-          return (
-            <Fragment key={id}>
-              {bubbleNode}
-              <div
-                className="absolute"
-                style={{ left: screenX, top: screenY, pointerEvents: 'none' }}
-                data-testid="agent-overlay"
-                data-agent-id={id}
-              />
-            </Fragment>
-          );
-        }
-
-        // Get activity text
-        const hasWaitingBubble = ch.bubbleType === 'waiting';
-        const subHasPermission = isSub && ch.bubbleType === 'permission';
-        let activityText: string;
-        if (hasWaitingBubble && ch.waitingAwaitingInput) {
-          // Idle, waiting on the user -> dedicated label. A finished turn (Stop)
-          // shows only the checkmark and falls through to the normal idle text.
-          activityText = WAITING_INPUT_ACTIVITY_TEXT;
-        } else if (isSub) {
-          if (subHasPermission) {
-            activityText = 'Needs approval';
-          } else {
-            // Hover shows the subtask title; SELECTING the sub reveals its live
-            // tool activity (watched sub-agents stream it via subagentToolStart).
-            const sub = subagentCharacters.find((s) => s.id === id);
-            const rows = sub ? subagentTools[sub.parentAgentId]?.[sub.parentToolId] : undefined;
-            const activeRow =
-              isSelected && rows ? [...rows].reverse().find((t) => !t.done) : undefined;
-            activityText = activeRow?.status ?? (sub?.label || 'Subtask');
-          }
-        } else {
-          activityText = getActivityText(
-            id,
-            agentTools,
-            ch.isActive,
-            ch.bubbleType,
-            ch.waitingAwaitingInput ?? false,
-          );
-        }
-
-        // Determine dot color
-        const tools = agentTools[id];
-        const hasPermission = subHasPermission || tools?.some((t) => t.permissionWait && !t.done);
-        const hasActiveTools = tools?.some((t) => !t.done);
-        const isActive = ch.isActive;
-        const hasWaiting = ch.bubbleType === 'waiting';
-
-        let dotColor: string | null = null;
-        if (hasPermission || hasWaiting) {
-          dotColor = 'var(--color-status-permission)';
-        } else if (isActive && hasActiveTools) {
-          dotColor = 'var(--color-status-active)';
-        }
-
-        // Team info
-        const teamRoleLabel = ch.isTeamLead ? 'LEAD' : ch.agentName || null;
-
-        // Context gauge. Every agent gets one — lead, teammate, adopted,
-        // headless — as soon as the server reports its context (a cleared
-        // session's 0 included: a full gauge). Sub-agents never do: they have
-        // no session of their own, so nothing is ever reported for them.
-        // Drawn as a health bar: full when the context is empty, draining as
-        // it fills (the colour still warns by the share used).
-        const contextRatio = ch.contextTokens / ch.maxContextTokens;
-        const showContextGauge = !isSub && ch.contextReported === true;
-
         return (
           <Fragment key={id}>
             {bubbleNode}
+            {/* A label that gives way still leaves its (empty) marker, so the
+                office's label count holds while it steps aside. */}
             <div
-              // The label grows upward from labelBottom, so extra lines and the
-              // context gauge never reach down over the head.
-              className="absolute flex flex-col items-center -translate-x-1/2 -translate-y-full"
+              className="absolute -translate-x-1/2 -translate-y-full"
               style={{
                 left: screenX,
                 top: labelBottom,
                 pointerEvents: isSelected ? 'auto' : 'none',
-                opacity: alwaysShowOverlay && !isSelected && !isHovered ? 0.75 : 1,
                 zIndex: isSelected ? OVERLAY_LABEL_SELECTED_Z_INDEX : OVERLAY_LABEL_Z_INDEX,
               }}
               data-testid="agent-overlay"
               data-agent-id={id}
             >
-              <div className="flex items-center border-border px-8 pt-2 pb-4 gap-5 pixel-panel whitespace-nowrap max-w-2xs">
-                {dotColor && (
-                  <span
-                    className={`w-6 h-6 rounded-full shrink-0 ${isActive && !hasPermission && !hasWaiting ? 'pixel-pulse' : ''}`}
-                    style={{ background: dotColor }}
-                  />
-                )}
-                <div className="flex flex-col gap-0 overflow-hidden">
-                  {teamRoleLabel && (
-                    <span
-                      className="overflow-hidden text-ellipsis block leading-none"
-                      style={{
-                        fontSize: '18px',
-                        color: ch.isTeamLead ? TEAM_LEAD_COLOR : TEAM_ROLE_COLOR,
-                        fontWeight: ch.isTeamLead ? 'bold' : undefined,
-                      }}
-                    >
-                      {teamRoleLabel}
-                    </span>
-                  )}
-                  <span
-                    className="overflow-hidden text-ellipsis block leading-none"
-                    style={{
-                      fontSize: isSub ? '20px' : '22px',
-                      fontStyle: isSub ? 'italic' : undefined,
-                    }}
-                  >
-                    {activityText}
-                  </span>
-                  {(ch.directoryName || ch.nickname || ch.worktree) && (
-                    // `<directory> · <nickname> · <icon> <branch>`, each part when it has one.
-                    <span
-                      data-testid="agent-overlay-origin"
-                      className="text-2xs leading-none overflow-hidden text-ellipsis block"
-                    >
-                      {[ch.directoryName, ch.nickname].filter(Boolean).join(' · ')}
-                      {ch.worktree && (
-                        <>
-                          {(ch.directoryName || ch.nickname) && ' · '}
-                          <span data-testid="agent-overlay-worktree" className="inline-flex">
-                            <PixelIcon name="worktree" scale={1} />
-                          </span>{' '}
-                          {ch.worktree.branch}
-                        </>
-                      )}
-                    </span>
-                  )}
-                </div>
-                {isSelected && !isSub && (
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onCloseAgent(id);
-                    }}
-                    title="Close agent"
-                    className="ml-2 shrink-0"
-                  >
-                    {/* The panel's padding favours the text (pb > pt) and the × fills
-                        rows 1–5 of its grid: 3px lower centres it on the label line. */}
-                    <PixelIcon name="close" className="translate-y-3" />
-                  </Button>
-                )}
-              </div>
-              {showContextGauge && (
-                <ContextBar
-                  used={contextRatio}
-                  width={CONTEXT_GAUGE_WIDTH_PX}
-                  height={CONTEXT_GAUGE_HEIGHT_PX}
-                  style={{ marginTop: CONTEXT_GAUGE_GAP_PX }}
-                  title={`${Math.round(contextLeft(contextRatio) * 100)}% context left (${(ch.contextTokens / 1000).toFixed(0)}k of ${(ch.maxContextTokens / 1000).toFixed(0)}k tokens used)`}
-                  testId="context-gauge"
-                  pct={Math.round(contextRatio * 100)}
-                />
-              )}
+              <AgentLabel view={view} facts={facts} onClose={() => onCloseAgent(id)} />
             </div>
           </Fragment>
         );

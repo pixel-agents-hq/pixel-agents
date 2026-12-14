@@ -171,16 +171,20 @@ The inactive form where the agent asked the user something and is blocked on a r
 **Permission request**:
 The inactive form where the agent is blocked until the user approves a tool use. Unlike the other two forms, it can occur mid-turn.
 
+**Agent label**:
+The small box over a character saying who its agent is and what it is doing: the activity label, with the parts the user chose to show around it (status dot, the agent's name as its card gives it, team role, Directory, worktree branch) and the context gauge under it. It has a short resting form, shown in the statuses the user chose, and a full form shown while the character is hovered or selected. A sub-agent's is only its task's title, shown while hovered or selected.
+_Avoid_: status label, overlay, tooltip, card (that's the card bar's)
+
 **Activity label**:
-The human-readable line describing what an agent is doing right now (e.g. "Reading foo.ts"), shown above its character.
+The human-readable line describing what an agent is doing right now (e.g. "Reading foo.ts"): one part of its agent label.
 _Avoid_: status text, tool status
 
 **Speech bubble**:
-The indicator above a character announcing a form of inactivity: "…" for a permission request (stays until resolved), a checkmark for a finished turn (fades on its own). Also carries what a character says when its agent messages another: the message's one-line gist (under 80 characters), shown while it stands facing the recipient.
+The indicator above a character announcing a form of inactivity: "…" for a permission request (stays until resolved, unless the user switched it off), a checkmark for a finished turn (fades on its own). Also carries what a character says when its agent messages another: the message's one-line gist (under 80 characters), shown while it stands facing the recipient.
 _Avoid_: bubble alone when ambiguous, notification
 
 **Context gauge**:
-The small bar under an agent's activity label showing how full its context window is. Every agent has one once it has taken a turn; sub-agents never do, having no session of their own. It reads the newest turn, so it falls when a session compacts or clears — it is a level, not a total.
+The small bar under an agent label showing how full the agent's context window is. Every agent has one once it has taken a turn; sub-agents never do, having no session of their own. It reads the newest turn, so it falls when a session compacts or clears — it is a level, not a total.
 _Avoid_: fuel gauge, health bar, token gauge (tokens are the unit, context is the thing)
 
 ## Office & Layout
@@ -294,7 +298,7 @@ The interface a piece opens for the user: a terminal, a board, a review screen. 
 _Avoid_: card (that's an agent's), window, dialog
 
 **Furniture label**:
-The small box over a hovered piece showing whatever the furniture chose to say (its name only when it has nothing to say), with a faint outline round the piece: the furniture's counterpart of an agent's activity label.
+The small box over a hovered piece showing whatever the furniture chose to say (its name only when it has nothing to say), with a faint outline round the piece: the furniture's counterpart of an agent label.
 _Avoid_: card, tooltip
 
 **Push**:

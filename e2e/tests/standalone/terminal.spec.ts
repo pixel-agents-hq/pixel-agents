@@ -59,7 +59,7 @@ test.describe('Standalone / terminal', () => {
     page,
     standalone,
   }) => {
-    await setSettings(page, { alwaysShowLabels: true });
+    await setSettings(page, { labelsAtRest: true });
     await waitForClaudeHookSetup(standalone.tmpHome);
 
     // Mock performs its own timeline once launched: a Bash tool start at t+1s
@@ -115,7 +115,7 @@ test.describe('Standalone / terminal', () => {
     page,
     standalone,
   }) => {
-    await setSettings(page, { alwaysShowLabels: true, watchAllSessions: true });
+    await setSettings(page, { labelsAtRest: true, watchAllSessions: true });
     await waitForClaudeHookSetup(standalone.tmpHome);
 
     // An agent launched from the office: it has a terminal here.
@@ -530,7 +530,7 @@ test.describe('Standalone / terminal disabled', () => {
     // Watching still works: an external session driven over the hook endpoint
     // (the sanctioned standalone exception — no terminal hosts a mock here)
     // renders a character exactly as with the terminal enabled.
-    await setSettings(page, { alwaysShowLabels: true, watchAllSessions: true });
+    await setSettings(page, { labelsAtRest: true, watchAllSessions: true });
     const sessionId = 'no-terminal-watch-session';
     await sendHookEvent(
       standalone.hookServerConfig,
@@ -546,7 +546,7 @@ test.describe('Standalone / terminal disabled', () => {
     page,
     standalone,
   }) => {
-    await setSettings(page, { alwaysShowLabels: true, watchAllSessions: true });
+    await setSettings(page, { labelsAtRest: true, watchAllSessions: true });
     const sessionId = 'no-terminal-headless-session';
     await sendHookEvent(
       standalone.hookServerConfig,

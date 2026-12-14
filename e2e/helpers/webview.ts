@@ -21,7 +21,17 @@ const PIXEL_AGENTS_FRAME_MARKER = 'button[aria-label="New agent"], [role="dialog
 export interface WebviewSettings {
   watchAllSessions?: boolean;
   hooksEnabled?: boolean;
-  alwaysShowLabels?: boolean;
+  /** Settings → Agents → Labels: the statuses the resting label shows
+   *  in (true = every one, false = none). */
+  labelsAtRest?: boolean | readonly LabelStatusRow[];
+  /** Settings → Agents → Labels: the parts each form shows (the rest off). */
+  labelParts?: { resting?: readonly LabelPartName[]; hovered?: readonly LabelPartName[] };
+  /** Settings → Agents → Labels: Label Size. */
+  labelSize?: 'Small' | 'Normal' | 'Large';
+  /** Settings → Agents → Labels: Resting Opacity. */
+  restingOpacity?: '50%' | '75%' | '100%';
+  /** Settings → Agents → Labels: Show Permission Bubble (the "…" speech bubble). */
+  permissionBubble?: boolean;
   ghostHeadlessAgents?: boolean;
   debugView?: boolean;
   /** The host's Permission mode, applied to every launch. */
@@ -45,6 +55,39 @@ export const PERMISSION_MODE_OPTION: Readonly<Record<PermissionModeSetting, stri
 
 /** Settings row name of standalone's host-Directory switch. */
 export const SHOW_START_DIRECTORY_LABEL = 'Show Start Directory';
+
+/** The statuses an agent's resting label can stay up in, as the Agent Labels
+ *  page's Preview Status names them. */
+export const LABEL_STATUS_ROWS = [
+  'Active',
+  'Permission Request',
+  'Waiting for Input',
+  'Done',
+] as const;
+export type LabelStatusRow = (typeof LABEL_STATUS_ROWS)[number];
+
+/** Each status's switch under "Show agent labels when:", by row name. */
+export const LABEL_STATUS_ROW_NAME: Readonly<Record<LabelStatusRow, string>> = {
+  Active: 'Agent Is Working',
+  'Permission Request': 'Waiting for Permission',
+  'Waiting for Input': 'Waiting for Input',
+  Done: 'Turn Is Done',
+};
+
+/** Settings row name of the permission request's speech bubble switch. */
+export const PERMISSION_BUBBLE_LABEL = 'Show Permission Bubble';
+
+/** The Agent Labels page's part checkboxes, by name (each form's row has all seven). */
+export const LABEL_PART_NAMES = [
+  'Status Dot',
+  'Name',
+  'Team Role',
+  'Activity',
+  'Directory',
+  'Branch',
+  'Context Gauge',
+] as const;
+export type LabelPartName = (typeof LABEL_PART_NAMES)[number];
 
 export async function runCommand(window: Page, command: string, attempts = 3): Promise<void> {
   // Retry the full command palette interaction up to 3 times.
@@ -589,6 +632,7 @@ export type SettingsCategoryId =
   | 'general'
   | 'sound'
   | 'agents'
+  | 'agent-labels'
   | 'claude-code'
   | 'pixel-office-mcp'
   | 'external-assets'
@@ -600,7 +644,9 @@ export const SETTING_CATEGORY: Readonly<Record<string, SettingsCategoryId>> = {
   'Sound Notifications': 'sound',
   'Chime Volume': 'sound',
   'Turn Done': 'sound',
-  'Waiting for Input': 'sound',
+  // 'Waiting for Input' names both a sound moment's switch (Sound) and an
+  // agent label status's (Agents → Labels): listed once, under Labels; specs
+  // reach the sound moments' switches on the Sound page itself.
   'Permission Request': 'sound',
   'Music Player': 'sound',
   'Show Areas': 'general',
@@ -610,7 +656,16 @@ export const SETTING_CATEGORY: Readonly<Record<string, SettingsCategoryId>> = {
   [SHOW_START_DIRECTORY_LABEL]: 'general',
   'Show Workspace Folders': 'general',
   'Save Sent Files To': 'agents',
-  'Always Show Labels': 'agents',
+  'Agent Is Working': 'agent-labels',
+  'Waiting for Permission': 'agent-labels',
+  'Waiting for Input': 'agent-labels',
+  'Turn Is Done': 'agent-labels',
+  [PERMISSION_BUBBLE_LABEL]: 'agent-labels',
+  'Resting Parts': 'agent-labels',
+  'Hovered Parts': 'agent-labels',
+  'Label Size': 'agent-labels',
+  'Resting Opacity': 'agent-labels',
+  'Reset Agent Labels': 'agent-labels',
   'Instant Detection (Hooks)': 'claude-code',
   'Usage Bars': 'claude-code',
   'Pixel Office MCP': 'pixel-office-mcp',
@@ -797,14 +852,37 @@ export async function closeSettings(surface: WebviewSurface): Promise<void> {
   await expect(window).toBeHidden({ timeout: WEBVIEW_TIMEOUT_MS });
 }
 
-async function setSwitch(window: Locator, name: string, on: boolean): Promise<void> {
-  const page = await openSettingsCategory(window, categoryOf(name));
+async function setSwitch(
+  window: Locator,
+  name: string,
+  on: boolean,
+  category: SettingsCategoryId = categoryOf(name),
+): Promise<void> {
+  const page = await openSettingsCategory(window, category);
   const toggle = settingsSwitch(page, name);
   await expect(toggle).toBeVisible({ timeout: WEBVIEW_TIMEOUT_MS });
   if ((await isSwitchOn(toggle)) === on) return;
   await toggle.click();
 }
 
+/** Tick exactly `parts` in the parts row named `name` (each box is a toggle
+ *  button, `aria-pressed` its state). */
+async function setParts(
+  window: Locator,
+  name: string,
+  parts: readonly LabelPartName[],
+): Promise<void> {
+  const page = await openSettingsCategory(window, categoryOf(name));
+  const group = page.getByRole('group', { name, exact: true });
+  await expect(group).toBeVisible({ timeout: WEBVIEW_TIMEOUT_MS });
+  for (const part of LABEL_PART_NAMES) {
+    const box = group.getByRole('button', { name: part, exact: true });
+    const on = (await box.getAttribute('aria-pressed')) === 'true';
+    if (on !== parts.includes(part)) await box.click();
+  }
+}
+
+/** Choose `option` in the choice row named `name`. */
 async function setChoice(window: Locator, name: string, option: string): Promise<void> {
   const page = await openSettingsCategory(window, categoryOf(name));
   const choice = settingsRow(page, name).getByRole('radio', { name: option, exact: true });
@@ -842,8 +920,27 @@ export async function setSettings(frame: WebviewSurface, settings: WebviewSettin
   if (settings.hooksEnabled !== undefined) {
     await setSwitch(window, 'Instant Detection (Hooks)', settings.hooksEnabled);
   }
-  if (settings.alwaysShowLabels !== undefined) {
-    await setSwitch(window, 'Always Show Labels', settings.alwaysShowLabels);
+  if (settings.labelsAtRest !== undefined) {
+    const shown = settings.labelsAtRest;
+    for (const row of LABEL_STATUS_ROWS) {
+      await setSwitch(
+        window,
+        LABEL_STATUS_ROW_NAME[row],
+        shown === true || (shown !== false && shown.includes(row)),
+        'agent-labels',
+      );
+    }
+  }
+  if (settings.labelParts?.resting) {
+    await setParts(window, 'Resting Parts', settings.labelParts.resting);
+  }
+  if (settings.labelParts?.hovered) {
+    await setParts(window, 'Hovered Parts', settings.labelParts.hovered);
+  }
+  if (settings.labelSize) await setChoice(window, 'Label Size', settings.labelSize);
+  if (settings.restingOpacity) await setChoice(window, 'Resting Opacity', settings.restingOpacity);
+  if (settings.permissionBubble !== undefined) {
+    await setSwitch(window, PERMISSION_BUBBLE_LABEL, settings.permissionBubble);
   }
   if (settings.ghostHeadlessAgents !== undefined) {
     await setSwitch(window, 'Display Headless as Ghosts', settings.ghostHeadlessAgents);
@@ -866,7 +963,7 @@ export async function setSettings(frame: WebviewSurface, settings: WebviewSettin
 
 /**
  * Enable Watch All Sessions so hooks-only external sessions are adopted.
- * (Always Show Labels and hooks are already on via the fixture-seeded
+ * (Labels at rest and hooks are already on via the fixture-seeded
  * config.json and the product default — see e2e/helpers/launch.ts.)
  */
 export async function configureHookServerTestSettings(frame: WebviewSurface): Promise<void> {

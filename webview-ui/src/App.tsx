@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 
+import type { AgentLabelSetting } from '../../core/src/agentLabelSetting.js';
 import { toMajorMinor } from './changelogData.js';
 import { castStore } from './characters/castStore.js';
 import { replayPalette } from './characters/profiles.js';
@@ -90,13 +91,15 @@ const editorState = new EditorState();
 // unbounded logs in a real user's session.
 if (isE2E) installTestHooks(officeStateRef);
 
+/** The name of the character a palette wears, in the cast as it stands. */
+const characterNameOf = (palette: number): string | undefined =>
+  castStore.getState().profiles[palette]?.name || undefined;
+
 function getOfficeState(): OfficeState {
   if (!officeStateRef.current) {
     const os = new OfficeState();
     // A Furniture label names the agent at a piece by its character's name too.
-    os.pieces.setCharacterName(
-      (palette) => castStore.getState().profiles[palette]?.name || undefined,
-    );
+    os.pieces.setCharacterName(characterNameOf);
     officeStateRef.current = os;
   }
   return officeStateRef.current;
@@ -151,7 +154,8 @@ function App() {
     extensionVersion,
     watchAllSessions,
     setWatchAllSessions,
-    alwaysShowLabels,
+    agentLabel,
+    setAgentLabel,
     ghostHeadlessAgents,
     setGhostHeadlessAgents,
     hooksInstalled,
@@ -207,7 +211,6 @@ function App() {
   }, []);
   const closeCharacters = useCallback(() => setIsCharactersOpen(false), []);
   const [isDebugMode, setIsDebugMode] = useState(false);
-  const [alwaysShowOverlay, setAlwaysShowOverlay] = useState(false);
 
   // Mobile shell (phones, touch tablets): office and terminal as sliding
   // full-screen pages with the cards in a bottom bar. Desktop keeps the
@@ -296,11 +299,6 @@ function App() {
     transport.send({ type: 'setLastSeenVersion', version: currentMajorMinor });
   }, [currentMajorMinor]);
 
-  // Sync alwaysShowOverlay from persisted settings
-  useEffect(() => {
-    setAlwaysShowOverlay(alwaysShowLabels);
-  }, [alwaysShowLabels]);
-
   const directoryEditor = useDirectoryEditor({
     directories,
     directoryRejection,
@@ -311,13 +309,15 @@ function App() {
   });
 
   const handleToggleDebugMode = useCallback(() => setIsDebugMode((prev) => !prev), []);
-  const handleToggleAlwaysShowOverlay = useCallback(() => {
-    setAlwaysShowOverlay((prev) => {
-      const newVal = !prev;
-      transport.send({ type: 'setAlwaysShowLabels', enabled: newVal });
-      return newVal;
-    });
-  }, []);
+  // The agent label setting, changed in Settings: drawn at once, and the
+  // server's agentLabelUpdated (to every office) settles it.
+  const changeAgentLabel = useCallback(
+    (next: AgentLabelSetting) => {
+      setAgentLabel(next);
+      transport.send({ type: 'setAgentLabel', agentLabel: next });
+    },
+    [setAgentLabel],
+  );
 
   // Toggle "Display headless as ghosts". setGhostHeadlessAgents also updates the
   // renderer's module copy, so the office redraws on the next frame.
@@ -860,7 +860,9 @@ function App() {
               zoom={editor.zoom}
               panRef={editor.panRef}
               onCloseAgent={handleCloseAgent}
-              alwaysShowOverlay={alwaysShowOverlay}
+              agentLabel={agentLabel}
+              editing={editor.isEditMode}
+              characterNameOf={characterNameOf}
             />
             <FurnitureLabel
               officeState={officeState}
@@ -870,7 +872,12 @@ function App() {
               readOnly={!canOpenPanels || introShowing}
               // The Directory selector stands where the label would.
               hidden={directoryChoice !== null}
-              alwaysShow={alwaysShowOverlay && !editor.isEditMode}
+              // Shown at rest where agents' labels are (in any status).
+              alwaysShow={
+                agentLabel.resting.statuses.length > 0 &&
+                agentLabel.resting.parts.length > 0 &&
+                !editor.isEditMode
+              }
               onCloseShell={canOpenPanels ? closePcShell : undefined}
             />
             {directoryChoice && canOpenPanels && !editor.isEditMode && (
@@ -1192,7 +1199,7 @@ function App() {
                 },
               },
               uploadDirectory: terminalAvailable ? uploadDirectory : null,
-              alwaysShowLabels: { on: alwaysShowOverlay, toggle: handleToggleAlwaysShowOverlay },
+              agentLabel: { setting: agentLabel, change: changeAgentLabel },
             },
             provider: {
               hooksInstalled: claudeHooksInstalled,

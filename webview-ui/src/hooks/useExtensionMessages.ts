@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import {
+  type AgentLabelSetting,
+  DEFAULT_AGENT_LABEL,
+  parseAgentLabelSetting,
+} from '../../../core/src/agentLabelSetting.js';
 import type {
   AgentCloseQuestion,
   AgentMessageShow,
@@ -178,7 +183,9 @@ interface ExtensionMessageState {
   extensionVersion: string;
   watchAllSessions: boolean;
   setWatchAllSessions: (v: boolean) => void;
-  alwaysShowLabels: boolean;
+  /** How agent labels are shown (Settings → Agents), as the server keeps it. */
+  agentLabel: AgentLabelSetting;
+  setAgentLabel: (setting: AgentLabelSetting) => void;
   ghostHeadlessAgents: boolean;
   setGhostHeadlessAgents: (v: boolean) => void;
   hooksEnabled: boolean;
@@ -291,7 +298,7 @@ export function useExtensionMessages(
   const [lastSeenVersion, setLastSeenVersion] = useState('');
   const [extensionVersion, setExtensionVersion] = useState('');
   const [watchAllSessions, setWatchAllSessions] = useState(false);
-  const [alwaysShowLabels, setAlwaysShowLabels] = useState(false);
+  const [agentLabel, setAgentLabel] = useState<AgentLabelSetting>(DEFAULT_AGENT_LABEL);
   const [ghostHeadlessAgents, setGhostHeadlessAgentsState] = useState(false);
   const [hooksEnabled, setHooksEnabled] = useState(true);
   const [hooksInstalled, setHooksInstalled] = useState<Record<string, boolean>>({});
@@ -964,9 +971,8 @@ export function useExtensionMessages(
         if (typeof msg.watchAllSessions === 'boolean') {
           setWatchAllSessions(msg.watchAllSessions as boolean);
         }
-        if (typeof msg.alwaysShowLabels === 'boolean') {
-          setAlwaysShowLabels(msg.alwaysShowLabels as boolean);
-        }
+        const label = parseAgentLabelSetting(msg.agentLabel);
+        if (label) setAgentLabel(label);
         if (typeof msg.ghostHeadlessAgents === 'boolean') {
           applyGhostHeadlessAgents(msg.ghostHeadlessAgents as boolean);
         }
@@ -1000,6 +1006,10 @@ export function useExtensionMessages(
       } else if (msg.type === 'soundUpdated') {
         // This office's change, another office's, or a refused one put back.
         applySoundSettings(msg.soundEnabled, msg.sound);
+      } else if (msg.type === 'agentLabelUpdated') {
+        // This office's change or another's (every office of the adapter hears it).
+        const label = parseAgentLabelSetting(msg.agentLabel);
+        if (label) setAgentLabel(label);
       } else if (msg.type === 'permissionModeUpdated') {
         // Another office (or this one) changed the host's Permission mode:
         // every launch uses it, so the Settings row must show it.
@@ -1161,7 +1171,8 @@ export function useExtensionMessages(
     extensionVersion,
     watchAllSessions,
     setWatchAllSessions,
-    alwaysShowLabels,
+    agentLabel,
+    setAgentLabel,
     ghostHeadlessAgents,
     setGhostHeadlessAgents: applyGhostHeadlessAgents,
     hooksEnabled,

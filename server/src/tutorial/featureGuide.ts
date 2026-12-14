@@ -18,8 +18,14 @@ export const FEATURE_GUIDE: readonly FeatureGuideTopic[] = [
     body:
       'Every AI coding session the office tracks is an agent, drawn as a pixel-art character. ' +
       'An active agent sits at its seat and types (or reads, for reading tools); one that is done wanders the office; ' +
-      'one waiting for input or a permission stays seated. Above each character: its activity label ' +
-      '("Reading foo.ts") and a context gauge, a small health bar of the context window left. ' +
+      'one waiting for input or a permission stays seated. Hovering or selecting a character shows its agent label: ' +
+      'its activity label ("Reading foo.ts"), its Directory, name (its Nickname, else its character\'s name) and worktree ' +
+      'branch, its team role, its status dot, and a context gauge under it, a small health bar of the context window ' +
+      'left. Settings → Agents → Labels keeps a fainter resting label up without hovering, in the statuses ' +
+      'switched on there under "Show agent labels when:" (Agent Is Working, Waiting for Permission, Waiting for Input, Turn Is Done); all off (the default) shows none until ' +
+      'hovered. The same page picks which of those parts the resting and the hovered label show, the label size ' +
+      "(small, normal, large; sub-agents' labels follow only the size) and how faint a resting label is (50, 75 or 100%), " +
+      'with Reset to defaults. ' +
       'Click a character to select it (white outline) and the camera follows it; click a free chair to give it that seat. ' +
       'Middle-drag pans, the zoom buttons (top-left) zoom. Pets wander too and belong to nobody. ' +
       'Agents are launched from the office or adopted: a Claude Code session started in a terminal of your own ' +
@@ -40,7 +46,8 @@ export const FEATURE_GUIDE: readonly FeatureGuideTopic[] = [
     id: 'bubbles',
     title: 'Speech bubbles and sounds',
     body:
-      'An amber "…" bubble means a permission request: it stays until the user answers in the terminal. ' +
+      'An amber "…" bubble means a permission request (a question the agent asks in a dialog is one too): it stays ' +
+      'until the user answers in the terminal; Settings → Agents → Labels → Show Permission Bubble turns it off. ' +
       'A green checkmark means the turn finished; it fades by itself after a couple of seconds. A two-note chime plays ' +
       'when a turn is done, when an agent waits for input, and (a different tap) at a permission request; Settings → ' +
       'Sound has a switch for each of those moments and a Chime Volume, under Sound Notifications, which silences ' +
@@ -151,7 +158,9 @@ export const FEATURE_GUIDE: readonly FeatureGuideTopic[] = [
       'every edit and command; Auto: safe actions go through, risky ones still ask; Skip: never asks; ' +
       'an agent launching another through the Pixel Office MCP may ask for no looser mode; ' +
       "the tutorial's Guide always runs in Auto), " +
-      'Save Sent Files To (standalone), Always Show Labels. Claude Code: Instant Detection (Hooks: Claude Code ' +
+      'Save Sent Files To (standalone); under Agents, Labels (in which statuses a resting label stays over each ' +
+      'character: Agent Is Working, Waiting for Permission, Waiting for Input, Turn Is Done; Show Permission Bubble; the parts of the resting and the hovered ' +
+      'label, the size, the resting opacity, Reset to defaults). Claude Code: Instant Detection (Hooks: Claude Code ' +
       'tells the office what happens instead of the office reading transcripts) and Usage Bars; each says under it ' +
       'when a change failed, and both say what they change behind a Read more. Pixel Office MCP (where the ' +
       'office offers it): the MCP itself (its terms behind a Read more) and its Read-only switch. External ' +

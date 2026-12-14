@@ -41,7 +41,8 @@ function useWideEnough(): boolean {
  * Escape and a click outside close it.
  *
  * Handles for tests: `settings-window`, each entry `settings-category-<id>`
- * (named by its title), each page `settings-page-<id>`, each row
+ * (named by its title; a sub-category's, indented under its parent, carries
+ * `data-parent` = the parent's id), each page `settings-page-<id>`, each row
  * `settings-row` (rows.tsx).
  */
 export function SettingsWindow({
@@ -108,8 +109,9 @@ export function SettingsWindow({
                   key={category.id}
                   type="button"
                   data-testid={`settings-category-${category.id}`}
+                  data-parent={category.parent}
                   onClick={() => choose(category.id)}
-                  className="flex items-center justify-between w-full py-12 px-16 bg-transparent border-0 border-b-2 border-bg-dark rounded-none cursor-pointer text-left text-lg text-text hover:bg-btn-bg"
+                  className={`flex items-center justify-between w-full py-12 pr-16 bg-transparent border-0 border-b-2 border-bg-dark rounded-none cursor-pointer text-left text-lg text-text hover:bg-btn-bg ${category.parent ? 'pl-36' : 'pl-16'}`}
                 >
                   {category.title(facts)}
                   <PixelIcon name="next" />
@@ -156,11 +158,12 @@ export function SettingsWindow({
                 <Button
                   key={category.id}
                   data-testid={`settings-category-${category.id}`}
+                  data-parent={category.parent}
                   aria-current={category === selected ? 'page' : undefined}
                   variant={category === selected ? 'active' : 'ghost'}
                   size="md"
                   onClick={() => choose(category.id)}
-                  className={`w-full text-left ${category === selected ? '' : 'text-text! hover:bg-btn-hover'}`}
+                  className={`text-left ${category.parent ? 'ml-16 w-auto' : 'w-full'} ${category === selected ? '' : 'text-text! hover:bg-btn-hover'}`}
                 >
                   {category.title(facts)}
                 </Button>
@@ -195,7 +198,7 @@ function CategoryPage({
   close: () => void;
 }) {
   const { Page } = category;
-  const title = category.title(facts);
+  const title = (category.pageTitle ?? category.title)(facts);
   return (
     <section
       data-testid={`settings-page-${category.id}`}

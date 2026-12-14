@@ -40,7 +40,7 @@ test.describe('Standalone / hooks', () => {
     standalone,
   }) => {
     await setSettings(page, {
-      alwaysShowLabels: true,
+      labelsAtRest: true,
       watchAllSessions: true,
     });
     await standalone.drainMessages();
@@ -133,7 +133,7 @@ test.describe('Standalone / context after /clear', () => {
     page,
     standalone,
   }) => {
-    await setSettings(page, { alwaysShowLabels: true, watchAllSessions: true });
+    await setSettings(page, { labelsAtRest: true, watchAllSessions: true });
     const projectDir = getClaudeProjectDir(standalone.tmpHome, standalone.workspaceDir);
     fs.mkdirSync(projectDir, { recursive: true });
 
