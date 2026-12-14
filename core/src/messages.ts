@@ -118,6 +118,7 @@ export type ClientMessage =
   | SetBypassPermissions
   | SetShowHostDirectories
   | SetUploadDirectory
+  | ReplayIntro
   | SaveDirectory
   | RemoveDirectory
   | RequestDirectorySuggestions
@@ -596,6 +597,7 @@ export interface CliSignInStatus {
   type: 'cliSignInStatus';
   providerId: string;
   signedIn: boolean;
+  planLimits?: boolean;
   cliMissing?: boolean;
   signInUrl?: string;
   openedOnHost?: boolean;
@@ -1065,6 +1067,10 @@ export interface SetShowHostDirectories {
 export interface SetUploadDirectory {
   type: 'setUploadDirectory';
   path: string;
+}
+
+export interface ReplayIntro {
+  type: 'replayIntro';
 }
 
 export interface SaveDirectory {

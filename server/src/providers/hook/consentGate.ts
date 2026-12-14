@@ -5,7 +5,7 @@
  * side of it. The full rule, with its rejected alternatives, is docs/adr/0001.
  */
 
-import type { HooksConsentRequest } from '../../../../core/src/messages.js';
+import type { HooksConsentRequest, ServerMessage } from '../../../../core/src/messages.js';
 import type { HookProvider } from '../../../../core/src/provider.js';
 
 /** Inputs to the ask-or-not decision, as each surface already knows them. */
@@ -39,6 +39,14 @@ export function hooksConsentRequest(
   if (state.installed || state.consentAnswered || !state.hooksEnabled || !state.privileged) {
     return null;
   }
+  return replayedConsentRequest(provider);
+}
+
+/** The same ask, unconditionally: Settings → Replay the Intro (`replayIntro`, privileged only), where the user asks
+ *  to be asked again. Every answer is an absolute state (below), so re-asking whatever is on disk is safe. */
+export function replayedConsentRequest(
+  provider: Pick<HookProvider, 'id' | 'consentDisclosure' | 'isCliInstalled'>,
+): HooksConsentRequest {
   const { headline, summary = headline, disclosure } = provider.consentDisclosure();
   return {
     type: 'hooksConsentRequest',
@@ -48,6 +56,19 @@ export function hooksConsentRequest(
     disclosure,
     cliInstalled: provider.isCliInstalled?.() ?? true,
   };
+}
+
+/**
+ * Settings → Replay the Intro (`replayIntro`): the Intro's asks again, to `send` alone, in the handshake's order (every
+ * hook provider's ask, then the MCP's where offered). Both surfaces answer it with this; the answers are the usual ones.
+ */
+export function replayIntroAsks(
+  providers: readonly Pick<HookProvider, 'id' | 'consentDisclosure' | 'isCliInstalled'>[],
+  officeMcp: { replayAsk(send: (message: ServerMessage) => void): void } | undefined,
+  send: (message: Record<string, unknown>) => void,
+): void {
+  for (const provider of providers) send({ ...replayedConsentRequest(provider) });
+  officeMcp?.replayAsk((m) => send({ ...m }));
 }
 
 /** What the server should DO about an answer. The Intro lets the user walk BACK from the closing step and re-answer,

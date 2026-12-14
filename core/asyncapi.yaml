@@ -209,6 +209,7 @@ components:
         - $ref: '#/components/schemas/SetBypassPermissions'
         - $ref: '#/components/schemas/SetShowHostDirectories'
         - $ref: '#/components/schemas/SetUploadDirectory'
+        - $ref: '#/components/schemas/ReplayIntro'
         - $ref: '#/components/schemas/SaveDirectory'
         - $ref: '#/components/schemas/RemoveDirectory'
         - $ref: '#/components/schemas/RequestDirectorySuggestions'
@@ -1068,6 +1069,12 @@ components:
           description: The provider this is about (HookProvider.id).
         signedIn:
           type: boolean
+        planLimits:
+          type: boolean
+          description: >-
+            False when the account signed in has no plan limits to report (a
+            pay-per-use API account): the usage bars are neither offered nor
+            shown. Absent = it has, or the CLI does not say.
         cliMissing:
           type: boolean
           description: >-
@@ -2673,6 +2680,22 @@ components:
           const: setUploadDirectory
         path:
           type: string
+
+    ReplayIntro:
+      description: >-
+        Settings → Replay the Intro: ask this office the Intro's questions
+        again, whatever was answered before. Privileged. Answered to the
+        sender alone with a `hooksConsentRequest` per hook provider and,
+        where the server offers the Pixel Office MCP, an
+        `officeMcpConsentRequest` after them; nothing is changed until the
+        choices step is answered (each answer the usual absolute state), and
+        closing the replayed Intro changes nothing.
+      type: object
+      additionalProperties: false
+      required: [type]
+      properties:
+        type:
+          const: replayIntro
 
     SaveDirectory:
       description: |
