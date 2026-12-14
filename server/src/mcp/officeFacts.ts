@@ -42,6 +42,9 @@ export interface OfficeFacts {
   /** Directory name → the Area labels it is mapped to (the office's areaMappings). */
   readAreaMappings(): AreaMappings;
   writeAreaMappings(mappings: AreaMappings): void;
+  /** The Directories' default characters or the roster's recency changed (an agent's
+   *  Character edit): re-send them to every office, as a Characters-view save does. */
+  characterRefsChanged(): void;
 }
 
 /** The office at one moment: what one operation (one tool call) works on. */

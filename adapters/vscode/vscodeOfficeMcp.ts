@@ -42,6 +42,8 @@ export interface VscodeOfficeMcpDeps {
   assets(): VscodeOfficeAssets | null;
   /** This window's Directories (workspace folders and the user's). */
   directories(): ReadonlyArray<{ name: string; path: string }>;
+  /** Re-send the Directories and the roster's recency (an agent's Character edit moved them). */
+  characterRefsChanged(): void;
 }
 
 export function createVscodeOfficeMcp(deps: VscodeOfficeMcpDeps): OfficeMcpFeature {
@@ -74,6 +76,7 @@ export function createVscodeOfficeMcp(deps: VscodeOfficeMcpDeps): OfficeMcpFeatu
         cfg.vscode.areaMappings = mappings;
         writeConfig(cfg);
       },
+      characterRefsChanged: () => deps.characterRefsChanged(),
     },
     terminals,
     deliveryGuard: turnGuard(store, claudeProvider),

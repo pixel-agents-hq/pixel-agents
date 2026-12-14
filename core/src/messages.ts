@@ -28,8 +28,10 @@ export type ServerMessage =
   | AgentContextUsage
   | AgentVisit
   | AgentMessageShow
+  | LayoutPictureRequest
   | LayoutLoaded
   | AgentLayoutEditStatus
+  | AgentCharacterEditStatus
   | FurnitureAssetsLoaded
   | CharacterProfilesLoaded
   | RecentCharactersLoaded
@@ -74,8 +76,11 @@ export type ClientMessage =
   | SaveAgentSeats
   | SaveLayout
   | LayoutEditing
+  | LayoutPicture
   | UndoAgentLayoutEdit
   | SaveCharacterProfiles
+  | CharactersEditing
+  | UndoAgentCharacterEdit
   | SetSoundEnabled
   | SetLastSeenVersion
   | SetAlwaysShowLabels
@@ -274,6 +279,20 @@ export interface AgentMessageShow {
   gist: string;
 }
 
+export interface LayoutPictureRequest {
+  type: 'layoutPictureRequest';
+  requestId: string;
+  area?: TileRect;
+  grid: boolean;
+}
+
+export interface TileRect {
+  col: number;
+  row: number;
+  cols: number;
+  rows: number;
+}
+
 export interface LayoutLoaded {
   type: 'layoutLoaded';
   layout: Record<string, any> | null;
@@ -296,6 +315,15 @@ export interface AgentLayoutEditStatus {
   type: 'agentLayoutEditStatus';
   agentId?: number;
   agentName?: string;
+  refused?: string;
+}
+
+export interface AgentCharacterEditStatus {
+  type: 'agentCharacterEditStatus';
+  agentId?: number;
+  agentName?: string;
+  summary?: string;
+  landed?: boolean;
   refused?: string;
 }
 
@@ -738,6 +766,14 @@ export interface LayoutEditing {
   dirty: boolean;
 }
 
+export interface LayoutPicture {
+  type: 'layoutPicture';
+  requestId: string;
+  png?: string;
+  error?: string;
+  editing?: boolean;
+}
+
 export interface UndoAgentLayoutEdit {
   type: 'undoAgentLayoutEdit';
 }
@@ -747,6 +783,15 @@ export interface SaveCharacterProfiles {
   profiles: CharacterProfile[];
   saveId: string;
   items?: WardrobeItem[];
+}
+
+export interface CharactersEditing {
+  type: 'charactersEditing';
+  dirty: boolean;
+}
+
+export interface UndoAgentCharacterEdit {
+  type: 'undoAgentCharacterEdit';
 }
 
 export interface SetSoundEnabled {

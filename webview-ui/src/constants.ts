@@ -81,6 +81,21 @@ export const BUBBLE_SITTING_OFFSET_PX = 10;
 export const BUBBLE_VERTICAL_OFFSET_PX = 24;
 export const FALLBACK_FLOOR_COLOR = '#808080';
 
+// ── Layout pictures (officeMcp/layoutPicture.ts: picture_layout) ──
+/** The longest side a layout picture may have, in pixels (what a model reads at full size). */
+export const LAYOUT_PICTURE_MAX_PX = 1568;
+/** The most screen pixels per sprite pixel a layout picture is drawn at. */
+export const LAYOUT_PICTURE_MAX_ZOOM = 4;
+/** What shows where the office has no tile (void), as behind the office's canvas. */
+export const LAYOUT_PICTURE_BACKGROUND = '#1e1e2e';
+/** The grid's tile lines and its column / row numbers. */
+export const LAYOUT_PICTURE_GRID_LINE_COLOR = 'rgba(255, 255, 255, 0.28)';
+export const LAYOUT_PICTURE_GRID_TEXT_COLOR = '#FFFFFF';
+/** The grid's margin for the numbers, in pixels (top and left). */
+export const LAYOUT_PICTURE_GRID_MARGIN_PX = 28;
+/** The grid numbers' font size, in pixels. */
+export const LAYOUT_PICTURE_GRID_FONT_PX = 16;
+
 // ── Rendering - Overlay Colors (canvas, not CSS) ─────────────
 export const SEAT_OWN_COLOR = 'rgba(0, 127, 212, 0.35)';
 export const SEAT_AVAILABLE_COLOR = 'rgba(0, 200, 80, 0.35)';
