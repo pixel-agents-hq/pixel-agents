@@ -227,6 +227,8 @@ export function notificationPermissionPrompt(sessionId: string): HookEventPayloa
   };
 }
 
+/** The CLI's idle notice: sent about a minute after every turn left
+ *  unanswered. It says nothing new, so it changes no status. */
 export function idlePrompt(sessionId: string): HookEventPayload {
   return {
     session_id: sessionId,
@@ -235,8 +237,18 @@ export function idlePrompt(sessionId: string): HookEventPayload {
   };
 }
 
+/** The agent asks the user a question (AskUserQuestion's PermissionRequest):
+ *  Waiting for input until the answer lands. */
+export function askUserQuestion(sessionId: string): HookEventPayload {
+  return {
+    session_id: sessionId,
+    hook_event_name: 'PermissionRequest',
+    tool_name: 'AskUserQuestion',
+  };
+}
+
 /** Stop = the agent finished its turn. Normalizes to turnEnd (no awaitingInput),
- *  surfaced as the "Done" label (vs idlePrompt's "Waiting for input"). */
+ *  surfaced as the "Done" label (vs askUserQuestion's "Waiting for input"). */
 export function stop(sessionId: string): HookEventPayload {
   return {
     session_id: sessionId,

@@ -31,8 +31,8 @@ const NO_CONSENT_CONFIG = {
   vscode: { agentLabel: E2E_AGENT_LABEL, showHostDirectories: true },
   standalone: { agentLabel: E2E_AGENT_LABEL, showHostDirectories: true },
   // hooksConsent deliberately absent -> parses to unanswered -> dialog shows.
-  // The Pixel Office MCP ask is answered: these specs are about the hooks step.
-  officeMcpConsent: 'declined',
+  // The Pixel Office MCP ask is unanswered too: a fresh install has answered
+  // nothing, and an answered one would make the Intro greet a returning user.
 };
 
 /** The in-app Intro. IntroDialog is the only role="dialog" element
@@ -240,6 +240,10 @@ test.describe('Hooks consent gate', () => {
 
     const dialog = await openConsentDialog(frame);
     await advanceIntroToChoices(dialog);
+    await readIntro(dialog);
+    // Live updates starts ticked on a first run: untick it, so every box is off.
+    await introChoice(dialog, 'hooks').click();
+    await expect(introChoice(dialog, 'hooks')).toHaveAttribute('aria-pressed', 'false');
 
     narrator.step('continuing with every box off');
     await dialog.getByRole('button', { name: 'Continue', exact: true }).click();
@@ -413,7 +417,8 @@ test.describe('Hooks consent gate / pre-consent install', () => {
   // The legacy install must exist BEFORE the extension activates — the gate
   // reads settings.json during activation, so a test-body write is too late.
   test.use({
-    seedConfig: NO_CONSENT_CONFIG,
+    // The Pixel Office MCP answered, so its own ask raises no dialog either.
+    seedConfig: { ...NO_CONSENT_CONFIG, officeMcpConsent: 'declined' },
     seedClaudeSettings: legacyClaudeSettings(THIRD_PARTY),
   });
 

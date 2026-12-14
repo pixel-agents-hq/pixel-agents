@@ -3,7 +3,7 @@ import path from 'path';
 
 import { expect, test } from '../../../fixtures/pixel-agents';
 import {
-  idlePrompt,
+  askUserQuestion,
   notificationPermissionPrompt,
   permissionRequest,
   preToolUseAgent,
@@ -1033,9 +1033,9 @@ test.describe('Hooks ON / lifecycle', () => {
   // verify playDoneSound() fires on agentStatus: 'waiting'.
   // The webview's notificationSound.ts records every invocation into
   // window.__pixelAgentsTestHooks.playedSounds (a test-only marker that runs BEFORE the
-  // soundEnabled gate). We trigger waiting state by sending an idle_prompt
-  // notification hook (the same hook path the spawn-paths test uses to surface "Might be waiting for
-  // input") and assert the sound was dispatched.
+  // soundEnabled gate). We trigger waiting state by having the agent ask a
+  // question (AskUserQuestion's PermissionRequest: Waiting for input) and
+  // assert the sound was dispatched.
   test('done sound chime fires on agentStatus waiting @area:cross-cutting', async ({
     pixelAgents,
   }) => {
@@ -1074,7 +1074,7 @@ test.describe('Hooks ON / lifecycle', () => {
     narrator.check('external agent active — "Running: npm test"');
 
     // Reset the marker AFTER active-state dispatch so we only capture sounds
-    // triggered by the idle_prompt under test.
+    // triggered by the question under test.
     await frame.evaluate(() => {
       const w = window as Window & {
         __pixelAgentsTestHooks?: { playedSounds?: unknown[] };
@@ -1082,8 +1082,8 @@ test.describe('Hooks ON / lifecycle', () => {
       if (w.__pixelAgentsTestHooks) w.__pixelAgentsTestHooks.playedSounds = [];
     });
 
-    narrator.step('sending an idle_prompt to flip the agent to waiting');
-    await sendHookEvent(serverConfig, idlePrompt(sessionId));
+    narrator.step('the agent asks a question, which flips it to waiting');
+    await sendHookEvent(serverConfig, askUserQuestion(sessionId));
     await expectOverlayVisible(frame, 'Waiting for input');
     narrator.check('overlay shows "Waiting for input"');
 
