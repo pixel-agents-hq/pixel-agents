@@ -6,6 +6,30 @@ import type { OfficeLayout, PlacedFurniture, SpriteData } from '../types.js';
 import { EditTool } from '../types.js';
 import { canPlaceFurniture, getWallPlacementRow, planFurnitureMove } from './editorActions.js';
 import type { EditorState } from './editorState.js';
+import { sectionKindOf } from './editorState.js';
+import { sectionKindAt } from './tileSections.js';
+
+/** A block of tiles: a footprint, or a box round several. */
+type TileRect = { col: number; row: number; w: number; h: number };
+
+/** A placed item's footprint; null for an unknown uid or type. */
+function footprintRect(layout: OfficeLayout, uid: string): TileRect | null {
+  const f = layout.furniture.find((x) => x.uid === uid);
+  const entry = f ? getCatalogEntry(f.type) : undefined;
+  return f && entry ? { col: f.col, row: f.row, w: entry.footprintW, h: entry.footprintH } : null;
+}
+
+/** The smallest block holding every rect (at least one). */
+function boundingBox(rects: readonly TileRect[]): TileRect {
+  const col = Math.min(...rects.map((b) => b.col));
+  const row = Math.min(...rects.map((b) => b.row));
+  return {
+    col,
+    row,
+    w: Math.max(...rects.map((b) => b.col + b.w)) - col,
+    h: Math.max(...rects.map((b) => b.row + b.h)) - row,
+  };
+}
 
 /** One ghost sprite for an item at its (target) position; null for unknown types. */
 function ghostOf(item: Pick<PlacedFurniture, 'type' | 'col' | 'row'>, sprite?: SpriteData) {
@@ -33,6 +57,7 @@ function ghostOf(item: Pick<PlacedFurniture, 'type' | 'col' | 'row'>, sprite?: S
 export function buildEditorRenderState(
   editorState: EditorState,
   layout: OfficeLayout,
+  now: number = performance.now(),
 ): EditorRenderState {
   const tool = editorState.activeTool;
   const showGhostBorder =
@@ -54,9 +79,33 @@ export function buildEditorRenderState(
     showGhostBorder,
     ghostBorderHoverCol: showGhostBorder ? editorState.ghostCol : GHOST_BORDER_NO_HOVER_TILE,
     ghostBorderHoverRow: showGhostBorder ? editorState.ghostRow : GHOST_BORDER_NO_HOVER_TILE,
+    sectionTiles: [],
+    sectionHoverTiles: [],
+    extraSelections: [],
+    selectionBox: null,
+    marquee: null,
   };
 
   const hovering = editorState.ghostCol >= 0;
+
+  // Sections: the picked ones, and the one a click would pick next
+  // (Both hidden while a restyle is in progress, so the new colour reads clean.)
+  const kind = sectionKindOf(tool);
+  if (kind && now >= editorState.outlineHiddenUntil) {
+    const picked = editorState.section?.kind === kind ? editorState.section.tiles : [];
+    render.sectionTiles = picked;
+    const { ghostCol: col, ghostRow: row } = editorState;
+    const idx = row * layout.cols + col;
+    if (
+      hovering &&
+      col < layout.cols &&
+      row < layout.rows &&
+      sectionKindAt(layout, idx) === kind &&
+      !picked.includes(idx)
+    ) {
+      render.sectionHoverTiles = editorState.hoveredSectionTiles(layout, col, row);
+    }
+  }
 
   // Ghost preview for furniture placement
   const placingType = editorState.placingType;
@@ -86,7 +135,7 @@ export function buildEditorRenderState(
       editorState.dragUid,
       editorState.ghostCol - editorState.dragOffsetCol,
       editorState.ghostRow - editorState.dragOffsetRow,
-      { duplicate: editorState.dragDuplicate },
+      { duplicate: editorState.dragDuplicate, with: editorState.dragCompanions() },
     );
     // A group whose anchor lands left of the map isn't previewed at all.
     if (plan && plan.items[0].col >= 0) {
@@ -97,18 +146,53 @@ export function buildEditorRenderState(
     }
   }
 
-  // Selection highlight
-  if (editorState.selectedFurnitureUid && !editorState.isDragMoving) {
-    const item = layout.furniture.find((f) => f.uid === editorState.selectedFurnitureUid);
-    const entry = item ? getCatalogEntry(item.type) : undefined;
-    if (item && entry) {
-      render.hasSelection = true;
-      render.selectedCol = item.col;
-      render.selectedRow = item.row;
-      render.selectedW = entry.footprintW;
-      render.selectedH = entry.footprintH;
-      render.isRotatable = isRotatable(item.type);
+  // Box selection: the box, and what letting go would leave selected
+  // (highlighted, no buttons until it's a selection).
+  const marquee = editorState.marquee;
+  if (marquee) {
+    const col = Math.min(marquee.startCol, marquee.endCol);
+    const row = Math.min(marquee.startRow, marquee.endRow);
+    render.marquee = {
+      col,
+      row,
+      w: Math.abs(marquee.endCol - marquee.startCol) + 1,
+      h: Math.abs(marquee.endRow - marquee.startRow) + 1,
+    };
+    for (const uid of editorState.marqueeSelection(layout)) {
+      const rect = footprintRect(layout, uid);
+      if (rect) render.extraSelections.push(rect);
     }
+    return render;
+  }
+
+  // Selection highlight (hidden while its colour is being edited)
+  if (
+    editorState.selectedFurnitureUid &&
+    !editorState.isDragMoving &&
+    now >= editorState.outlineHiddenUntil
+  ) {
+    const lead = footprintRect(layout, editorState.selectedFurnitureUid);
+    if (lead) {
+      render.hasSelection = true;
+      render.selectedCol = lead.col;
+      render.selectedRow = lead.row;
+      render.selectedW = lead.w;
+      render.selectedH = lead.h;
+    }
+    // The rest of a Shift+click selection: outlined, no buttons of their own
+    // (the leading item's act on all of them).
+    for (const uid of editorState.extraSelectedUids) {
+      const rect = footprintRect(layout, uid);
+      if (rect) render.extraSelections.push(rect);
+    }
+    // Several items: the buttons go over the box round them all.
+    if (lead && render.extraSelections.length > 0) {
+      render.selectionBox = boundingBox([lead, ...render.extraSelections]);
+    }
+    render.isRotatable = editorState.selectedUids.some((uid) => {
+      const f = layout.furniture.find((x) => x.uid === uid);
+      return !!f && isRotatable(f.type);
+    });
   }
 
   return render;
