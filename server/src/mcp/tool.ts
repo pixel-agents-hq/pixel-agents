@@ -4,8 +4,9 @@
  * capabilities it uses, and a `run`
  * that validates nothing the schema already did, calls office operations and
  * returns `ok(value)` or `refuse(reason)`. The MCP module does the rest —
- * registering it, resolving the caller from the request's token, refusing a
- * changing tool while read-only, turning results and throws into MCP replies.
+ * offering it only while it is on (its tool group's level in Settings,
+ * toolGroups.ts), resolving the caller from the request's token, turning
+ * results and throws into MCP replies.
  *
  * Adding a tool: one file under ./tools/ exporting `defineTool({...})`, and
  * its line in ./tools/index.ts.
@@ -14,6 +15,7 @@
 import type { z } from 'zod';
 
 import type { Capability, OfficeCapabilities } from './officeOperations.js';
+import type { ToolGroup } from './toolGroups.js';
 
 /** What a tool's `run` knows about the call. */
 export interface ToolContext<Uses extends Capability = Capability> {
@@ -57,8 +59,12 @@ export interface OfficeTool<
   description: string;
   /** The input's fields (an empty object for none). Validated before `run`. */
   input: Shape;
+  /** The tool group the user sets it with in Settings (docs/adr/0010).
+   *  Moving a tool to another group changes whether it is on for existing
+   *  users. null: not a setting, on whenever the MCP is (`tutorial` alone). */
+  group: ToolGroup | null;
   /** True when the tool changes anything (the layout, an agent, a terminal):
-   *  refused while the MCP is read-only. False = a list/get tool. */
+   *  off while its group is read-only. False = a list/get tool. */
   changes: boolean;
   /** The office capabilities `run` calls. The tool is offered only where the
    *  surface supplies every one of them (VS Code has no `launch` or `close`). */

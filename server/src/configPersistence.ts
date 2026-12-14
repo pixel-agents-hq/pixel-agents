@@ -23,6 +23,13 @@ import {
 } from '../../core/src/permissionMode.js';
 import { DEFAULT_SOUND_SETTING, readSoundSetting } from '../../core/src/soundSetting.js';
 import { CONFIG_FILE_NAME, PIXEL_AGENTS_DIR } from './constants.js';
+import {
+  impliesLegacyReadOnly,
+  noToolSettings,
+  sameToolSettings,
+  storedToolSettings,
+  type ToolSettings,
+} from './mcp/toolGroups.js';
 
 export interface AdapterSettings {
   /** The master switch: off silences every moment of `sound`. */
@@ -133,9 +140,11 @@ export interface PixelAgentsConfig {
    *  Absent = unanswered (launches get nothing, the Intro asks). Machine-wide,
    *  like hooks consent: it is per human, not per surface. */
   officeMcpConsent?: OfficeMcpConsentAnswer;
-  /** Pixel Office MCP read-only: agents may list and read, nothing else.
-   *  Absent = false. */
-  officeMcpReadOnly?: boolean;
+  /** The Pixel Office MCP's tool settings: each tool group's level (and the
+   *  tools switched by hand). Absent = every group full. Machine-wide, beside
+   *  the consent, so an agent has the same tools whichever surface launched it.
+   *  Kept when the MCP is turned off and on. */
+  officeMcpTools?: ToolSettings;
 }
 
 /** A recorded Pixel Office MCP answer (absent = unanswered). */
@@ -384,7 +393,7 @@ export function readConfig(): PixelAgentsConfig {
       ...(parsed.officeMcpConsent === 'granted' || parsed.officeMcpConsent === 'declined'
         ? { officeMcpConsent: parsed.officeMcpConsent }
         : {}),
-      ...(parsed.officeMcpReadOnly === true ? { officeMcpReadOnly: true } : {}),
+      ...officeMcpToolsOf(parsed as Record<string, unknown>),
       ...hostDirectoryDefaultsOf(parsed.hostDirectoryDefaults),
     };
   } catch (err) {
@@ -478,7 +487,17 @@ export function clearHooksEnabled(providerId: string): void {
   }
 }
 
-// ── Pixel Office MCP consent + read-only ────────────────────
+/** The stored tool settings, the old read-only switch migrated
+ *  (mcp/toolGroups.ts `storedToolSettings`). The old key is never kept in
+ *  memory; a write puts it back only as `withReadOnlyShadow` derives it. */
+function officeMcpToolsOf(
+  parsed: Record<string, unknown>,
+): Pick<PixelAgentsConfig, 'officeMcpTools'> {
+  const tools = storedToolSettings(parsed);
+  return tools ? { officeMcpTools: tools } : {};
+}
+
+// ── Pixel Office MCP consent + tool groups ──────────────────
 // docs/adr/0001's rules, simpler: nothing is installed, so an answer is only
 // its record. Each answer is ONE readConfig→writeConfig cycle.
 
@@ -497,17 +516,20 @@ export function setOfficeMcpConsent(answer: OfficeMcpConsentAnswer | 'unanswered
   return writeConfig(cfg);
 }
 
-/** Whether the Pixel Office MCP is read-only (absent = false). */
-export function getOfficeMcpReadOnly(): boolean {
-  return readConfig().officeMcpReadOnly === true;
+/** The Pixel Office MCP's tool settings (nothing stored = every group full). */
+export function getOfficeMcpTools(): ToolSettings {
+  return readConfig().officeMcpTools ?? noToolSettings();
 }
 
-/** Turn read-only on or off; off deletes the key (the default). */
-export function setOfficeMcpReadOnly(readOnly: boolean): boolean {
+/** Apply `change` (one of mcp/toolGroups.ts's pure edits) to the stored tool
+ *  settings in ONE write; nothing is written when it changes nothing. Returns
+ *  whether the record now says so. */
+export function updateOfficeMcpTools(change: (current: ToolSettings) => ToolSettings): boolean {
   const cfg = readConfig();
-  if ((cfg.officeMcpReadOnly === true) === readOnly) return true;
-  if (readOnly) cfg.officeMcpReadOnly = true;
-  else delete cfg.officeMcpReadOnly;
+  const current = cfg.officeMcpTools ?? noToolSettings();
+  const next = change(current);
+  if (sameToolSettings(next, current)) return true;
+  cfg.officeMcpTools = next;
   return writeConfig(cfg);
 }
 
@@ -523,6 +545,25 @@ export function resetHooksConfig(): void {
 }
 
 /**
+ * A COMPATIBILITY SHADOW, not a setting: what a build from before tool groups
+ * must read so that rolling the office back never widens what agents may do.
+ * Such a build knows only `officeMcpReadOnly` (absent = every tool on), and
+ * `readConfig` drops that key, so without this the first write after an update
+ * would hand an older build every changing tool where the user had allowed
+ * none. While no tool group is at full, the file also says
+ * `officeMcpReadOnly: true` (mcp/toolGroups.ts `impliesLegacyReadOnly`);
+ * once any group is at full the key is absent. Derived here, on the way to
+ * disk, and never held in memory or sent: the current code reads the key
+ * only to migrate a file that has no `officeMcpTools`. Remove once no build
+ * from before tool groups is in use.
+ */
+function withReadOnlyShadow(config: PixelAgentsConfig): object {
+  return config.officeMcpTools && impliesLegacyReadOnly(config.officeMcpTools)
+    ? { ...config, officeMcpReadOnly: true }
+    : config;
+}
+
+/**
  * Atomically write the shared config. Never throws (most callers are
  * fire-and-forget settings writes that degrade to a console error); returns
  * whether the write landed, for callers whose success is reported to the user
@@ -535,7 +576,7 @@ export function writeConfig(config: PixelAgentsConfig): boolean {
     if (!fs.existsSync(dir)) {
       fs.mkdirSync(dir, { recursive: true });
     }
-    const json = JSON.stringify(config, null, 2);
+    const json = JSON.stringify(withReadOnlyShadow(config), null, 2);
     const tmpPath = filePath + '.tmp';
     fs.writeFileSync(tmpPath, json, 'utf-8');
     fs.renameSync(tmpPath, filePath);

@@ -350,3 +350,7 @@ _Avoid_: API
 **Pixel Office MCP**:
 The office's MCP server, offered to the agents the office launches once the user consents: through it an agent can see the office, edit its layout, visit spots, and launch, close and message other agents. Full name "Pixel Agents Office MCP"; never just "Office MCP", which reads as Microsoft Office.
 _Avoid_: Office MCP, office tools, agent powers
+
+**Tool group**:
+The Pixel Office MCP's tools that act on one part of the office (the layout, the characters, the agents, the Directories, the PC shells, help), which the user sets as one: off, read-only (its reading tools alone) or full. A tool can also be switched by hand inside its group; a tool added later takes its group's setting.
+_Avoid_: capability (that's what an adapter supplies), permission (that's an agent's request to use a tool), scope

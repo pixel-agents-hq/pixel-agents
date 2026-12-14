@@ -541,13 +541,9 @@ describe('edit_characters (composed server, default roster, two Directories)', (
     expect((await undo(client)).isError).toBe(false);
   });
 
-  it('a read-only MCP refuses edits', async () => {
+  it('the Characters group at read-only refuses edits', async () => {
     const { client } = await h.launchAgent();
-    h.send({ type: 'setOfficeMcpReadOnly', readOnly: true });
-    await waitFor(
-      () => h.received.find((m) => m.type === 'officeMcpStatus' && m.readOnly === true),
-      'read-only',
-    );
+    await h.setToolGroup('characters', 'readOnly');
     const reply = await h.callToolCaught(client, 'edit_characters', { ops: [NARUTO] });
     expect(reply.isError).toBe(true);
     expect((await h.callToolCaught(client, 'undo_character_edit')).isError).toBe(true);

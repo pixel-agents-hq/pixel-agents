@@ -244,18 +244,14 @@ describe('edit_directories (composed server, one user Directory)', () => {
     ]);
   });
 
-  it('is refused while the MCP is read-only; listing still works', async () => {
+  it('is refused while the Directories group is read-only; listing still works', async () => {
     const { client } = await h.launchAgent();
-    const cfg = config();
-    fs.writeFileSync(
-      path.join(h.home, '.pixel-agents', 'config.json'),
-      JSON.stringify({ ...cfg, officeMcpReadOnly: true }),
-    );
+    await h.setToolGroup('directories', 'readOnly');
     const reply = await h.callToolCaught(client, 'edit_directories', {
       ops: [{ op: 'remove', directory: 'Varys' }],
     });
     expect(reply.isError).toBe(true);
-    expect(reply.text).toMatch(/read-only/);
+    expect(reply.text).toMatch(/turned off in Pixel Agents settings/);
     expect(await list(client)).not.toHaveLength(0);
   });
 });

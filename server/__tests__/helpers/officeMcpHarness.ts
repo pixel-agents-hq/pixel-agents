@@ -21,7 +21,11 @@ import { WebSocket } from 'ws';
 
 import { createVscodeOfficeMcp } from '../../../adapters/vscode/vscodeOfficeMcp.js';
 import type { CatalogSource } from '../../../core/src/layout/index.js';
-import type { OfficeMcpChoice } from '../../../core/src/messages.js';
+import type {
+  OfficeMcpChoice,
+  OfficeMcpToolGroupId,
+  OfficeMcpToolLevel,
+} from '../../../core/src/messages.js';
 import type { HookProvider } from '../../../core/src/provider.js';
 import type { TerminalHandle } from '../../../core/src/terminalAdapter.js';
 import { AgentRuntime } from '../../src/agentRuntime.js';
@@ -325,6 +329,11 @@ export interface StandaloneOffice extends AgentSide {
   send(message: Message, ws?: WebSocket): void;
   /** The office's answer to the MCP ask, once the status comes back. */
   answer(choice: OfficeMcpChoice): Promise<void>;
+  /** Settings sets one tool group's level (or every group's: `'all'`), once
+   *  the status says so. */
+  setToolGroup(group: OfficeMcpToolGroupId | 'all', level: OfficeMcpToolLevel): Promise<void>;
+  /** Settings switches one tool on or off by hand, once the status says so. */
+  setTool(tool: string, on: boolean): Promise<void>;
   /** What `claude` on the PATH runs from now on. */
   useClaude(script: string): void;
   /** mock-claude's invocations.log lines. */
@@ -471,6 +480,44 @@ export function useStandaloneOffice(options: StandaloneOfficeOptions = {}): Stan
       await waitFor(
         () => received.slice(before).some((m) => m.type === 'officeMcpStatus'),
         'the answer',
+      );
+    },
+    async setToolGroup(group, level) {
+      const before = received.length;
+      h.send(
+        group === 'all'
+          ? { type: 'setAllOfficeMcpToolGroups', level }
+          : { type: 'setOfficeMcpToolGroup', group, level },
+      );
+      await waitFor(
+        () =>
+          received
+            .slice(before)
+            .some(
+              (m) =>
+                m.type === 'officeMcpStatus' &&
+                (m.toolGroups as Json[]).every(
+                  (g) => (group !== 'all' && g.id !== group) || g.level === level,
+                ),
+            ),
+        `tool group ${group} at ${level}`,
+      );
+    },
+    async setTool(tool, on) {
+      const before = received.length;
+      h.send({ type: 'setOfficeMcpTool', tool, on });
+      await waitFor(
+        () =>
+          received
+            .slice(before)
+            .some(
+              (m) =>
+                m.type === 'officeMcpStatus' &&
+                (m.toolGroups as Json[]).some((g) =>
+                  (g.tools as Json[]).some((t) => t.name === tool && t.on === on),
+                ),
+            ),
+        `${tool} switched ${on ? 'on' : 'off'}`,
       );
     },
     useClaude(script) {

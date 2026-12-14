@@ -29,6 +29,7 @@ export const closeAgent = defineTool({
       .optional()
       .describe('For a discard: the uncommitted file count the user agreed to lose.'),
   },
+  group: 'agents',
   changes: true,
   uses: ['close'],
   run: async (args, { caller, office, target }) => {

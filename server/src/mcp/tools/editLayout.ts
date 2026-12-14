@@ -38,6 +38,7 @@ export const editLayout = defineTool({
       .max(MAX_LAYOUT_OPS)
       .describe('Applied in order, all or none.'),
   },
+  group: 'layout',
   changes: true,
   uses: ['layout'],
   run: ({ ops }, { caller, office }) => {

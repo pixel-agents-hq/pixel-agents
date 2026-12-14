@@ -342,13 +342,9 @@ describe('launch_agent (composed server, mock-claude in a PTY)', () => {
     );
   });
 
-  it('is refused while the Pixel Office MCP is read-only', async () => {
+  it('is refused while the Agents group is read-only', async () => {
     const { client } = await caller();
-    send({ type: 'setOfficeMcpReadOnly', readOnly: true });
-    await waitFor(
-      () => h.received.some((m) => m.type === 'officeMcpStatus' && m.readOnly === true),
-      'read-only',
-    );
+    await h.setToolGroup('agents', 'readOnly');
     const before = h.store.size;
     const reply = await launch(client, { directory: 'proj' });
     expect(reply.isError).toBe(true);

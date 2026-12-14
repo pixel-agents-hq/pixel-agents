@@ -29,6 +29,7 @@ export const pictureLayout = defineTool({
       .optional()
       .describe('Tile lines and column / row numbers over the picture (default false).'),
   },
+  group: 'layout',
   changes: false,
   uses: ['layout'],
   run: async ({ area, rect, grid = false }, { office }) => {

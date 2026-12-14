@@ -38,6 +38,7 @@ export const editCharacters = defineTool({
       .max(MAX_CHARACTER_OPS)
       .describe('Applied in order, all or none.'),
   },
+  group: 'characters',
   changes: true,
   uses: ['characters'],
   run: ({ ops }, { caller, office }) => {

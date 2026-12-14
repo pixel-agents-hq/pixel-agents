@@ -26,6 +26,7 @@ export const listDirectories = defineTool({
     'it is a git repo, the Areas its agents sit in, its default characters (highest priority ' +
     'first; agents launched into it wear them) and their order, and its Worktree settings.',
   input: {},
+  group: 'directories',
   changes: false,
   uses: ['directories'],
   run: (_args, { office }) =>

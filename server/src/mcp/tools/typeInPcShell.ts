@@ -24,6 +24,7 @@ export const typeInPcShell = defineTool({
       .optional()
       .describe('Press Enter after the text (default true). Text only.'),
   },
+  group: 'shells',
   changes: true,
   uses: ['shells'],
   run: async ({ shell_id, text, keys, submit }, { office }) => {

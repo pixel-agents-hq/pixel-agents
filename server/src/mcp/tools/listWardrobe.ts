@@ -13,6 +13,7 @@ export const listWardrobe = defineTool({
     '`rules`: slots that exclude each other, the roster limit, how defaults apply. A character is ' +
     '16x32 pixels a frame, so a look is shapes and colours. list_characters shows the roster.',
   input: {},
+  group: 'characters',
   changes: false,
   uses: ['characters'],
   run: (_args, { office }) => ok(office.characters.listWardrobe()),
