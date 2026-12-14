@@ -31,8 +31,6 @@ export function clearAgentActivity(
     agent.activeSubagentToolNames.clear();
   }
 
-  agent.isWaiting = false;
-  agent.turnActive = true;
   agent.permissionSent = false;
   cancelPermissionTimer(agentId, permissionTimers);
   agents.broadcast({ type: 'agentToolsClear', id: agentId });
@@ -56,7 +54,7 @@ export function clearAgentActivity(
       });
     }
   }
-  agents.broadcast({ type: 'agentStatus', id: agentId, status: 'active' });
+  agents.setAgentStatus(agentId, { active: true });
 }
 
 export function cancelWaitingTimer(
@@ -79,19 +77,9 @@ export function startWaitingTimer(
   cancelWaitingTimer(agentId, waitingTimers);
   const timer = setTimeout(() => {
     waitingTimers.delete(agentId);
-    const agent = agents.get(agentId);
-    if (agent) {
-      agent.isWaiting = true;
-      agent.turnActive = false;
-    }
-    agents.broadcast({
-      type: 'agentStatus',
-      id: agentId,
-      status: 'waiting',
-      // Heuristic text-idle timer: the turn ended without a clear idle signal,
-      // so this is "Done", not "Waiting for input".
-      awaitingInput: false,
-    });
+    // Heuristic text-idle timer: the turn ended without a clear idle signal,
+    // so this is "Done", not "Waiting for input".
+    agents.setAgentStatus(agentId, { active: false, awaitingInput: false });
   }, delayMs);
   waitingTimers.set(agentId, timer);
 }
