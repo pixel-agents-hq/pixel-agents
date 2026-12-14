@@ -23,7 +23,94 @@ export function toMajorMinor(version: string): string {
 
 export const CHANGELOG_REPO_URL = 'https://github.com/pixel-agents-hq/pixel-agents';
 
+export const PROJECT_WEBSITE_URL = 'https://pixel-agents.com';
+
 export { DISCORD_INVITE_URL } from '../../core/src/constants.js';
+
+/** The project's author, named in About's own words rather than among its contributors. */
+const AUTHOR = '@pablodelucca';
+/** Listed first among About's contributors, in this order. */
+const LEAD_CONTRIBUTORS: readonly string[] = ['@florintimbuc', '@NNTin'];
+
+/**
+ * People CHANGELOG.md credits whom the entries below do not list: the
+ * releases before the in-app changelog began, a patch release, and the
+ * acknowledgements of work that informed a release without shipping in it.
+ * By the release that first credits them, each in the file's order
+ * (aboutContributors.test.ts fails when the file names someone neither this
+ * nor the entries do).
+ */
+const CHANGELOG_FILE_CREDITS: ReadonlyArray<{ version: string; names: readonly string[] }> = [
+  { version: '1.0.2', names: ['@johnnnzhub', '@pghoya2956'] },
+  { version: '1.1', names: ['@Matthew-Smith'] },
+  {
+    version: '1.4',
+    names: [
+      '@modtanoii',
+      '@rollecode',
+      '@MikaelDDavidd',
+      '@TimpiaAI',
+      '@sakuramoon44',
+      '@joemanat1997',
+      '@AxlLinares',
+      '@mariopablobarron',
+      '@NatVich',
+      '@miguemlima-creator',
+      '@meganechan',
+      '@SichAlexander',
+      '@yshyuk',
+      '@Suoriks',
+    ],
+  },
+  { version: '1.4.1', names: ['@giawa'] },
+];
+
+/** A version as numbers, for ordering ("1.4" before "1.4.1" before "1.5"). */
+function versionParts(version: string): number[] {
+  return version.split('.').map(Number);
+}
+
+function olderFirst(a: string, b: string): number {
+  const [x, y] = [versionParts(a), versionParts(b)];
+  for (let i = 0; i < Math.max(x.length, y.length); i++) {
+    const diff = (x[i] ?? 0) - (y[i] ?? 0);
+    if (diff !== 0) return diff;
+  }
+  return 0;
+}
+
+/**
+ * About's contributors: everyone the changelogs credit (the entries below and
+ * `CHANGELOG_FILE_CREDITS`), once each, the author left out. The leads first,
+ * then the rest by the release that first credits them, oldest first, in that
+ * release's own order.
+ */
+export function creditedContributors(
+  entries: ReadonlyArray<Pick<ChangelogEntry, 'version' | 'contributors'>> = changelogEntries,
+  fileCredits: ReadonlyArray<{
+    version: string;
+    names: readonly string[];
+  }> = CHANGELOG_FILE_CREDITS,
+): Array<{ name: string; url: string }> {
+  const releases = [
+    ...entries.map((entry) => ({
+      version: entry.version,
+      names: entry.contributors.map((c) => c.name),
+    })),
+    ...fileCredits,
+  ].sort((a, b) => olderFirst(a.version, b.version));
+  const names = new Set<string>();
+  for (const release of releases) {
+    for (const name of release.names) if (name !== AUTHOR) names.add(name);
+  }
+  const leads = LEAD_CONTRIBUTORS.filter((name) => names.has(name));
+  const rest = [...names].filter((name) => !leads.includes(name));
+  // A handle is its profile: @name → github.com/name.
+  return [...leads, ...rest].map((name) => ({
+    name,
+    url: `https://github.com/${name.slice(1)}`,
+  }));
+}
 
 export const changelogEntries: ChangelogEntry[] = [
   {

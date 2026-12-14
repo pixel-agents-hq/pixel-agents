@@ -6,19 +6,34 @@ import {
   parseCharacterOrder,
   parseDirectoryCharacters,
 } from '../../core/src/directoryCharacters.js';
-import type { DirectoryCharacterOrder, WorktreeBase } from '../../core/src/messages.js';
+import type {
+  DirectoryCharacterOrder,
+  SoundSetting,
+  WorktreeBase,
+} from '../../core/src/messages.js';
+import {
+  DEFAULT_PERMISSION_MODE,
+  isPermissionMode,
+  type PermissionMode,
+} from '../../core/src/permissionMode.js';
+import { DEFAULT_SOUND_SETTING, readSoundSetting } from '../../core/src/soundSetting.js';
 import { CONFIG_FILE_NAME, PIXEL_AGENTS_DIR } from './constants.js';
 
 export interface AdapterSettings {
+  /** The master switch: off silences every moment of `sound`. */
   soundEnabled: boolean;
+  /** The chime's volume and which moments play it (core/src/soundSetting.ts). */
+  sound: SoundSetting;
   lastSeenVersion: string;
   alwaysShowLabels: boolean;
   ghostHeadlessAgents: boolean;
   watchAllSessions: boolean;
   showAreas: boolean;
   areaMappings: Record<string, string[]>;
-  /** Permission posture for every launch on this host (the CLI's skip-permissions flag). */
-  bypassPermissions: boolean;
+  /** The Permission mode every launch and resume on this host runs in. An
+   *  older config's `bypassPermissions` flag is read as skip (on) or the
+   *  default, auto. */
+  permissionMode: PermissionMode;
   /** Whether the host's own Directories (VS Code's workspace folders, standalone's
    *  start directory) are listed in the launch drawer. Off by default. */
   showHostDirectories: boolean;
@@ -33,13 +48,14 @@ export interface AdapterSettings {
  *  lives beside `hooksConsent` at the config top level, not per namespace. */
 export const ADAPTER_SETTING_KEYS = [
   'soundEnabled',
+  'sound',
   'lastSeenVersion',
   'alwaysShowLabels',
   'ghostHeadlessAgents',
   'watchAllSessions',
   'showAreas',
   'areaMappings',
-  'bypassPermissions',
+  'permissionMode',
   'showHostDirectories',
   'uploadDirectory',
 ] as const;
@@ -121,13 +137,14 @@ export type OfficeMcpConsentAnswer = 'granted' | 'declined';
 
 const DEFAULT_ADAPTER_SETTINGS: AdapterSettings = {
   soundEnabled: true,
+  sound: DEFAULT_SOUND_SETTING,
   lastSeenVersion: '',
   alwaysShowLabels: false,
   ghostHeadlessAgents: false,
   watchAllSessions: false,
   showAreas: false,
   areaMappings: {},
-  bypassPermissions: false,
+  permissionMode: DEFAULT_PERMISSION_MODE,
   showHostDirectories: false,
   uploadDirectory: '',
 };
@@ -279,6 +296,14 @@ export function withDirectoryWorktrees(
   };
 }
 
+/** The saved Permission mode, else the one an older config's Skip Permissions
+ *  flag meant (on = skip, else the default, auto): migrated once, as settings are read, and
+ *  written as the mode by the next write (the flag is no setting any more). */
+function permissionModeFrom(obj: { permissionMode?: unknown; bypassPermissions?: unknown }) {
+  if (isPermissionMode(obj.permissionMode)) return obj.permissionMode;
+  return obj.bypassPermissions === true ? 'skip' : DEFAULT_PERMISSION_MODE;
+}
+
 /** Coerce a loose object into a valid AdapterSettings with defaults for missing/wrong-typed fields. */
 function parseAdapterSettings(raw: unknown): AdapterSettings {
   const obj = (raw && typeof raw === 'object' ? raw : {}) as Partial<AdapterSettings>;
@@ -287,6 +312,7 @@ function parseAdapterSettings(raw: unknown): AdapterSettings {
       typeof obj.soundEnabled === 'boolean'
         ? obj.soundEnabled
         : DEFAULT_ADAPTER_SETTINGS.soundEnabled,
+    sound: readSoundSetting(obj.sound),
     lastSeenVersion:
       typeof obj.lastSeenVersion === 'string'
         ? obj.lastSeenVersion
@@ -306,10 +332,7 @@ function parseAdapterSettings(raw: unknown): AdapterSettings {
     showAreas:
       typeof obj.showAreas === 'boolean' ? obj.showAreas : DEFAULT_ADAPTER_SETTINGS.showAreas,
     areaMappings: parseAreaMappings(obj.areaMappings),
-    bypassPermissions:
-      typeof obj.bypassPermissions === 'boolean'
-        ? obj.bypassPermissions
-        : DEFAULT_ADAPTER_SETTINGS.bypassPermissions,
+    permissionMode: permissionModeFrom(obj),
     showHostDirectories:
       typeof obj.showHostDirectories === 'boolean'
         ? obj.showHostDirectories

@@ -9,8 +9,19 @@ import {
   claudeScenario,
   waitForClaudeHookSetup,
 } from '../../helpers/mock-claude';
-import { expectOverlayCount, expectOverlayVisible } from '../../helpers/office';
-import { clickAddAgent, setSettings } from '../../helpers/webview';
+import {
+  expectGhostedAgents,
+  expectOverlayCount,
+  expectOverlayVisible,
+  readAgentOverlayIds,
+} from '../../helpers/office';
+import {
+  clickAddAgent,
+  getSettingChecked,
+  openSettings,
+  setSettings,
+  settingsRow,
+} from '../../helpers/webview';
 
 /**
  * The standalone embedded terminal: browser "+ Agent" → server-side PTY running
@@ -98,6 +109,48 @@ test.describe('Standalone / terminal', () => {
     await page.getByTitle('Agent 1').locator('button[title="Close agent"]').click();
     await expect(page.getByTitle('Agent 1')).toHaveCount(0);
     await expectOverlayCount(page, 0);
+  });
+
+  test('an adopted session is a ghost with Display Headless as Ghosts on, an agent launched here never is, and it survives a reload @area:standalone', async ({
+    page,
+    standalone,
+  }) => {
+    await setSettings(page, { alwaysShowLabels: true, watchAllSessions: true });
+    await waitForClaudeHookSetup(standalone.tmpHome);
+
+    // An agent launched from the office: it has a terminal here.
+    await arrangeNextClaudeInvocation(
+      standalone.tmpHome,
+      claudeScenario('standalone pty beside a headless one').holdOpenFor(60_000).build(),
+    );
+    await clickAddAgent(page);
+    await expect(page.getByTitle('Agent 1')).toBeVisible({ timeout: 15_000 });
+    await expectOverlayCount(page, 1);
+    const [launchedId] = await readAgentOverlayIds(page);
+
+    // A session started elsewhere, brought in over the hook endpoint (the
+    // sanctioned standalone exception): no terminal of the office's.
+    const sessionId = 'standalone-headless-session';
+    await sendHookEvent(
+      standalone.hookServerConfig,
+      sessionStartStartup(sessionId, standalone.workspaceDir),
+    );
+    await sendHookEvent(standalone.hookServerConfig, preToolUseBash(sessionId, 'npm test'));
+    await expectOverlayCount(page, 2);
+    const adoptedId = (await readAgentOverlayIds(page)).find((id) => id !== launchedId)!;
+
+    // Off by default: nobody is a ghost.
+    expect(await getSettingChecked(page, 'Display Headless as Ghosts')).toBe(false);
+    await expectGhostedAgents(page, []);
+
+    await setSettings(page, { ghostHeadlessAgents: true });
+    await expectGhostedAgents(page, [adoptedId]);
+
+    // A reload keeps the setting and who is headless.
+    await page.reload();
+    await expectOverlayCount(page, 2);
+    await expectGhostedAgents(page, [adoptedId]);
+    expect(await getSettingChecked(page, 'Display Headless as Ghosts')).toBe(true);
   });
 
   test('every tab takes mouse input, and a narrow window keeps the cards and close reachable @area:standalone', async ({
@@ -487,5 +540,34 @@ test.describe('Standalone / terminal disabled', () => {
 
     await expectOverlayCount(page, 1);
     await expectOverlayVisible(page, 'Running: npm test');
+  });
+
+  test('--no-terminal has no Display Headless as Ghosts: every agent there is adopted, so none is headless @area:standalone', async ({
+    page,
+    standalone,
+  }) => {
+    await setSettings(page, { alwaysShowLabels: true, watchAllSessions: true });
+    const sessionId = 'no-terminal-headless-session';
+    await sendHookEvent(
+      standalone.hookServerConfig,
+      sessionStartStartup(sessionId, standalone.workspaceDir),
+    );
+    await sendHookEvent(standalone.hookServerConfig, preToolUseBash(sessionId, 'npm test'));
+    await expectOverlayCount(page, 1);
+    expect(
+      await page.evaluate(() =>
+        (
+          window as {
+            __pixelAgentsTestHooks?: { getCharacters?: () => Array<{ isHeadless?: boolean }> };
+          }
+        ).__pixelAgentsTestHooks
+          ?.getCharacters?.()
+          .some((ch) => ch.isHeadless === true),
+      ),
+    ).toBe(false);
+
+    const general = await openSettings(page, 'general');
+    await expect(settingsRow(general, 'Watch All Sessions')).toBeVisible();
+    await expect(settingsRow(general, 'Display Headless as Ghosts')).toHaveCount(0);
   });
 });

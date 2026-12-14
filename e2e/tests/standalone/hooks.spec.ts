@@ -24,7 +24,15 @@ import {
 import { expectContextGauge, expectOverlayCount, expectOverlayVisible } from '../../helpers/office';
 import type { RecordedServerMessage } from '../../helpers/standalone';
 import { getClaudeProjectDir } from '../../helpers/team';
-import { openSettingsModal, setSettings } from '../../helpers/webview';
+import {
+  isSwitchOn,
+  openSettings,
+  setSettings,
+  settingsReadMore,
+  settingsRow,
+  settingsSwitch,
+  settingsTerms,
+} from '../../helpers/webview';
 
 test.describe('Standalone / hooks', () => {
   test('propagates hook-driven lifecycle into the browser UI @area:standalone', async ({
@@ -200,7 +208,14 @@ test.describe('Standalone / hooks consent', () => {
   }) => {
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible({ timeout: 30_000 });
+    // The first run's greeter is always Byte, and its tour has no close of its own.
+    await expect(dialog.getByTestId('intro-dialog-name')).toHaveText('Byte');
+    await expect(dialog.getByRole('button', { name: 'Close the Intro' })).toHaveCount(0);
     await advanceIntroToChoices(dialog);
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(500);
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByText('Pick what to turn on')).toBeVisible();
     // The terms travel with the request, behind Read more — the browser renders the
     // server's exact terms.
     await dialog
@@ -275,10 +290,10 @@ test.describe('Standalone / hooks consent', () => {
   /**
    * The Settings-checkbox route, for a user who left Live updates off: that
    * writes nothing to ~/.claude, the checkbox shows the ACTUAL install state (not the
-   * hooksEnabled preference, which still defaults true), and clicking it is
-   * the consent grant.
+   * hooksEnabled preference, which still defaults true), the provider's own
+   * disclosure is behind its Read more, and the switch is the consent grant.
    */
-  test('the hooks checkbox reflects install state and its click is the consent grant @area:standalone', async ({
+  test('the hooks checkbox reflects install state, its disclosure is behind Read more, and the switch is the consent grant @area:standalone', async ({
     page,
     standalone,
   }) => {
@@ -302,26 +317,47 @@ test.describe('Standalone / hooks consent', () => {
     expect(readConsentFrom(standalone.tmpHome)).toBe(false);
 
     // Everything below drives ONE open modal: the checkbox is clicked
-    // UNCONDITIONALLY rather than through setSettings(), whose setCheckbox only
+    // UNCONDITIONALLY rather than through setSettings(), whose setSwitch only
     // clicks when the current state differs from the target — if a hooksStatus
     // ever raced ahead, that would click nothing and every assertion below
     // would pass vacuously over a state this test never caused.
-    const settingsModal = await openSettingsModal(page);
-    const hooksCheckbox = settingsModal.locator('button', {
-      hasText: 'Instant Detection (Hooks)',
-    });
-    const isChecked = async (): Promise<boolean> =>
-      ((await hooksCheckbox.locator('span').last().textContent()) ?? '').trim().toLowerCase() ===
-      'x';
+    const settingsPage = await openSettings(page, 'claude-code');
+    const hooksCheckbox = settingsSwitch(settingsPage, 'Instant Detection (Hooks)');
+    const isChecked = (): Promise<boolean> => isSwitchOn(hooksCheckbox);
 
     expect(await isChecked()).toBe(false);
 
-    // Clicking it IS the consent grant (the documented route after a decline).
+    // Read more shows the provider's own terms (the Intro's: the server's
+    // copy, so it ends on how to remove them), to read and close: it installs
+    // nothing.
+    await settingsReadMore(settingsPage, 'Instant Detection (Hooks)').click();
+    const terms = settingsTerms(page);
+    await expect(terms).toBeVisible();
+    await expect(page.getByText('Live updates', { exact: true })).toBeVisible();
+    await expect(
+      terms.getByText('Remove them any time in Settings → Instant Detection (Hooks).'),
+    ).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Allow', exact: true })).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(terms).toBeHidden();
+    await page.waitForTimeout(1_000);
+    expect(await isChecked()).toBe(false);
+    expect(fs.existsSync(settingsPath)).toBe(false);
+    expect(readConsentFrom(standalone.tmpHome)).toBe(false);
+
+    // The switch IS the consent grant (the documented route after a decline):
+    // one click, no dialog.
     await hooksCheckbox.click();
+    await expect(terms).toBeHidden();
 
     await expect.poll(() => readConsentFrom(standalone.tmpHome), { timeout: 15_000 }).toBe(true);
     await expect.poll(() => ourHookEventCount(standalone.tmpHome), { timeout: 15_000 }).toBe(12);
     await expect.poll(() => isChecked(), { timeout: 15_000 }).toBe(true);
+
+    // Turning it off asks nothing either.
+    await hooksCheckbox.click();
+    await expect.poll(() => ourHookEventCount(standalone.tmpHome), { timeout: 15_000 }).toBe(0);
+    await expect.poll(() => isChecked(), { timeout: 15_000 }).toBe(false);
   });
 });
 
@@ -423,17 +459,13 @@ test.describe('Standalone / Pixel Office MCP step alone', () => {
     await expect.poll(() => readOfficeMcpConsent(standalone.tmpHome)).toBe('granted');
 
     // Settings shows the switch on, with the read-only switch beside it.
-    const settingsModal = await openSettingsModal(page);
-    const mcpRow = settingsModal.locator('button', { hasText: /^Pixel Office MCP/ }).first();
+    const settingsPage = await openSettings(page, 'pixel-office-mcp');
+    const mcpRow = settingsSwitch(settingsPage, 'Pixel Office MCP');
     await expect(mcpRow).toBeVisible();
-    await expect(
-      settingsModal.locator('button', { hasText: 'Pixel Office MCP Read-only' }),
-    ).toBeVisible();
-    // Off applies at once (no confirm).
+    await expect(settingsRow(settingsPage, 'Read-only')).toBeVisible();
+    // Off applies at once.
     await mcpRow.click();
     await expect.poll(() => readOfficeMcpConsent(standalone.tmpHome)).toBe('declined');
-    await expect(
-      settingsModal.locator('button', { hasText: 'Pixel Office MCP Read-only' }),
-    ).toHaveCount(0);
+    await expect(settingsRow(settingsPage, 'Read-only')).toHaveCount(0);
   });
 });

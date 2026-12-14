@@ -11,11 +11,16 @@ import type {
   LayoutBuildout,
   WorktreeSummary,
 } from '../../../core/src/messages.js';
+import {
+  DEFAULT_PERMISSION_MODE,
+  isPermissionMode,
+  type PermissionMode,
+} from '../../../core/src/permissionMode.js';
 import { handleCastMessage } from '../characters/castMessages.js';
 import { castStore } from '../characters/castStore.js';
 import { startOfficeSync } from '../characters/officeSprites.js';
 import { type Card, cardOrderOf } from '../components/cardBar.js';
-import { playDoneSound, playPermissionSound, setSoundEnabled } from '../notificationSound.js';
+import { applySoundSettings, playChime } from '../notificationSound.js';
 import { clearAgentContextUsed, setAgentContextUsed } from '../office/contextGauge.js';
 import { applyAgentVisit } from '../office/engine/agentVisit.js';
 import type { ExistingAgentMeta, PendingAgent } from '../office/engine/existingAgents.js';
@@ -42,7 +47,7 @@ import { handleAgentCharacterEditMessage } from '../officeMcp/agentCharacterEdit
 import { handleAgentLayoutEditMessage } from '../officeMcp/agentLayoutEdits.js';
 import { handleOfficeMcpMessage } from '../officeMcp/officeMcpStore.js';
 import { handlePcShellMessage, usePcShells } from '../pcShells/pcShellStore.js';
-import { isBrowserRuntime, isE2E } from '../runtime.js';
+import { isE2E, officeRunsTerminals } from '../runtime.js';
 import { handleSignInMessage } from '../signIn/signInStore.js';
 import { transport } from '../transport/index.js';
 import { onReconnect } from '../transport/onReconnect.js';
@@ -54,13 +59,13 @@ import { prefersReducedMotion } from './usePresence.js';
 /**
  * A Headless agent is one the office adopted from outside (`claude -p`, a session
  * picked up by Watch All Sessions) and therefore has no terminal to focus. Its
- * character renders translucent so it reads as untouchable at a glance.
+ * character can render translucent so it reads as untouchable at a glance.
  *
- * Standalone is exempt: that adapter has no terminals at all, so every agent
- * would qualify and the cue would distinguish nothing.
+ * Only where the office runs terminals: in one that runs none, every agent is
+ * adopted, so the cue would distinguish nothing and no agent is headless.
  */
-const isHeadlessAgent = (isExternal: boolean | undefined): boolean =>
-  isExternal === true && !isBrowserRuntime;
+const isHeadlessAgent = (isExternal: boolean | undefined, runsTerminals: boolean): boolean =>
+  isExternal === true && runsTerminals;
 
 export interface SubagentCharacter {
   id: number;
@@ -186,6 +191,9 @@ interface ExtensionMessageState {
    *  failed install re-reports the `false` already held, so no effect runs. The Intro needs the ARRIVAL to tell a
    *  pending install from a failed one, per provider — A's status is never a verdict on B's install. */
   hooksStatusSeq: Record<string, number>;
+  /** Per provider, the consent copy its hooksStatus carries (the provider's own, the terms the Intro's ask shows):
+   *  what the Settings switch offers behind its Read more. Absent until a status carrying it arrived. */
+  hooksDisclosure: Record<string, { headline: string; disclosure: string }>;
   /** First-run consent ask (hooksConsentRequest). Non-null while the server waits on an answer; carries the provider
    *  and the server's exact disclosure copy, so the consent step renders the terms being approved with no client
    *  duplicate to drift. Cleared on answer/dismissal, and by a matching provider's hooksStatus installed=true. */
@@ -196,9 +204,11 @@ interface ExtensionMessageState {
   setAreaMappings: (m: Record<string, string[]>) => void;
   showAreas: boolean;
   setShowAreas: (v: boolean) => void;
-  /** Persisted permission posture for this host; the host applies it at launch. */
-  bypassPermissions: boolean;
-  setBypassPermissions: (v: boolean) => void;
+  /** The host's persisted Permission mode; the host applies it at launch. */
+  permissionMode: PermissionMode;
+  setPermissionMode: (v: PermissionMode) => void;
+  /** The modes the host's CLI can launch in (no auto for one without it). */
+  offeredPermissionModes: readonly PermissionMode[];
   /** Whether the host lists its own Directories (workspace folders / start directory). */
   showHostDirectories: boolean;
   setShowHostDirectories: (v: boolean) => void;
@@ -286,6 +296,9 @@ export function useExtensionMessages(
   const [hooksEnabled, setHooksEnabled] = useState(true);
   const [hooksInstalled, setHooksInstalled] = useState<Record<string, boolean>>({});
   const [hooksStatusSeq, setHooksStatusSeq] = useState<Record<string, number>>({});
+  const [hooksDisclosure, setHooksDisclosure] = useState<
+    Record<string, { headline: string; disclosure: string }>
+  >({});
   // FIFO of pending consent asks, at most one per provider (a re-ask replaces that provider's entry in place). The
   // HEAD is what the Intro renders; answering, dismissing, or mooting it advances to the next provider's ask rather
   // than dropping it — the server sends one request per provider on the same handshake.
@@ -293,7 +306,10 @@ export function useExtensionMessages(
   const consentRequest = consentQueue[0] ?? null;
   const [areaMappings, setAreaMappings] = useState<Record<string, string[]>>({});
   const [showAreas, setShowAreas] = useState(false);
-  const [bypassPermissions, setBypassPermissions] = useState(false);
+  const [permissionMode, setPermissionMode] = useState<PermissionMode>(DEFAULT_PERMISSION_MODE);
+  const [offeredPermissionModes, setOfferedPermissionModes] = useState<readonly PermissionMode[]>(
+    [],
+  );
   const [showHostDirectories, setShowHostDirectories] = useState(false);
   const [uploadDirectory, setUploadDirectory] = useState<{ path: string } | null>(null);
   // Never sent under VS Code, so it stays false there.
@@ -394,6 +410,9 @@ export function useExtensionMessages(
     // statuses, sub-agents — is dropped for the replay that follows the
     // snapshot to rebuild. Live sub-agents return on the spot they left.
     let resyncPending = false;
+    // Whether this office runs terminals (officeRunsTerminals): known before
+    // any agent arrives, since terminalAvailability precedes them on connect.
+    let runsTerminals = officeRunsTerminals(false);
     const resyncFromSnapshot = (os: OfficeState, incoming: number[]) => {
       for (const id of staleAgentIds(os.characters.keys(), incoming)) closeAgent(os, id);
       os.detachSubagentsForResync();
@@ -464,6 +483,7 @@ export function useExtensionMessages(
 
       if (msg.type === 'terminalAvailability') {
         setTerminalAvailable(msg.available as boolean);
+        runsTerminals = officeRunsTerminals(msg.available as boolean);
         setTerminalUnavailableReason((msg.reason as string | undefined) ?? null);
         return;
       }
@@ -577,7 +597,7 @@ export function useExtensionMessages(
           const ch = os.characters.get(id);
           if (ch && worktree) ch.worktree = worktree;
           os.setAgentNickname(id, msg.nickname as string | undefined);
-          if (isHeadlessAgent(msg.isExternal as boolean | undefined)) {
+          if (isHeadlessAgent(msg.isExternal as boolean | undefined, runsTerminals)) {
             os.setHeadless(id, true);
           }
         }
@@ -596,7 +616,7 @@ export function useExtensionMessages(
         const headlessAgents: Record<number, boolean> = {};
         for (const id of incoming) {
           noteDirectoryName(directoryNames[id]);
-          if (isHeadlessAgent(externalAgents[id])) headlessAgents[id] = true;
+          if (isHeadlessAgent(externalAgents[id], runsTerminals)) headlessAgents[id] = true;
         }
         // Order-independent restore: add agents now if the layout (and its seats)
         // is already built, otherwise buffer them for the next layoutLoaded.
@@ -753,7 +773,8 @@ export function useExtensionMessages(
         os.setAgentActive(id, status === 'active');
         if (status === 'waiting') {
           os.showWaitingBubble(id, msg.awaitingInput === true);
-          playDoneSound();
+          // Two moments, one status: the fact it arrives with tells them apart.
+          playChime(msg.awaitingInput === true ? 'waitingForInput' : 'turnDone');
         }
       } else if (msg.type === 'agentToolPermission') {
         const id = msg.id as number;
@@ -766,7 +787,7 @@ export function useExtensionMessages(
           };
         });
         os.showPermissionBubble(id);
-        playPermissionSound();
+        playChime('permissionRequest');
       } else if (msg.type === 'subagentToolPermission') {
         const id = msg.id as number;
         const parentToolId = msg.parentToolId as string;
@@ -939,8 +960,7 @@ export function useExtensionMessages(
           seq: (prev?.seq ?? 0) + 1,
         }));
       } else if (msg.type === 'settingsLoaded') {
-        const soundOn = msg.soundEnabled as boolean;
-        setSoundEnabled(soundOn);
+        applySoundSettings(msg.soundEnabled, msg.sound);
         if (typeof msg.watchAllSessions === 'boolean') {
           setWatchAllSessions(msg.watchAllSessions as boolean);
         }
@@ -956,8 +976,11 @@ export function useExtensionMessages(
         if (typeof msg.showAreas === 'boolean') {
           setShowAreas(msg.showAreas as boolean);
         }
-        if (typeof msg.bypassPermissions === 'boolean') {
-          setBypassPermissions(msg.bypassPermissions as boolean);
+        if (isPermissionMode(msg.permissionMode)) {
+          setPermissionMode(msg.permissionMode);
+        }
+        if (Array.isArray(msg.offeredPermissionModes)) {
+          setOfferedPermissionModes(msg.offeredPermissionModes.filter(isPermissionMode));
         }
         if (typeof msg.showHostDirectories === 'boolean') {
           setShowHostDirectories(msg.showHostDirectories as boolean);
@@ -974,11 +997,14 @@ export function useExtensionMessages(
         if (typeof msg.extensionVersion === 'string') {
           setExtensionVersion(msg.extensionVersion as string);
         }
-      } else if (msg.type === 'bypassPermissionsUpdated') {
-        // Another office (or this one) changed the host's posture: every launch
-        // uses it, so the Settings toggle must show it.
-        if (typeof msg.enabled === 'boolean') {
-          setBypassPermissions(msg.enabled);
+      } else if (msg.type === 'soundUpdated') {
+        // This office's change, another office's, or a refused one put back.
+        applySoundSettings(msg.soundEnabled, msg.sound);
+      } else if (msg.type === 'permissionModeUpdated') {
+        // Another office (or this one) changed the host's Permission mode:
+        // every launch uses it, so the Settings row must show it.
+        if (isPermissionMode(msg.mode)) {
+          setPermissionMode(msg.mode);
         }
       } else if (msg.type === 'hooksStatus') {
         if (typeof msg.installed === 'boolean' && typeof msg.providerId === 'string') {
@@ -986,6 +1012,10 @@ export function useExtensionMessages(
           const installed = msg.installed as boolean;
           setHooksInstalled((m) => ({ ...m, [providerId]: installed }));
           setHooksStatusSeq((m) => ({ ...m, [providerId]: (m[providerId] ?? 0) + 1 }));
+          const { headline, disclosure } = msg;
+          if (typeof headline === 'string' && typeof disclosure === 'string') {
+            setHooksDisclosure((m) => ({ ...m, [providerId]: { headline, disclosure } }));
+          }
           if (installed) {
             // Moot once THIS provider's hooks are installed — the Settings toggle or another tab granted consent
             // while the dialog was open. Drop it from the queue (head or queued) rather than let a stale approval
@@ -1137,6 +1167,7 @@ export function useExtensionMessages(
     hooksEnabled,
     hooksInstalled,
     hooksStatusSeq,
+    hooksDisclosure,
     setHooksEnabled,
     consentRequest,
     // Called when a tour ends (answer + Let's Go, the X, Escape) with the providerId that tour was ABOUT, removing
@@ -1154,8 +1185,9 @@ export function useExtensionMessages(
     setAreaMappings,
     showAreas,
     setShowAreas,
-    bypassPermissions,
-    setBypassPermissions,
+    permissionMode,
+    setPermissionMode,
+    offeredPermissionModes,
     showHostDirectories,
     setShowHostDirectories,
     uploadDirectory,

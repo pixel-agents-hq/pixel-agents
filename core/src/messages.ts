@@ -42,7 +42,8 @@ export type ServerMessage =
   | CarpetTilesLoaded
   | OfficeAccess
   | SettingsLoaded
-  | BypassPermissionsUpdated
+  | SoundUpdated
+  | PermissionModeUpdated
   | HooksStatus
   | HooksConsentRequest
   | OfficeMcpConsentRequest
@@ -90,6 +91,7 @@ export type ClientMessage =
   | CharactersEditing
   | UndoAgentCharacterEdit
   | SetSoundEnabled
+  | SetSound
   | SetLastSeenVersion
   | SetAlwaysShowLabels
   | SetGhostHeadlessAgents
@@ -115,7 +117,7 @@ export type ClientMessage =
   | SaveAreaMappings
   | SaveCardOrder
   | SetShowAreas
-  | SetBypassPermissions
+  | SetPermissionMode
   | SetShowHostDirectories
   | SetUploadDirectory
   | ReplayIntro
@@ -516,6 +518,7 @@ export interface OfficeAccess {
 export interface SettingsLoaded {
   type: 'settingsLoaded';
   soundEnabled: boolean;
+  sound: SoundSetting;
   lastSeenVersion: string;
   extensionVersion: string;
   watchAllSessions: boolean;
@@ -524,20 +527,38 @@ export interface SettingsLoaded {
   hooksEnabled: boolean;
   externalAssetDirectories: string[];
   showAreas: boolean;
-  bypassPermissions: boolean;
+  permissionMode: PermissionMode;
+  offeredPermissionModes: PermissionMode[];
   showHostDirectories: boolean;
   uploadDirectory?: string;
 }
 
-export interface BypassPermissionsUpdated {
-  type: 'bypassPermissionsUpdated';
-  enabled: boolean;
+export interface SoundSetting {
+  volume: number;
+  turnDone: boolean;
+  waitingForInput: boolean;
+  permissionRequest: boolean;
+}
+
+export type PermissionMode = 'ask' | 'auto' | 'skip';
+
+export interface SoundUpdated {
+  type: 'soundUpdated';
+  soundEnabled: boolean;
+  sound: SoundSetting;
+}
+
+export interface PermissionModeUpdated {
+  type: 'permissionModeUpdated';
+  mode: PermissionMode;
 }
 
 export interface HooksStatus {
   type: 'hooksStatus';
   providerId: string;
   installed: boolean;
+  headline?: string;
+  disclosure?: string;
 }
 
 export interface HooksConsentRequest {
@@ -919,6 +940,11 @@ export interface SetSoundEnabled {
   enabled: boolean;
 }
 
+export interface SetSound {
+  type: 'setSound';
+  sound: SoundSetting;
+}
+
 export interface SetLastSeenVersion {
   type: 'setLastSeenVersion';
   version: string;
@@ -1013,6 +1039,7 @@ export interface SetWatchAllSessions {
 
 export interface ExportLayout {
   type: 'exportLayout';
+  layout: Record<string, any>;
 }
 
 export interface ImportLayout {
@@ -1054,9 +1081,9 @@ export interface SetShowAreas {
   enabled: boolean;
 }
 
-export interface SetBypassPermissions {
-  type: 'setBypassPermissions';
-  enabled: boolean;
+export interface SetPermissionMode {
+  type: 'setPermissionMode';
+  mode: PermissionMode;
 }
 
 export interface SetShowHostDirectories {

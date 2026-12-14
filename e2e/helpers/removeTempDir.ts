@@ -9,6 +9,10 @@ import * as path from 'path';
  * refuses what is not provably the test's own.
  */
 
+/** How often, and how far apart, a removal that found the folder still written to is tried again. */
+const REMOVE_RETRIES = 10;
+const REMOVE_RETRY_DELAY_MS = 200;
+
 /** A `fs.mkdtempSync` folder name: a prefix, then six random characters. */
 const MKDTEMP_NAME = /^.+-[A-Za-z0-9]{6}$/;
 
@@ -38,7 +42,15 @@ export function removeTempDir(dir: string): void {
       `removeTempDir: refusing to remove ${dir} (not a mkdtemp folder in the temp dir)`,
     );
   }
-  fs.rmSync(target, { recursive: true, force: true });
+  // Retried: a host asked to stop may still be writing into its home when the
+  // fixture gives up waiting for it, and a file that appears mid-removal fails
+  // the whole removal (ENOTEMPTY) and with it a test that had passed.
+  fs.rmSync(target, {
+    recursive: true,
+    force: true,
+    maxRetries: REMOVE_RETRIES,
+    retryDelay: REMOVE_RETRY_DELAY_MS,
+  });
 }
 
 /** Remove a folder the suite owns under `root` (its artifacts, results, cache), never `root` itself. */
