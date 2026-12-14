@@ -215,16 +215,31 @@ describe('claudeProvider', () => {
       expect(result?.event.kind).toBe('permissionRequest');
     });
 
-    it('normalizes Notification(idle_prompt) to turnEnd with awaitingInput=true', () => {
-      const result = claudeProvider.normalizeHookEvent({
-        hook_event_name: 'Notification',
+    it('ignores Notification(idle_prompt): it follows every finished turn, question or not', () => {
+      expect(
+        claudeProvider.normalizeHookEvent({
+          hook_event_name: 'Notification',
+          session_id: 'sess-1',
+          notification_type: 'idle_prompt',
+        }),
+      ).toBeNull();
+    });
+
+    it("an AskUserQuestion's PermissionRequest is a question; a tool's is not", () => {
+      const ask = claudeProvider.normalizeHookEvent({
+        hook_event_name: 'PermissionRequest',
         session_id: 'sess-1',
-        notification_type: 'idle_prompt',
+        tool_name: 'AskUserQuestion',
+        tool_input: {},
       });
-      expect(result?.event.kind).toBe('turnEnd');
-      if (result?.event.kind === 'turnEnd') {
-        expect(result.event.awaitingInput).toBe(true);
-      }
+      const bash = claudeProvider.normalizeHookEvent({
+        hook_event_name: 'PermissionRequest',
+        session_id: 'sess-1',
+        tool_name: 'Bash',
+        tool_input: { command: 'ls' },
+      });
+      expect(ask?.event).toEqual({ kind: 'permissionRequest', question: true });
+      expect(bash?.event).toEqual({ kind: 'permissionRequest' });
     });
 
     it('returns null for Notification with unknown type', () => {

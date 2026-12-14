@@ -12,6 +12,7 @@ import {
   agentLabelHasBox,
   type AgentLabelLook,
   agentLabelName,
+  agentLabelsRest,
   agentLabelView,
   speechBubbleKind,
   speechBubbleShown,
@@ -435,5 +436,22 @@ describe('speechBubbleShown: the permission bubble switch', () => {
         agentLabelView(setting, asking, look),
       );
     }
+  });
+});
+
+describe('agentLabelsRest: whether resting labels show at all', () => {
+  const resting = (statuses: AgentLabelStatus[], parts: AgentLabelSetting['resting']['parts']) => ({
+    ...DEFAULT_AGENT_LABEL,
+    resting: { statuses, parts },
+  });
+
+  it('needs a status and a part', () => {
+    expect(agentLabelsRest(resting(['done'], ['name']))).toBe(true);
+    expect(agentLabelsRest(resting([], ['name']))).toBe(false);
+    expect(agentLabelsRest(resting(['done'], []))).toBe(false);
+  });
+
+  it('is off by default (no label at rest)', () => {
+    expect(agentLabelsRest(DEFAULT_AGENT_LABEL)).toBe(false);
   });
 });

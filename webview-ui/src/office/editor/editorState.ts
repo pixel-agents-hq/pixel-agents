@@ -1,3 +1,5 @@
+import type { SectionKind } from '../../../../core/src/layout/sections.js';
+import { sectionAt, sectionKindAt } from '../../../../core/src/layout/sections.js';
 import type { ColorValue } from '../../components/ui/types.js';
 import {
   CARPET_DEFAULT_ACCENT_COLOR,
@@ -9,8 +11,6 @@ import {
 import type { OfficeLayout, TileType as TileTypeVal } from '../types.js';
 import { EditTool, TileType } from '../types.js';
 import { furnitureInBox } from './editorActions.js';
-import type { SectionKind } from './tileSections.js';
-import { sectionAt, sectionKindAt } from './tileSections.js';
 
 /**
  * The sections a Select tool has picked: the tiles clicked (`anchors`) and
@@ -334,14 +334,15 @@ export class EditorState {
   }
 
   /**
-   * The selected items a drag of `dragUid` carries along: the rest of the
-   * selection when the dragged item is part of it, none otherwise.
+   * What a drag of `dragUid` moves, the dragged item first: the whole
+   * selection when the dragged item is part of it, else the item alone (none
+   * without a drag).
    */
-  dragCompanions(): string[] {
+  dragGroup(): string[] {
+    const dragUid = this.dragUid;
+    if (!dragUid) return [];
     const uids = this.selectedUids;
-    return this.dragUid && uids.includes(this.dragUid)
-      ? uids.filter((u) => u !== this.dragUid)
-      : [];
+    return uids.includes(dragUid) ? [dragUid, ...uids.filter((u) => u !== dragUid)] : [dragUid];
   }
 
   /**

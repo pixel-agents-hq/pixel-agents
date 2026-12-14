@@ -64,7 +64,8 @@ export function clearAgentActivity(
   }
   if (turn === 'starts') {
     agents.setAgentStatus(agentId, { active: true });
-  } else if (agent.turnStatus === 'active') {
+  } else if (agent.turnStatus === 'active' || agent.awaitingAnswer) {
+    // Active, or waiting on an answer (mid-turn too): the turn ends here.
     agents.setAgentStatus(agentId, { active: false, awaitingInput: false });
   }
 }

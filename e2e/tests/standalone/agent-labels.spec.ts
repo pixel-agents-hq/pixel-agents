@@ -3,7 +3,13 @@ import path from 'node:path';
 import type { Page } from '@playwright/test';
 
 import { expect, test } from '../../fixtures/standalone';
-import { idlePrompt, sendHookEvent, sessionStartStartup, stop } from '../../helpers/hooks';
+import {
+  askUserQuestion,
+  idlePrompt,
+  sendHookEvent,
+  sessionStartStartup,
+  stop,
+} from '../../helpers/hooks';
 import {
   expectOverlayCount,
   expectOverlayVisible,
@@ -230,8 +236,8 @@ function speechBubbles(page: Page) {
   return page.locator('[data-testid="agent-speech-bubble"]');
 }
 
-test.describe('Standalone / an agent the idle notice finds', () => {
-  test('an agent whose finished turn is left unanswered wears no "…": the idle notice makes its label read Waiting for input and draws no speech bubble @area:standalone', async ({
+test.describe('Standalone / an agent waiting for input', () => {
+  test('a finished turn left unanswered stays Done through the idle notice; a question makes the label read Waiting for input with no speech bubble @area:standalone', async ({
     page,
     standalone,
   }) => {
@@ -254,8 +260,15 @@ test.describe('Standalone / an agent the idle notice finds', () => {
     await expect(speechBubbles(page)).toHaveCount(0, { timeout: 10_000 });
 
     // A minute on the CLI sends its idle notice, as it does after every turn
-    // left unanswered: the label says so, and no bubble comes with it.
+    // left unanswered: it says nothing new, so the agent is not Waiting for input.
     await sendHookEvent(hooks, idlePrompt(sessionId));
+    await page.waitForTimeout(SETTLE_MS);
+    await expect(
+      page.locator('[data-testid="agent-overlay"]', { hasText: 'Waiting for input' }),
+    ).toHaveCount(0);
+
+    // A question is: the label says so, and no bubble comes with it.
+    await sendHookEvent(hooks, askUserQuestion(sessionId));
     await expectOverlayVisible(page, 'Waiting for input');
     await page.waitForTimeout(SETTLE_MS);
     await expect(speechBubbles(page)).toHaveCount(0);

@@ -350,11 +350,10 @@ export class HookEventHandler {
       case 'permissionRequest':
         // Handles BOTH the PermissionRequest hook AND the Notification(permission_prompt)
         // hook -- normalizeHookEvent collapses them into one event kind.
-        return this.handlePermissionRequest(agent, agentId);
+        return this.handlePermissionRequest(normEvent, agent, agentId);
       case 'turnEnd':
-        // Handles Stop AND Notification(idle_prompt) -- both normalize to turnEnd.
-        // awaitingInput discriminates them: idle_prompt sets it (-> "Waiting for
-        // input"), Stop leaves it absent (-> "Done").
+        // Stop (-> "Done"). awaitingInput is a provider's word that the turn
+        // ended on a question (-> "Waiting for input"); Claude never sets it.
         return this.handleStop(agent, agentId, normEvent.awaitingInput === true);
       case 'subagentTurnEnd':
         // Handles TeammateIdle AND TaskCompleted -- both normalize here. The normalized
@@ -476,6 +475,10 @@ export class HookEventHandler {
     // means the newest one. Closing the newest by default left the first of two
     // parallel calls open for the rest of the turn, and a permission request
     // later in the turn marked that stale row "needs approval".
+    // An answered question: the agent is at work again.
+    if (agent.awaitingAnswer) {
+      this.agents.setAgentStatus(agentId, { active: true });
+    }
     const toolId = normEvent.toolId === 'current' ? agent.currentHookToolId : normEvent.toolId;
     if (!toolId) return;
     // Suppress tool display when lead has inline teammates (see handlePreToolUse)
@@ -626,8 +629,13 @@ export class HookEventHandler {
     });
   }
 
-  /** Handle PermissionRequest: cancel heuristic timer, show permission bubble on agent + sub-agents. */
-  private handlePermissionRequest(agent: AgentState, agentId: number): void {
+  /** Handle PermissionRequest: cancel heuristic timer, show permission bubble on
+   *  agent + sub-agents. A question (`question`) is Waiting for input instead. */
+  private handlePermissionRequest(
+    normEvent: Extract<AgentEvent, { kind: 'permissionRequest' }>,
+    agent: AgentState,
+    agentId: number,
+  ): void {
     // When lead has inline teammates, route permission to the teammates instead.
     // The hook fires on the lead's session_id but the permission is for a teammate.
     const inlineTeammates = getInlineTeammates(agentId, this.agents);
@@ -641,6 +649,15 @@ export class HookEventHandler {
     }
 
     cancelPermissionTimer(agentId, this.permissionTimers);
+    if (normEvent.question) {
+      // The agent asked the user something: Waiting for input until the
+      // answer lands (the question's toolEnd, or the next tool or turn end).
+      this.agents.setAgentStatus(agentId, { active: false, awaitingInput: true });
+      return;
+    }
+    // The same question's notification (Claude: Notification(permission_prompt),
+    // which names no tool) is not a second request.
+    if (agent.awaitingAnswer) return;
     agent.permissionSent = true;
     this.agents.broadcast({
       type: 'agentToolPermission',

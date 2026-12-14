@@ -244,3 +244,31 @@ test('GREETER_ID cannot collide with sub-agent ids', () => {
   assert.ok(subId > GREETER_ID, 'sub-agent ids count down from -1, far above the greeter');
   assert.equal(os.greeter!.isGreeter, true);
 });
+
+test('a layout change while the Intro is up keeps the greeter on floor it can stand on', () => {
+  const os = new OfficeState(floorLayout(9, 9));
+  os.spawnGreeter();
+  const ch = os.greeter!;
+  const { col, row } = targetTile(9);
+
+  // Its tile becomes a wall: it steps to the closest floor, and the camera's spot with it.
+  const walled = floorLayout(9, 9);
+  walled.tiles[row * 9 + col] = TileType.WALL;
+  os.rebuildFromLayout(walled);
+  assert.equal(Math.abs(ch.tileCol - col) + Math.abs(ch.tileRow - row), 1, 'one step away');
+  assert.deepEqual(os.greeterHome, { x: ch.x, y: ch.y });
+
+  // The grid grows on the left: it moves with the floor it stands on.
+  const before = { col: ch.tileCol, row: ch.tileRow, x: ch.x };
+  os.rebuildFromLayout(floorLayout(10, 9), { col: 1, row: 0 });
+  assert.equal(ch.tileCol, before.col + 1);
+  assert.equal(ch.tileRow, before.row);
+  assert.equal(os.greeterHome?.x, before.x + 16);
+
+  // A layout with no floor at all: it stays where it was (nowhere to step to).
+  const voidLayout = floorLayout(10, 9);
+  voidLayout.tiles.fill(TileType.VOID);
+  const at = { col: ch.tileCol, row: ch.tileRow };
+  os.rebuildFromLayout(voidLayout);
+  assert.deepEqual({ col: ch.tileCol, row: ch.tileRow }, at);
+});

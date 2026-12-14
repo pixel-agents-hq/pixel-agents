@@ -1,4 +1,4 @@
-import { wallSetOf } from './editOps.js';
+import { sameColor, wallSetOf } from './editOps.js';
 import type { ColorValue, OfficeLayout, TileType as TileTypeVal } from './types.js';
 import { TileType } from './types.js';
 
@@ -14,11 +14,6 @@ export type SectionKind = 'floor' | 'wall';
 export type SectionStyle =
   | { kind: 'floor'; tileType: TileTypeVal; color: ColorValue }
   | { kind: 'wall'; set: number; color: ColorValue };
-
-function sameColor(a: ColorValue | null | undefined, b: ColorValue | null | undefined): boolean {
-  if (!a || !b) return !a && !b;
-  return a.h === b.h && a.s === b.s && a.b === b.b && a.c === b.c && !!a.colorize === !!b.colorize;
-}
 
 /** Whether a tile is floor or wall (null for VOID or off the grid). */
 export function sectionKindAt(layout: OfficeLayout, idx: number): SectionKind | null {

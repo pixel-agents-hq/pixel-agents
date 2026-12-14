@@ -1,5 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 
+import type { SectionKind, SectionStyle } from '../../../core/src/layout/sections.js';
+import { restyleSection, sectionStyleAt } from '../../../core/src/layout/sections.js';
 import type { ColorValue } from '../components/ui/types.js';
 import {
   CARPET_DEFAULT_ACCENT_COLOR,
@@ -40,8 +42,6 @@ import {
 } from '../office/editor/editorActions.js';
 import type { EditorState } from '../office/editor/editorState.js';
 import { sectionKindOf } from '../office/editor/editorState.js';
-import type { SectionKind, SectionStyle } from '../office/editor/tileSections.js';
-import { restyleSection, sectionStyleAt } from '../office/editor/tileSections.js';
 import type { OfficeState } from '../office/engine/officeState.js';
 import { getRotatedType, getToggledType } from '../office/layout/furnitureCatalog.js';
 import type {
@@ -620,15 +620,12 @@ export function useEditorActions(
    */
   const handleDrop = useCallback(
     (uid: string, col: number, row: number, opts: { duplicate: boolean }) => {
-      const companions = editorState.dragCompanions();
-      const result = dropFurniture(getOfficeState().getLayout(), uid, col, row, {
-        ...opts,
-        with: companions,
-      });
+      const group = editorState.dragUid === uid ? editorState.dragGroup() : [uid];
+      const result = dropFurniture(getOfficeState().getLayout(), group, col, row, opts);
       if (result) {
         applyEdit(result.layout);
         editorState.setSelectionGroup(result.selected);
-      } else if (companions.length === 0) {
+      } else if (group.length === 1) {
         editorState.clearSelection();
       }
       bumpTick();

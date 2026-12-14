@@ -129,7 +129,7 @@ _Avoid_: closet, inventory, asset list
 ## First Run
 
 **Intro**:
-The first-run tour the Greeter speaks: welcome, getting Claude Code (only when it isn't installed), signing it in (only when it is installed and holds no login; the choices wait for it), choices, all set. The choices step asks for the usage bars, live updates (hooks) and the Pixel Office MCP, one box each, all off to start, not a separate dialog per ask; someone who finished the Intro before an ask existed is greeted with that ask alone. Where the Tutorial can run, the all-set step asks to start it, saying what that does. The Intro itself is scripted: no session, no tokens. The first run cannot be closed; one replayed from Settings can, at any step.
+The first-run tour the Greeter speaks: welcome, getting Claude Code (only when it isn't installed), signing it in (only when it is installed and holds no login; the choices wait for it), choices, all set. The choices step asks for live updates (hooks), the usage bars and the Pixel Office MCP, one box each (live updates ticked to start, the others off), not a separate dialog per ask. Someone who has used the office before (hooks answered, the usage bars on, or the MCP answered) is not welcomed again: the greeter says hi again and offers only what is new to them, and says goodbye wishing them well in their office. The all-set step invites a new user to Discord, reminds them once in a later Intro, and never again once they follow it. Where the Tutorial can run, the all-set step asks to start it, saying what that does. The Intro itself is scripted: no session, no tokens. The first run cannot be closed; one replayed from Settings can, at any step.
 _Avoid_: onboarding, tutorial (that's what it offers), wizard, consent modal
 
 **Greeter**:

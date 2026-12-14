@@ -57,7 +57,13 @@ export type AgentEvent =
       reason: 'idle' | 'completed';
     }
   | { kind: 'progress'; toolId: string; data: unknown }
-  | { kind: 'permissionRequest' }
+  | {
+      kind: 'permissionRequest';
+      /** The request is the agent asking the user a question (Claude's
+       *  AskUserQuestion), not a tool waiting for approval: the agent is
+       *  Waiting for input until its answer lands. */
+      question?: boolean;
+    }
   | {
       kind: 'sessionStart';
       source?: string;

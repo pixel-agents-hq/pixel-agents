@@ -15,10 +15,16 @@
  * Bitmask convention: N=1, E=2, S=4, W=8. Out-of-bounds = NOT wall.
  */
 
+import { wallSetOf } from '../../../core/src/layout/editOps.js';
 import type { ColorValue } from '../components/ui/types.js';
 import { WALL_CAP_ROWS } from '../constants.js';
 import { getColorizedSprite } from './colorize.js';
-import type { FurnitureInstance, SpriteData, TileType as TileTypeVal } from './types.js';
+import type {
+  FurnitureInstance,
+  OfficeLayout,
+  SpriteData,
+  TileType as TileTypeVal,
+} from './types.js';
 import { TILE_SIZE, TileType } from './types.js';
 
 /** Wall tile sets: each set has 16 sprites indexed by bitmask (0-15) */
@@ -90,9 +96,9 @@ export function getWallSetCount(): number {
   return wallSets.length;
 }
 
-/** The set a tile wears: its own when that set is loaded, else set 0. */
-export function wallSetAt(sets: Array<number | null> | undefined, idx: number): number {
-  const set = sets?.[idx] ?? 0;
+/** The set a tile is drawn in: its own when that set is loaded, else set 0. */
+function drawnWallSet(layout: Pick<OfficeLayout, 'wallSets'>, idx: number): number {
+  const set = wallSetOf(layout, idx);
   return set >= 0 && set < wallSets.length ? set : 0;
 }
 
@@ -162,15 +168,13 @@ function buildWallMask(
  */
 export function getWallInstances(
   tileMap: TileTypeVal[][],
-  tileColors?: Array<ColorValue | null>,
-  cols?: number,
-  tileWallSets?: Array<number | null>,
+  layout: Pick<OfficeLayout, 'cols' | 'tileColors' | 'wallSets'>,
 ): FurnitureInstance[] {
   if (wallSets.length === 0) return [];
   const tmRows = tileMap.length;
   const tmCols = tmRows > 0 ? tileMap[0].length : 0;
-  const layoutCols = cols ?? tmCols;
-  const setOf = (c: number, r: number) => wallSetAt(tileWallSets, r * layoutCols + c);
+  const { cols: layoutCols, tileColors } = layout;
+  const setOf = (c: number, r: number) => drawnWallSet(layout, r * layoutCols + c);
   const instances: FurnitureInstance[] = [];
   for (let r = 0; r < tmRows; r++) {
     for (let c = 0; c < tmCols; c++) {

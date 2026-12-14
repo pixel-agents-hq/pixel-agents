@@ -10,6 +10,15 @@ import type { ColorValue, OfficeLayout, TileType as TileTypeVal } from '../types
 import { TileType } from '../types.js';
 import { removeFurnitureAt } from './furniture.js';
 
+/** Whether two tile colours are the same (both absent counts as the same). */
+export function sameColor(
+  a: ColorValue | null | undefined,
+  b: ColorValue | null | undefined,
+): boolean {
+  if (!a || !b) return !a && !b;
+  return a.h === b.h && a.s === b.s && a.b === b.b && a.c === b.c && !!a.colorize === !!b.colorize;
+}
+
 /** Paint a single tile with pattern and color. Returns new layout (immutable). */
 export function paintTile(
   layout: OfficeLayout,
@@ -29,20 +38,12 @@ export function paintTile(
       : { ...DEFAULT_NEUTRAL_COLOR });
 
   // Check if anything actually changed
-  if (layout.tiles[idx] === tileType) {
-    const existingColor = existingColors[idx];
-    if (newColor === null && existingColor === null) return layout;
-    if (
-      newColor &&
-      existingColor &&
-      newColor.h === existingColor.h &&
-      newColor.s === existingColor.s &&
-      newColor.b === existingColor.b &&
-      newColor.c === existingColor.c &&
-      !!newColor.colorize === !!existingColor.colorize
-    )
-      return layout;
-  }
+  const existingColor = existingColors[idx];
+  if (
+    layout.tiles[idx] === tileType &&
+    (newColor === null ? existingColor === null : sameColor(newColor, existingColor))
+  )
+    return layout;
 
   const tiles = [...layout.tiles];
   tiles[idx] = tileType;
@@ -58,7 +59,7 @@ export function paintTile(
 }
 
 /** The set a wall tile wears (set 0 when the layout records none). */
-export function wallSetOf(layout: OfficeLayout, idx: number): number {
+export function wallSetOf(layout: Pick<OfficeLayout, 'wallSets'>, idx: number): number {
   return layout.wallSets?.[idx] ?? 0;
 }
 

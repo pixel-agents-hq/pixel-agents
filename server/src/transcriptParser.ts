@@ -202,7 +202,8 @@ function readUserText(
   // prompt is recorded first, and its turn is the one running now.
   if (meaning === 'toolInterrupt' && agent.promptUnanswered) return;
   // An agent already at rest has no turn to end (and no second chime to play).
-  if (agent.turnStatus !== 'active') return;
+  // An open question is mid-turn: an interrupt ends it.
+  if (agent.turnStatus !== 'active' && !agent.awaitingAnswer) return;
   cancelWaitingTimer(agentId, waitingTimers);
   cancelPermissionTimer(agentId, permissionTimers);
   endTurn(agentId, agent, agents, 'interrupted');

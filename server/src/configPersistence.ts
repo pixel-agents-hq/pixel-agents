@@ -12,6 +12,11 @@ import {
   parseCharacterOrder,
   parseDirectoryCharacters,
 } from '../../core/src/directoryCharacters.js';
+import {
+  DEFAULT_DISCORD_INVITE,
+  type DiscordInvite,
+  parseDiscordInvite,
+} from '../../core/src/discordInvite.js';
 import type {
   DirectoryCharacterOrder,
   ExternalAssetKind,
@@ -56,6 +61,8 @@ export interface AdapterSettings {
   /** Where files sent to a terminal are saved (absolute, or `~/…`). Empty =
    *  the default, our own uploads folder (terminal/fileUploads.ts). */
   uploadDirectory: string;
+  /** How often the Intro has shown the Discord invite here, and whether it was followed (core discordInvite.ts). */
+  discordInvite: DiscordInvite;
 }
 
 /** All keys in AdapterSettings. Used by adapters to map `pixel-agents.foo` → `foo`.
@@ -74,6 +81,7 @@ export const ADAPTER_SETTING_KEYS = [
   'permissionMode',
   'showHostDirectories',
   'uploadDirectory',
+  'discordInvite',
 ] as const;
 
 export type AdapterSettingKey = (typeof ADAPTER_SETTING_KEYS)[number];
@@ -178,6 +186,7 @@ const DEFAULT_ADAPTER_SETTINGS: AdapterSettings = {
   permissionMode: DEFAULT_PERMISSION_MODE,
   showHostDirectories: false,
   uploadDirectory: '',
+  discordInvite: DEFAULT_DISCORD_INVITE,
 };
 
 function getConfigFilePath(): string {
@@ -371,6 +380,7 @@ function parseAdapterSettings(raw: unknown): AdapterSettings {
       typeof obj.uploadDirectory === 'string'
         ? obj.uploadDirectory
         : DEFAULT_ADAPTER_SETTINGS.uploadDirectory,
+    discordInvite: parseDiscordInvite(obj.discordInvite),
   };
 }
 
@@ -594,6 +604,24 @@ export function updateOfficeMcpTools(change: (current: ToolSettings) => ToolSett
   const next = change(current);
   if (sameToolSettings(next, current)) return true;
   cfg.officeMcpTools = next;
+  return writeConfig(cfg);
+}
+
+// ── Area mappings ───────────────────────────────────────────
+
+/** A namespace's Area mappings (Area name → Directory names). */
+export function readAreaMappings(ns: ConfigNamespace): Record<string, string[]> {
+  return readConfig()[ns].areaMappings ?? {};
+}
+
+/** Replace a namespace's Area mappings in ONE readConfig→writeConfig cycle.
+ *  Returns whether the write landed. */
+export function writeAreaMappings(
+  ns: ConfigNamespace,
+  mappings: Record<string, string[]>,
+): boolean {
+  const cfg = readConfig();
+  cfg[ns].areaMappings = mappings;
   return writeConfig(cfg);
 }
 

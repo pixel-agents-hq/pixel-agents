@@ -196,7 +196,7 @@ describe('HookEventHandler', () => {
     expect(agent.permissionSent).toBe(true);
   });
 
-  it('Notification idle_prompt marks agent waiting', () => {
+  it('Notification idle_prompt changes nothing (it follows every finished turn)', () => {
     const agent = createTestAgent({ id: 1 });
     agents.set(1, agent);
     handler.registerAgent('sess-1', 1);
@@ -207,13 +207,38 @@ describe('HookEventHandler', () => {
       notification_type: 'idle_prompt',
     });
 
-    expect(agent.isWaiting).toBe(true);
-    const msg = mockWebview.messages.find(
+    expect(mockWebview.messages.some((m) => m.type === 'agentStatus')).toBe(false);
+  });
+
+  it('a question is Waiting for input, not a permission request, until its answer', () => {
+    const agent = createTestAgent({ id: 1 });
+    agents.set(1, agent);
+    handler.registerAgent('sess-1', 1);
+    const send = (event: { hook_event_name: string; [key: string]: unknown }) =>
+      handler.handleEvent('claude', { session_id: 'sess-1', ...event });
+
+    send({
+      hook_event_name: 'PreToolUse',
+      tool_name: 'AskUserQuestion',
+      tool_input: {},
+      tool_use_id: 'toolu_Q',
+    });
+    send({ hook_event_name: 'PermissionRequest', tool_name: 'AskUserQuestion', tool_input: {} });
+    // Its notification names no tool: the same question, not a second request.
+    send({ hook_event_name: 'Notification', notification_type: 'permission_prompt' });
+
+    expect(agent.turnStatus).toBe('waiting for input');
+    expect(agent.permissionSent).toBe(false);
+    expect(mockWebview.messages.some((m) => m.type === 'agentToolPermission')).toBe(false);
+    const waiting = mockWebview.messages.filter(
       (m) => m.type === 'agentStatus' && m.status === 'waiting',
     );
-    expect(msg).toBeTruthy();
-    // idle_prompt = waiting on the user -> awaitingInput true ("Waiting for input")
-    expect(msg?.awaitingInput).toBe(true);
+    expect(waiting).toHaveLength(1);
+    expect(waiting[0].awaitingInput).toBe(true);
+
+    send({ hook_event_name: 'PostToolUse', tool_use_id: 'toolu_Q' });
+    expect(agent.turnStatus).toBe('active');
+    expect(agent.awaitingAnswer).toBe(false);
   });
 
   // ── Stop ────────────────────────────────────────────────────

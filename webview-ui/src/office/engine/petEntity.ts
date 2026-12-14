@@ -1,3 +1,4 @@
+import { findPath, isWalkable } from '../../../../core/src/layout/tileMap.js';
 import {
   PET_FOLLOW_CHANCE,
   PET_FOLLOW_DURATION_MAX_SEC,
@@ -12,7 +13,6 @@ import {
   PET_WANDER_PAUSE_MAX_SEC,
   PET_WANDER_PAUSE_MIN_SEC,
 } from '../../constants.js';
-import { findPath, isWalkable } from '../layout/tileMap.js';
 import type { PetSpriteFrames } from '../sprites/petSpriteData.js';
 import type { Character, Pet, SpriteData, TileType as TileTypeVal } from '../types.js';
 import { Direction, PetState, TILE_SIZE } from '../types.js';

@@ -160,6 +160,7 @@ export class AgentStateStore {
     const agent = this.agents.get(id);
     if (agent) {
       agent.turnStatus = status;
+      agent.awaitingAnswer = status === 'waiting for input';
       agent.isWaiting = !report.active;
       agent.turnActive = report.active;
     }

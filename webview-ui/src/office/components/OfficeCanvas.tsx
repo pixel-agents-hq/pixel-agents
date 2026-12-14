@@ -181,15 +181,17 @@ export function OfficeCanvas({
         // overlay feeds via greeterCameraTarget. An explicit follow (clicking an
         // agent) outranks the greeter target; a manual pan cancels both. A
         // clicked piece of interactive furniture is centred on the same way.
-        const followCh =
-          officeState.cameraFollowId !== null
-            ? officeState.characters.get(officeState.cameraFollowId)
-            : undefined;
-        const followPiece =
-          officeState.cameraPieceUid !== null
-            ? officeState.pieces.center(officeState.cameraPieceUid)
-            : null;
-        const cameraFocus = followCh ?? followPiece ?? officeState.greeterCameraTarget;
+        const target = officeState.cameraTarget;
+        let followed: { x: number; y: number } | null | undefined;
+        switch (target?.kind) {
+          case 'agent':
+            followed = officeState.characters.get(target.id);
+            break;
+          case 'piece':
+            followed = officeState.pieces.center(target.uid);
+            break;
+        }
+        const cameraFocus = followed ?? officeState.greeterCameraTarget;
         if (cameraFocus) {
           const layout = officeState.getLayout();
           const mapW = layout.cols * TILE_SIZE * zoom;
@@ -698,7 +700,7 @@ export function OfficeCanvas({
       const pos = screenToWorld(clientX, clientY);
       if (!pos) return;
       // Whatever this tap lands on, the camera lets go of the piece it was on.
-      officeState.cameraPieceUid = null;
+      if (officeState.cameraPieceUid !== null) officeState.clearCameraTarget();
 
       // The Intro's greeter answers no click (and hides what stands behind it).
       if (officeState.greeterAt(pos.worldX, pos.worldY)) return;
@@ -719,7 +721,7 @@ export function OfficeCanvas({
           return false;
         }
         officeState.selectedAgentId = null;
-        officeState.cameraFollowId = null;
+        officeState.clearCameraTarget();
         return true;
       };
 
@@ -766,17 +768,17 @@ export function OfficeCanvas({
             onClick(hitId);
           } else {
             officeState.selectedAgentId = hitId;
-            officeState.cameraFollowId = hitId;
+            officeState.followAgent(hitId);
           }
           return;
         }
         // Toggle selection: click same agent deselects, different agent selects
         if (officeState.selectedAgentId === hitId) {
           officeState.selectedAgentId = null;
-          officeState.cameraFollowId = null;
+          officeState.clearCameraTarget();
         } else {
           officeState.selectedAgentId = hitId;
-          officeState.cameraFollowId = hitId;
+          officeState.followAgent(hitId);
         }
         onClick(hitId); // still focus terminal
         return;
@@ -801,7 +803,7 @@ export function OfficeCanvas({
         if (seatId !== null && seatSelected(seatId)) return;
         // Clicked empty space — deselect
         officeState.selectedAgentId = null;
-        officeState.cameraFollowId = null;
+        officeState.clearCameraTarget();
       }
     },
     [

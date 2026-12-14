@@ -9,7 +9,6 @@ import { PixelIcon } from '../components/ui/PixelIcon.js';
 import type { PixelIconName } from '../components/ui/pixelIcons.js';
 import { Count, WorktreeChoices } from '../components/WorktreeDecisionDialog.js';
 import { MUGSHOT_CROP_SIDE_PX, WORKTREE_ROW_BUTTON_PX } from '../constants.js';
-import type { WorktreeDecisionError } from '../hooks/useExtensionMessages.js';
 import { transport } from '../transport/index.js';
 import {
   count,
@@ -20,6 +19,7 @@ import {
   worktreeActions,
   worktreeStateLabel,
 } from '../worktrees/worktreeList.js';
+import type { WorktreeDecisionError } from '../worktrees/worktreesStore.js';
 
 /** What the conversation list needs to show each Directory's Worktrees. */
 export interface WorktreesListing {

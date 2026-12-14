@@ -140,7 +140,7 @@ test.describe('Standalone / terminal', () => {
     const adoptedId = (await readAgentOverlayIds(page)).find((id) => id !== launchedId)!;
 
     // Off by default: nobody is a ghost.
-    expect(await getSettingChecked(page, 'Display Headless as Ghosts')).toBe(false);
+    expect(await getSettingChecked(page, 'general', 'Display Headless as Ghosts')).toBe(false);
     await expectGhostedAgents(page, []);
 
     await setSettings(page, { ghostHeadlessAgents: true });
@@ -150,7 +150,7 @@ test.describe('Standalone / terminal', () => {
     await page.reload();
     await expectOverlayCount(page, 2);
     await expectGhostedAgents(page, [adoptedId]);
-    expect(await getSettingChecked(page, 'Display Headless as Ghosts')).toBe(true);
+    expect(await getSettingChecked(page, 'general', 'Display Headless as Ghosts')).toBe(true);
   });
 
   test('every tab takes mouse input, and a narrow window keeps the cards and close reachable @area:standalone', async ({

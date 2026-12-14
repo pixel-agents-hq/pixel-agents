@@ -107,12 +107,12 @@ test.describe('Standalone / hooks', () => {
 
     await sendHookEvent(standalone.hookServerConfig, {
       session_id: sessionId,
-      hook_event_name: 'Notification',
-      notification_type: 'idle_prompt',
+      hook_event_name: 'PermissionRequest',
+      tool_name: 'AskUserQuestion',
     });
     await expectOverlayVisible(page, 'Waiting for input');
+    // A question is not a turn end: the agent is Waiting for input.
     const notificationMessages = await standalone.drainMessages();
-    expect(notificationMessages.some((message) => message.type === 'agentToolsClear')).toBe(true);
     expect(
       notificationMessages.some(
         (message) => message.type === 'agentStatus' && message.status === 'waiting',
@@ -304,7 +304,9 @@ test.describe('Standalone / hooks consent', () => {
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible({ timeout: 30_000 });
     await advanceIntroToChoices(dialog);
-    // Everything off: it warns first.
+    await readIntro(dialog);
+    // Live updates starts ticked; everything off: it warns first.
+    await introChoice(dialog, 'hooks').click();
     await dialog.getByRole('button', { name: 'Continue', exact: true }).click();
     await expect(dialog.getByTestId('intro-choices-warning')).toBeVisible();
     await dialog.getByRole('button', { name: 'Continue Anyway' }).click();
@@ -441,6 +443,37 @@ test.describe('Standalone / Pixel Office MCP consent', () => {
   });
 });
 
+test.describe('Standalone / a returning user with the usage bars on', () => {
+  // Nothing answered yet: the hooks are asked about (a signed-in mock CLI).
+  test.use({ standaloneOptions: { seedHooksConsent: false, mockClaude: true } });
+
+  test('is greeted again, not welcomed, and offered only what is not on @area:standalone', async ({
+    page,
+    standalone,
+  }) => {
+    // An earlier version left the usage bars on (the status line bridge in
+    // ~/.claude/settings.json) and the hooks unanswered. The ask is decided as
+    // the office opens, so the page is opened again once that is so.
+    await expect(page.getByRole('dialog')).toBeVisible({ timeout: 30_000 });
+    const script = path.join(standalone.tmpHome, '.pixel-agents', 'hooks', 'claude-statusline.js');
+    fs.mkdirSync(path.join(standalone.tmpHome, '.claude'), { recursive: true });
+    fs.writeFileSync(
+      path.join(standalone.tmpHome, '.claude', 'settings.json'),
+      JSON.stringify({ statusLine: { type: 'command', command: `node "${script}"` } }),
+    );
+    await page.reload();
+
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible({ timeout: 30_000 });
+    expect(await readIntro(dialog)).toContain("Hi again! We've added some new features");
+    await expect(dialog).not.toContainText('Welcome to Pixel Agents!');
+    await expect(introChoice(dialog, 'hooks')).toBeVisible();
+    await expect(introChoice(dialog, 'mcp')).toBeVisible();
+    await expect(introChoice(dialog, 'usage')).toHaveCount(0);
+    await finishIntro(dialog);
+  });
+});
+
 test.describe('Standalone / Pixel Office MCP step alone', () => {
   // Hooks answered long ago (the Intro done), the MCP never asked.
   test.use({ standaloneOptions: { seedConfig: { officeMcpConsent: undefined } } });
@@ -451,6 +484,8 @@ test.describe('Standalone / Pixel Office MCP step alone', () => {
   }) => {
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible({ timeout: 30_000 });
+    // Greeted again, not welcomed: what is new, then the boxes.
+    expect(await readIntro(dialog)).toContain("Hi again! We've added some new features");
     await expect(introChoice(dialog, 'mcp')).toBeVisible();
     await expect(dialog).not.toContainText('Welcome to Pixel Agents!');
     await expect(dialog).not.toContainText('settings.json');

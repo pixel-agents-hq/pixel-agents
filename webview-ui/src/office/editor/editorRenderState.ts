@@ -1,13 +1,13 @@
+import { sectionKindAt } from '../../../../core/src/layout/sections.js';
 import { GHOST_BORDER_NO_HOVER_TILE } from '../../constants.js';
 import { getColorizedSprite } from '../colorize.js';
-import type { EditorRenderState, GhostSprite } from '../engine/renderer.js';
+import type { EditorRenderState, GhostSprite } from '../engine/editorOverlay.js';
 import { getCatalogEntry, isRotatable } from '../layout/furnitureCatalog.js';
 import type { OfficeLayout, PlacedFurniture, SpriteData } from '../types.js';
 import { EditTool } from '../types.js';
 import { canPlaceFurniture, getWallPlacementRow, planFurnitureMove } from './editorActions.js';
 import type { EditorState } from './editorState.js';
 import { sectionKindOf } from './editorState.js';
-import { sectionKindAt } from './tileSections.js';
 
 /** A block of tiles: a footprint, or a box round several. */
 type TileRect = { col: number; row: number; w: number; h: number };
@@ -132,10 +132,10 @@ export function buildEditorRenderState(
   if (editorState.isDragMoving && editorState.dragUid && hovering) {
     const plan = planFurnitureMove(
       layout,
-      editorState.dragUid,
+      editorState.dragGroup(),
       editorState.ghostCol - editorState.dragOffsetCol,
       editorState.ghostRow - editorState.dragOffsetRow,
-      { duplicate: editorState.dragDuplicate, with: editorState.dragCompanions() },
+      { duplicate: editorState.dragDuplicate },
     );
     // A group whose anchor lands left of the map isn't previewed at all.
     if (plan && plan.items[0].col >= 0) {

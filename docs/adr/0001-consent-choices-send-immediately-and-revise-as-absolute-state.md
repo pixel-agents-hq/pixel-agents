@@ -15,6 +15,13 @@ written unless the user ticks it. `notNow` is still a valid answer on the wire (
 revision rules below still hold for it), but the Intro no longer offers it; the close x
 is the way to answer nothing.
 
+**Amended (2026-12-08, Live updates ticked):** on a first run the Live updates box now
+starts ticked, the leftmost card, at Pablo's request: Continue installs the hooks unless the
+user unticks it. The card, its line and its "Read more" are on screen before Continue, and
+the answer stays revisable (Back, then Settings), so an install is still a choice made on
+that screen, not a silent write. The usage bars and the Pixel Office MCP still start off, and
+a replay (Settings → Replay the Intro) still starts from what is on.
+
 Everything below is keyed by `HookProvider.id`. Consent is per-human per-provider
 (`hooksConsent` / `hooksEnabled` maps at the top level of `config.json`), every
 consent-bearing wire message carries a `providerId` the client only ever echoes, and
@@ -42,12 +49,12 @@ a TRI-STATE (`'granted' | 'declined'`, absent = unanswered) rather than a boolea
 
 `consentActionFor(choice, { installed, consent })`, in `server/src/providers/hook/`:
 
-| choice | nothing left | grant (installed or not) | decline |
-| --- | --- | --- | --- |
-| `install` | `install` | `install` | `install` |
-| `never` | `persistOff` | `disable` if installed, else `persistOff` | `persistOff` |
-| `notNow` | `none` | `revert` | `revertDecline` |
-| anything else | `none` | `none` | `none` |
+| choice        | nothing left | grant (installed or not)                  | decline         |
+| ------------- | ------------ | ----------------------------------------- | --------------- |
+| `install`     | `install`    | `install`                                 | `install`       |
+| `never`       | `persistOff` | `disable` if installed, else `persistOff` | `persistOff`    |
+| `notNow`      | `none`       | `revert`                                  | `revertDecline` |
+| anything else | `none`       | `none`                                    | `none`          |
 
 - `install` grants and installs through the same path as the Settings toggle. A grant
   REPLACING a decline also deletes that decline's hooks-off remnant in the same write:

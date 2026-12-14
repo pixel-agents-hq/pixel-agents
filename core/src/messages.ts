@@ -124,6 +124,7 @@ export type ClientMessage =
   | SaveAreaMappings
   | SaveCardOrder
   | SetShowAreas
+  | SetDiscordInvite
   | SetPermissionMode
   | SetShowHostDirectories
   | SetUploadDirectory
@@ -536,6 +537,7 @@ export interface SettingsLoaded {
   permissionMode: PermissionMode;
   offeredPermissionModes: PermissionMode[];
   showHostDirectories: boolean;
+  discordInvite: DiscordInvite;
   uploadDirectory?: string;
 }
 
@@ -574,6 +576,11 @@ export type AgentLabelOpacity = 50 | 75 | 100;
 
 export type PermissionMode = 'ask' | 'auto' | 'skip';
 
+export interface DiscordInvite {
+  shown: number;
+  joined: boolean;
+}
+
 export interface SoundUpdated {
   type: 'soundUpdated';
   soundEnabled: boolean;
@@ -604,6 +611,7 @@ export interface HooksConsentRequest {
   headline: string;
   summary: string;
   cliInstalled: boolean;
+  returning?: boolean;
   disclosure: string;
 }
 
@@ -1200,6 +1208,11 @@ export interface SaveCardOrder {
 export interface SetShowAreas {
   type: 'setShowAreas';
   enabled: boolean;
+}
+
+export interface SetDiscordInvite {
+  type: 'setDiscordInvite';
+  invite: DiscordInvite;
 }
 
 export interface SetPermissionMode {

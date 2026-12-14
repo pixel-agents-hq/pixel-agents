@@ -639,57 +639,6 @@ export type SettingsCategoryId =
   | 'help'
   | 'about';
 
-/** The category each setting's row lives in, by the row's name. */
-export const SETTING_CATEGORY: Readonly<Record<string, SettingsCategoryId>> = {
-  'Sound Notifications': 'sound',
-  'Chime Volume': 'sound',
-  'Turn Done': 'sound',
-  // 'Waiting for Input' names both a sound moment's switch (Sound) and an
-  // agent label status's (Agents → Labels): listed once, under Labels; specs
-  // reach the sound moments' switches on the Sound page itself.
-  'Permission Request': 'sound',
-  'Music Player': 'sound',
-  'Show Areas': 'general',
-  'Watch All Sessions': 'general',
-  'Display Headless as Ghosts': 'general',
-  [PERMISSION_MODE_LABEL]: 'agents',
-  [SHOW_START_DIRECTORY_LABEL]: 'general',
-  'Show Workspace Folders': 'general',
-  'Save Sent Files To': 'agents',
-  'Agent Is Working': 'agent-labels',
-  'Waiting for Permission': 'agent-labels',
-  'Waiting for Input': 'agent-labels',
-  'Turn Is Done': 'agent-labels',
-  [PERMISSION_BUBBLE_LABEL]: 'agent-labels',
-  'Resting Parts': 'agent-labels',
-  'Hovered Parts': 'agent-labels',
-  'Label Size': 'agent-labels',
-  'Resting Opacity': 'agent-labels',
-  'Reset Agent Labels': 'agent-labels',
-  'Instant Detection (Hooks)': 'claude-code',
-  'Usage Bars': 'claude-code',
-  'Pixel Office MCP': 'pixel-office-mcp',
-  'Set all': 'pixel-office-mcp',
-  Layout: 'pixel-office-mcp',
-  Characters: 'pixel-office-mcp',
-  Agents: 'pixel-office-mcp',
-  Directories: 'pixel-office-mcp',
-  'PC shells': 'pixel-office-mcp',
-  Help: 'pixel-office-mcp',
-  'Link Asset': 'external-assets',
-  'Import Asset': 'external-assets',
-  'Replay the Intro': 'help',
-  'Replay the Tutorial': 'help',
-  'Open Sessions Folder': 'help',
-  'Debug View': 'help',
-};
-
-function categoryOf(name: string): SettingsCategoryId {
-  const category = SETTING_CATEGORY[name];
-  if (!category) throw new Error(`No Settings category is known for "${name}" (SETTING_CATEGORY)`);
-  return category;
-}
-
 /** The Settings window (open or not). */
 export function settingsWindow(surface: WebviewSurface): Locator {
   return surface.getByTestId('settings-window');
@@ -842,9 +791,13 @@ export async function openSettingsCategory(
   return page;
 }
 
-/** Open Settings on the page that holds the row named `name`; returns that row. */
-export async function openSettingsRow(surface: WebviewSurface, name: string): Promise<Locator> {
-  const page = await openSettings(surface, categoryOf(name));
+/** Open Settings on `category`'s page and return its row named `name`. */
+export async function openSettingsRow(
+  surface: WebviewSurface,
+  category: SettingsCategoryId,
+  name: string,
+): Promise<Locator> {
+  const page = await openSettings(surface, category);
   const row = settingsRow(page, name);
   await expect(row).toBeVisible({ timeout: WEBVIEW_TIMEOUT_MS });
   return row;
@@ -861,9 +814,9 @@ export async function closeSettings(surface: WebviewSurface): Promise<void> {
 
 async function setSwitch(
   window: Locator,
+  category: SettingsCategoryId,
   name: string,
   on: boolean,
-  category: SettingsCategoryId = categoryOf(name),
 ): Promise<void> {
   const page = await openSettingsCategory(window, category);
   const toggle = settingsSwitch(page, name);
@@ -876,10 +829,11 @@ async function setSwitch(
  *  button, `aria-pressed` its state). */
 async function setParts(
   window: Locator,
+  category: SettingsCategoryId,
   name: string,
   parts: readonly LabelPartName[],
 ): Promise<void> {
-  const page = await openSettingsCategory(window, categoryOf(name));
+  const page = await openSettingsCategory(window, category);
   const group = page.getByRole('group', { name, exact: true });
   await expect(group).toBeVisible({ timeout: WEBVIEW_TIMEOUT_MS });
   for (const part of LABEL_PART_NAMES) {
@@ -890,16 +844,25 @@ async function setParts(
 }
 
 /** Choose `option` in the choice row named `name`. */
-async function setChoice(window: Locator, name: string, option: string): Promise<void> {
-  const page = await openSettingsCategory(window, categoryOf(name));
+async function setChoice(
+  window: Locator,
+  category: SettingsCategoryId,
+  name: string,
+  option: string,
+): Promise<void> {
+  const page = await openSettingsCategory(window, category);
   const choice = settingsRow(page, name).getByRole('radio', { name: option, exact: true });
   await expect(choice).toBeVisible({ timeout: WEBVIEW_TIMEOUT_MS });
   if ((await choice.getAttribute('aria-checked')) !== 'true') await choice.click();
 }
 
 /** The option a Settings choice row has lit, by its label, without changing it. */
-export async function getSettingChoice(frame: WebviewSurface, name: string): Promise<string> {
-  const row = await openSettingsRow(frame, name);
+export async function getSettingChoice(
+  frame: WebviewSurface,
+  category: SettingsCategoryId,
+  name: string,
+): Promise<string> {
+  const row = await openSettingsRow(frame, category, name);
   const lit = row.getByRole('radio', { checked: true });
   await expect(lit).toHaveCount(1, { timeout: WEBVIEW_TIMEOUT_MS });
   const label = (await lit.textContent())?.trim() ?? '';
@@ -911,8 +874,12 @@ export async function getSettingChoice(frame: WebviewSurface, name: string): Pro
  * Read the state of a Settings switch without changing it.
  * Used by the settings-persistence test to assert state survives a panel reload.
  */
-export async function getSettingChecked(frame: WebviewSurface, label: string): Promise<boolean> {
-  const row = await openSettingsRow(frame, label);
+export async function getSettingChecked(
+  frame: WebviewSurface,
+  category: SettingsCategoryId,
+  label: string,
+): Promise<boolean> {
+  const row = await openSettingsRow(frame, category, label);
   const checked = await isSwitchOn(settingsSwitch(row, label));
   await closeSettings(frame);
   return checked;
@@ -922,44 +889,50 @@ export async function setSettings(frame: WebviewSurface, settings: WebviewSettin
   const window = await openSettings(frame);
 
   if (settings.watchAllSessions !== undefined) {
-    await setSwitch(window, 'Watch All Sessions', settings.watchAllSessions);
+    await setSwitch(window, 'general', 'Watch All Sessions', settings.watchAllSessions);
   }
   if (settings.hooksEnabled !== undefined) {
-    await setSwitch(window, 'Instant Detection (Hooks)', settings.hooksEnabled);
+    await setSwitch(window, 'claude-code', 'Instant Detection (Hooks)', settings.hooksEnabled);
   }
   if (settings.labelsAtRest !== undefined) {
     const shown = settings.labelsAtRest;
     for (const row of LABEL_STATUS_ROWS) {
       await setSwitch(
         window,
+        'agent-labels',
         LABEL_STATUS_ROW_NAME[row],
         shown === true || (shown !== false && shown.includes(row)),
-        'agent-labels',
       );
     }
   }
   if (settings.labelParts?.resting) {
-    await setParts(window, 'Resting Parts', settings.labelParts.resting);
+    await setParts(window, 'agent-labels', 'Resting Parts', settings.labelParts.resting);
   }
   if (settings.labelParts?.hovered) {
-    await setParts(window, 'Hovered Parts', settings.labelParts.hovered);
+    await setParts(window, 'agent-labels', 'Hovered Parts', settings.labelParts.hovered);
   }
-  if (settings.labelSize) await setChoice(window, 'Label Size', settings.labelSize);
-  if (settings.restingOpacity) await setChoice(window, 'Resting Opacity', settings.restingOpacity);
+  if (settings.labelSize) await setChoice(window, 'agent-labels', 'Label Size', settings.labelSize);
+  if (settings.restingOpacity)
+    await setChoice(window, 'agent-labels', 'Resting Opacity', settings.restingOpacity);
   if (settings.permissionBubble !== undefined) {
-    await setSwitch(window, PERMISSION_BUBBLE_LABEL, settings.permissionBubble);
+    await setSwitch(window, 'agent-labels', PERMISSION_BUBBLE_LABEL, settings.permissionBubble);
   }
   if (settings.ghostHeadlessAgents !== undefined) {
-    await setSwitch(window, 'Display Headless as Ghosts', settings.ghostHeadlessAgents);
+    await setSwitch(window, 'general', 'Display Headless as Ghosts', settings.ghostHeadlessAgents);
   }
   if (settings.debugView !== undefined) {
-    await setSwitch(window, 'Debug View', settings.debugView);
+    await setSwitch(window, 'help', 'Debug View', settings.debugView);
   }
   if (settings.permissionMode !== undefined) {
-    await setChoice(window, PERMISSION_MODE_LABEL, PERMISSION_MODE_OPTION[settings.permissionMode]);
+    await setChoice(
+      window,
+      'agents',
+      PERMISSION_MODE_LABEL,
+      PERMISSION_MODE_OPTION[settings.permissionMode],
+    );
   }
   if (settings.showStartDirectory !== undefined) {
-    await setSwitch(window, SHOW_START_DIRECTORY_LABEL, settings.showStartDirectory);
+    await setSwitch(window, 'general', SHOW_START_DIRECTORY_LABEL, settings.showStartDirectory);
   }
 
   await closeSettings(frame);

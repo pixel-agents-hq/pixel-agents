@@ -357,7 +357,7 @@ test.describe('Standalone / host Directory setting', () => {
     const directoryName = path.basename(standalone.workspaceDir);
 
     // Off by default: the drawer has only the + Directory row.
-    expect(await getSettingChecked(page, SHOW_START_DIRECTORY_LABEL)).toBe(false);
+    expect(await getSettingChecked(page, 'general', SHOW_START_DIRECTORY_LABEL)).toBe(false);
     let drawer = await openLaunchDrawer(page);
     await expect(drawer.getByRole('button', { name: '+ Directory', exact: true })).toBeVisible();
     await expect(drawer.getByRole('button', { name: directoryName, exact: true })).toHaveCount(0);
@@ -390,9 +390,9 @@ test.describe('Standalone / permission mode', () => {
   }) => {
     // Auto by default, the three modes offered, and nothing in the launch flow
     // offers a mode any more — the hover gesture belongs to the Directory drawer.
-    expect(await getSettingChoice(page, PERMISSION_MODE_LABEL)).toBe('Auto');
+    expect(await getSettingChoice(page, 'agents', PERMISSION_MODE_LABEL)).toBe('Auto');
     await expect(page.getByText('Skip permissions mode')).toHaveCount(0);
-    const row = await openSettingsRow(page, PERMISSION_MODE_LABEL);
+    const row = await openSettingsRow(page, 'agents', PERMISSION_MODE_LABEL);
     await expect(row.getByRole('radio')).toHaveText(['Ask', 'Auto', 'Skip']);
     await closeSettings(page);
 
@@ -422,7 +422,7 @@ test.describe('Standalone / permission mode', () => {
     await expect(page.getByRole('button', { name: 'Settings', exact: true })).toBeVisible({
       timeout: 30_000,
     });
-    expect(await getSettingChoice(page, PERMISSION_MODE_LABEL)).toBe('Skip');
+    expect(await getSettingChoice(page, 'agents', PERMISSION_MODE_LABEL)).toBe('Skip');
   });
 
   test('choosing a permission mode in one office shows it in another already open @area:standalone', async ({
@@ -436,13 +436,13 @@ test.describe('Standalone / permission mode', () => {
     await expect(other.getByRole('button', { name: 'Settings', exact: true })).toBeVisible({
       timeout: 30_000,
     });
-    expect(await getSettingChoice(other, PERMISSION_MODE_LABEL)).toBe('Auto');
+    expect(await getSettingChoice(other, 'agents', PERMISSION_MODE_LABEL)).toBe('Auto');
 
     await setSettings(page, { permissionMode: 'ask' });
 
     // No reload: the change has to reach the open office by itself.
     await expect
-      .poll(() => getSettingChoice(other, PERMISSION_MODE_LABEL), { timeout: 10_000 })
+      .poll(() => getSettingChoice(other, 'agents', PERMISSION_MODE_LABEL), { timeout: 10_000 })
       .toBe('Ask');
     await other.close();
   });

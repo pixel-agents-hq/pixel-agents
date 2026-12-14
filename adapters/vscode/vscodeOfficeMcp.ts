@@ -20,7 +20,7 @@
 import type { CatalogSource } from '../../core/src/layout/index.js';
 import type { TerminalHandle } from '../../core/src/terminalAdapter.js';
 import type { AgentStateStore } from '../../server/src/agentStateStore.js';
-import { readConfig, writeConfig } from '../../server/src/configPersistence.js';
+import { writeAreaMappings } from '../../server/src/configPersistence.js';
 import { writeLayoutToFile } from '../../server/src/layoutPersistence.js';
 import { composeOfficeMcp, type OfficeMcpFeature } from '../../server/src/mcp/composeOfficeMcp.js';
 import { turnGuard } from '../../server/src/mcp/messaging.js';
@@ -73,9 +73,7 @@ export function createVscodeOfficeMcp(deps: VscodeOfficeMcpDeps): OfficeMcpFeatu
       },
       seats: () => store.getAdapter()?.loadSeats() ?? {},
       writeAreaMappings: (mappings) => {
-        const cfg = readConfig();
-        cfg.vscode.areaMappings = mappings;
-        writeConfig(cfg);
+        writeAreaMappings('vscode', mappings);
       },
       characterRefsChanged: () => deps.characterRefsChanged(),
     },
