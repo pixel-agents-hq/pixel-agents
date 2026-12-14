@@ -15,6 +15,8 @@ declare global {
         waitingAwaitingInput?: boolean;
         isHeadless?: boolean;
         isGreeter?: boolean;
+        /** Not drawn yet: waiting for the agent that launched it to arrive. */
+        spawnHeld?: boolean;
         /** The character profile it wears, and which copy of it (0 = the first). */
         palette: number;
         repeat: number;
@@ -164,6 +166,7 @@ export function installTestHooks(officeStateRef: { current: OfficeState | null }
       waitingAwaitingInput: ch.waitingAwaitingInput,
       isHeadless: ch.isHeadless,
       isGreeter: ch.isGreeter,
+      spawnHeld: ch.spawnHeld,
       palette: ch.palette,
       repeat: ch.repeat,
       col: ch.tileCol,

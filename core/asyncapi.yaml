@@ -292,6 +292,26 @@ components:
             The Nickname the agent was launched with (Pixel Office MCP
             launch_agent): shown after its Directory on its card and label.
             Only a label: it never makes the agent a Teammate.
+        launchedBy:
+          $ref: '#/components/schemas/AgentLauncher'
+
+    AgentLauncher:
+      description: >-
+        The agent that launched another through the Pixel Office MCP
+        (launch_agent), and its gist of the first message it gave it
+        (`gist`, at most 80 characters). An office
+        showing the launcher walks it to the new agent's seat; the new
+        character appears as it arrives and the first message shows as a
+        Message. Only on the launch's own agentCreated: never in the connect
+        snapshot.
+      type: object
+      additionalProperties: false
+      required: [id]
+      properties:
+        id:
+          type: integer
+        gist:
+          type: string
 
     AgentClosed:
       description: An agent has been removed from the office.
@@ -607,13 +627,16 @@ components:
 
     AgentMessageShow:
       description: |
-        Agent `fromId` messaged the agents `toIds` (delivered, in order)
-        through the Pixel Office MCP, saying `gist` (one line, at most 80
-        characters). Each office shows it: the sender's character walks to
-        a tile beside each recipient's character in turn, faces it with the
-        gist in its speech bubble, then goes back to its desk. Only offices
-        open at the time show it — it is not part of the connect snapshot —
-        and delivery never waits for it.
+        Agent `fromId` messaged the agents `toIds` (in order): through the
+        Pixel Office MCP (delivered), or with its CLI's own session messaging
+        (seen in its transcript). `gist` is one line of at most 80 characters
+        (an MCP Message's own; a native one's summary, else the start of its
+        text), and is all the office shows of it. Each office shows it: the sender's character walks to a
+        tile beside each recipient's character in turn and faces it, then
+        goes back to its desk, while a dialog at the office's foot shows the
+        sender, the recipients and the gist. Only offices open at the time
+        show it — it is not part of the connect snapshot — and delivery never
+        waits for it.
       type: object
       additionalProperties: false
       required: [type, fromId, toIds, gist]

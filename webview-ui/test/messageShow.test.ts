@@ -1,8 +1,8 @@
 /**
  * The Message show in the office: `agentMessageShow` applied to OfficeState,
  * as every open office applies it — the sender's character walks to a tile
- * beside each recipient's character in turn, faces it with the gist in its
- * speech bubble while it stands there, then goes back to its desk. What wins
+ * beside each recipient's character in turn, faces it holding the gist
+ * (`gistOf`) while it stands there, then goes back to its desk. What wins
  * against a server Visit, a recipient that leaves, and reduced motion.
  *
  * Run with: npm test
@@ -249,4 +249,54 @@ test('a show with no one it can reach leaves a character on no visit where it wa
   assert.equal(os.visits.gistOf(1), 'Anyone?');
   run(os, 0.5);
   assert.deepEqual(at(os, 1), { col: 4, row: 5 });
+});
+
+test('the dialog opens as the sender reaches its recipient, and the sender stays while it shows', () => {
+  const os = office();
+  let opened = 0;
+  let showing = true;
+  os.visits.showMessage(1, [2], 'Review the parser, please', {
+    walk: true,
+    onArrive: () => opened++,
+    holdWhile: () => showing,
+  });
+
+  // Not on standing up: on arrival, once.
+  run(os, FRAME * 3);
+  assert.equal(opened, 0);
+  runUntil(os, () => standingBy(os, 1, 2), 'standing by agent 2');
+  assert.equal(opened, 1);
+
+  // Past its linger it stays while the dialog shows, and leaves once it closes.
+  run(os, LINGER_SEC + 2);
+  assert.ok(standingBy(os, 1, 2), 'held while the dialog shows');
+  assert.equal(opened, 1);
+  showing = false;
+  runUntil(os, () => os.visits.stopOf(1) === null, 'the show to end');
+});
+
+test('without a walk the dialog opens at once', () => {
+  const os = office();
+  let opened = 0;
+  os.visits.showMessage(1, [2], 'Quietly', { walk: false, onArrive: () => opened++ });
+  assert.equal(opened, 1);
+});
+
+test('an agent launched by another stays unseen until released, and one removed meanwhile just goes', () => {
+  const os = office();
+  os.addAgent(4, undefined, undefined, undefined, false);
+  os.holdSpawn(4);
+  run(os, 2);
+  const held = os.characters.get(4)!;
+  assert.equal(held.spawnHeld, true);
+  assert.equal(held.matrixEffect, 'spawn', 'its spawn effect waits at its start');
+  assert.equal(os.getCharacterAt(held.x, held.y - 4), null, 'nothing to click');
+
+  os.releaseSpawn(4);
+  runUntil(os, () => os.characters.get(4)!.matrixEffect === null, 'the spawn to play');
+
+  os.addAgent(5, undefined, undefined, undefined, false);
+  os.holdSpawn(5);
+  os.removeAgent(5);
+  assert.equal(os.characters.has(5), false);
 });

@@ -38,7 +38,7 @@ import { createLayoutEdits } from './layoutEdits.js';
 import { createLayoutOps, officeAssets } from './layoutOps.js';
 import { createLayoutPictures } from './layoutPictures.js';
 import { createClosing, createLaunching } from './lifecycle.js';
-import { createMessaging, type DeliveryGuard } from './messaging.js';
+import { createMessaging, type DeliveryGuard, sessionRoutes } from './messaging.js';
 import { type OfficeFacts, officeSnapshot } from './officeFacts.js';
 import { type AgentMcpAccess, OfficeMcp } from './officeMcp.js';
 import { handleOfficeMcpMessage } from './officeMcpMessages.js';
@@ -53,7 +53,7 @@ export interface OfficeMcpSurface {
   /** How it reads and writes its agents' terminals (Messages). */
   terminals: AgentTerminals;
   /** How a Message is checked before it is typed, and again before its Enter
-   *  (messaging.ts: `screenTokenGuard` where screens can be read, `turnGuard` where not). */
+   *  (messaging.ts: `terminalGuard` where the office runs the terminals, `turnGuard` where it only types into them). */
   deliveryGuard: DeliveryGuard;
   /** How it launches an agent for launch_agent, waiting until it joined; the
    *  launch gets the MCP like any other (`mcp`). Absent: launch_agent isn't offered. */
@@ -240,7 +240,12 @@ export function composeOfficeMcp(surface: OfficeMcpSurface): OfficeMcpFeature {
   const office: OfficeOperations = {
     agents: createAgentsView(facts, (id) => terminals.has(id)),
     layout: createLayoutOps(facts, layoutEdits, layoutPictures),
-    messaging: createMessaging(store, terminals, surface.deliveryGuard),
+    messaging: createMessaging(
+      store,
+      terminals,
+      surface.deliveryGuard,
+      sessionRoutes(store, facts.provider),
+    ),
     visits,
     characters: createCharacterOps(facts, userDirectoryDefaults, characterEdits),
     directories,

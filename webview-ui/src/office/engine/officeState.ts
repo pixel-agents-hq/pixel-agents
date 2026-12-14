@@ -861,6 +861,19 @@ export class OfficeState {
     this.cameraTarget = { kind: 'piece', uid };
   }
 
+  /** Keep agent `id` out of sight, its spawn effect waiting (an agent another
+   *  launched: it appears as its launcher reaches its seat). */
+  holdSpawn(id: number): void {
+    const ch = this.characters.get(id);
+    if (ch && ch.matrixEffect === 'spawn') ch.spawnHeld = true;
+  }
+
+  /** Let a held agent appear: its spawn effect plays from the start. */
+  releaseSpawn(id: number): void {
+    const ch = this.characters.get(id);
+    if (ch) ch.spawnHeld = false;
+  }
+
   /** The agent that owns `id`'s terminal: a sub-agent's parent, else itself. */
   terminalOwnerOf(id: number): number {
     return this.subagentMeta.get(id)?.parentAgentId ?? id;
@@ -879,6 +892,11 @@ export class OfficeState {
       ch.seatId = null;
     }
     this.forgetSelection(id);
+    // Never shown (its launcher was still on its way): it just goes.
+    if (ch.spawnHeld) {
+      this.characters.delete(id);
+      return;
+    }
     // Start despawn animation instead of immediate delete
     startMatrixEffect(ch, 'despawn');
     ch.bubbleType = null;
@@ -1641,7 +1659,7 @@ export class OfficeState {
 /** A character's hit box: its 16×24 sprite, anchored bottom-centre, lower while it
  *  sits; none while it dematerializes. */
 function characterHit(ch: Character, worldX: number, worldY: number): boolean {
-  if (ch.matrixEffect === 'despawn') return false;
+  if (ch.matrixEffect === 'despawn' || ch.spawnHeld) return false;
   const sittingOffset = ch.state === CharacterState.TYPE ? CHARACTER_SITTING_OFFSET_PX : 0;
   const anchorY = ch.y + sittingOffset;
   return (

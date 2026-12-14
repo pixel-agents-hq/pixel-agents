@@ -6,6 +6,7 @@ import {
   parseDiscordInvite,
 } from '../../../core/src/discordInvite.js';
 import type {
+  AgentLauncher,
   AgentMessageShow,
   AgentVisit,
   AgentWorktree,
@@ -18,6 +19,7 @@ import { handleCastMessage } from '../characters/castMessages.js';
 import { castStore } from '../characters/castStore.js';
 import { startOfficeSync } from '../characters/officeSprites.js';
 import { type Card, cardOrderOf } from '../components/cardBar.js';
+import { presentMessage } from '../messages/presentMessage.js';
 import { playChime } from '../notificationSound.js';
 import { clearAgentContextUsed, setAgentContextUsed } from '../office/contextGauge.js';
 import { applyAgentVisit } from '../office/engine/agentVisit.js';
@@ -522,6 +524,22 @@ export function useExtensionMessages(
           if (isHeadlessAgent(msg.isExternal as boolean | undefined, runsTerminals)) {
             os.setHeadless(id, true);
           }
+          // Launched by another agent (launch_agent): its launcher walks to its
+          // seat, and it appears as the launcher arrives, its first message said.
+          const launcher = msg.launchedBy as AgentLauncher | undefined;
+          if (launcher && os.characters.has(launcher.id)) {
+            os.holdSpawn(id);
+            presentMessage(
+              os,
+              {
+                fromId: launcher.id,
+                toIds: [id],
+                gist: launcher.gist ?? '',
+                dialog: launcher.gist !== undefined,
+              },
+              () => os.releaseSpawn(id),
+            );
+          }
         }
         saveAgentSeats(os);
       } else if (msg.type === 'agentClosed') {
@@ -950,13 +968,10 @@ export function useExtensionMessages(
         // snapshot re-sends every agent's, so a reconnect takes it as the truth.
         applyAgentVisit(os, msg as AgentVisit);
       } else if (msg.type === 'agentMessageShow') {
-        // An agent messaged others: its character walks to each one with the
-        // gist in its bubble (shown only by the offices open at the time).
-        // Under reduced motion it says it at its desk instead.
+        // An agent messaged others: its character walks over, and the words
+        // show at the office's foot as it arrives (offices open at the time only).
         const show = msg as AgentMessageShow;
-        os.visits.showMessage(show.fromId, show.toIds, show.gist, {
-          walk: !prefersReducedMotion(),
-        });
+        presentMessage(os, show);
       }
     };
     const unsubscribe = transport.onMessage(handler);

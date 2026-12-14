@@ -13,6 +13,7 @@ import * as path from 'path';
 import { AgentRuntime } from './agentRuntime.js';
 import { AgentStateStore } from './agentStateStore.js';
 import { buildAssetCache } from './assetReload.js';
+import { AutoResume } from './autoResume.js';
 import { getCharacterProfiles, watchCharacterProfiles } from './characterProfilesPersistence.js';
 import { type AssetCache, sharedCharacterRefsMessages } from './clientMessageHandler.js';
 import { cliSignIns } from './cliSignIn.js';
@@ -37,7 +38,7 @@ import { FileStateAdapter } from './fileStateAdapter.js';
 import { hostDirectory } from './hostDirectory.js';
 import { readLayoutFromFile, writeLayoutToFile } from './layoutPersistence.js';
 import { composeOfficeMcp, type OfficeMcpFeature } from './mcp/composeOfficeMcp.js';
-import { screenTokenGuard } from './mcp/messaging.js';
+import { terminalGuard } from './mcp/messaging.js';
 import type { OfficePlaceFacts } from './officeFacts.js';
 import {
   claudeProvider,
@@ -61,6 +62,7 @@ import { launchForOffice } from './terminal/standaloneLaunches.js';
 import { standaloneTutorialSurface } from './terminal/standaloneTutorial.js';
 import type { TerminalSessions } from './terminal/terminalSessions.js';
 import { setTrustDirectories } from './terminal/trustPrompt.js';
+import { setTranscriptRecordCallback } from './transcriptParser.js';
 import { setAttributionDirectories } from './worktreeAttribution.js';
 import { holdWorktreesOf, stopRetiring, sweepWorktrees } from './worktreeLeave.js';
 import { isLoopbackHost, isWildcardHost, normalizeHostname } from './wsAuth.js';
@@ -434,6 +436,10 @@ async function main(): Promise<void> {
       providers: hookProviders,
     });
     const terminals = ptyAgentTerminals(ptyManager);
+    // An agent whose response broke midway is told to go on (autoResume.ts).
+    const autoResume = new AutoResume({ store, provider: claudeProvider, terminals });
+    setTranscriptRecordCallback((id, record) => autoResume.record(id, record));
+    store.on('agentRemoved', (id) => autoResume.forget(id));
     const officeMcp = composeOfficeMcp({
       facts: {
         ...places,
@@ -455,7 +461,7 @@ async function main(): Promise<void> {
         },
       },
       terminals,
-      deliveryGuard: screenTokenGuard(terminals),
+      deliveryGuard: terminalGuard(terminals),
       // launch_agent: the drawer's launch, as this host runs it.
       launch: (request, mcp) =>
         launchForOffice(
@@ -623,6 +629,7 @@ async function main(): Promise<void> {
       await ptyManager.shutdown();
       characterProfilesWatcher.dispose();
       cliSignIns.dispose();
+      autoResume.dispose();
       // Every agent's token dies with this server (and its config files go).
       officeMcp.dispose();
       // With the PTY host, stop, not dispose: the saved list keeps whoever is

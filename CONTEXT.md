@@ -103,7 +103,7 @@ _Avoid_: track
 Bring an agent's terminal to the front. Reserved exclusively for terminals — never the in-office highlight.
 
 **Message**:
-Text or named keys one agent types into another agent's terminal: a request, or an answer to the prompt or menu on its screen. The sender reads the recipient's screen first and the message is refused if that screen changed since. Its character walks to each recipient and faces it, the gist in its speech bubble; delivery never waits for the walk. Text arrives tagged with the sender's name.
+Text or named keys one agent types into another agent's terminal: a request, or an answer to the prompt, question or menu on its screen. Text typed into an agent that is mid-turn waits in its input until the turn ends. Its character walks to each recipient and faces it while a dialog at the office's foot shows who said what to whom; delivery never waits for either. Text arrives tagged with the sender's name. A message one agent sends another with its CLI's own session messaging is shown the same way.
 _Avoid_: prompt (that's what the user types), chat, DM
 
 **Card bar**:

@@ -412,7 +412,7 @@ export const OFFICE_MCP_MAX_BODY_SIZE = 1_048_576; // 1MB
 export const OFFICE_MCP_TOKEN_BYTES = 32;
 
 // ── Messages (read_agent_terminal / send_message) ───────────
-/** A Message's gist (shown in the sender's speech bubble) is at most this long. */
+/** A Message's gist, all its dialog in the office shows of it, is at most this long. */
 export const MESSAGE_GIST_MAX_LENGTH = 80;
 /** Wait between a Message's text and the Enter that submits it. Claude Code's
  *  TUI takes an Enter arriving with (or right on the heels of) a paste as
@@ -424,6 +424,16 @@ export const MESSAGE_SCREEN_TOKEN_LENGTH = 16;
 /** Wait between a Message's keys: each key is its own write, as a person's
  *  keypresses are — a TUI may read one chunk of several keys as one input. */
 export const MESSAGE_KEY_DELAY_MS = 50;
+
+// ── Auto-resume (server/src/autoResume.ts) ─────────────────
+/** How long an agent whose response stream broke midway stays quiet before
+ *  the office types `continue` into its terminal. */
+export const AUTO_RESUME_DELAY_MS = 30_000;
+/** Auto-resumes in a row per agent before the office leaves it to the user
+ *  (a turn that ends normally starts the count again). */
+export const AUTO_RESUME_MAX_IN_A_ROW = 3;
+/** What the office types to resume it. */
+export const AUTO_RESUME_TEXT = 'continue';
 
 // ── Visits (server/src/visits.ts) ────────────────────────────
 /** A visit without `stay` is over once its character has walked there and

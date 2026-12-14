@@ -27,6 +27,7 @@ function describeAgent(agent: OfficeAgent, caller: number): Record<string, unkno
     visit: agent.visit,
     character: agent.character,
     messageable: agent.messageable,
+    session_name: agent.sessionName,
   };
 }
 
@@ -39,7 +40,9 @@ export const listAgents = defineTool({
     'permission request), current activity, sub-agents running, context left, conversation title, ' +
     'transcript path, lead and teammates, seat (with its tile and Area), whether it is at its desk ' +
     'or on a visit (`visit`: the tile it was sent to, its facing, and whether it stays), character, ' +
-    'and whether it can be messaged (has a terminal of this office).',
+    'whether it can be messaged (has a terminal of this office), and `session_name`: the name ' +
+    "its CLI's own messaging between running sessions reaches it by (the address to give your " +
+    'own tool for messaging another session), or null where it has none.',
   input: {},
   group: 'agents',
   changes: false,

@@ -49,7 +49,7 @@ import { FileStateAdapter } from '../../src/fileStateAdapter.js';
 import type { JsonFileWatcher } from '../../src/jsonFileWatcher.js';
 import { readLayoutFromFile, writeLayoutToFile } from '../../src/layoutPersistence.js';
 import { composeOfficeMcp, type OfficeMcpFeature } from '../../src/mcp/composeOfficeMcp.js';
-import { screenTokenGuard } from '../../src/mcp/messaging.js';
+import { terminalGuard } from '../../src/mcp/messaging.js';
 import type { AgentMcpAccess } from '../../src/mcp/officeMcp.js';
 import type { AgentLaunch, OfficeOperations } from '../../src/mcp/officeOperations.js';
 import type { OfficeTool } from '../../src/mcp/tool.js';
@@ -370,9 +370,9 @@ export interface StandaloneOffice extends AgentSide {
   readTerminal(
     client: Client,
     agentId?: number,
-  ): Promise<{ status: string; screen: string; screen_token: string; agent_id: number }>;
-  /** A screen the mock is done drawing (its scenario ended), and its token. */
-  settled(client: Client, agentId: number): Promise<{ screen: string; token: string }>;
+  ): Promise<{ status: string; screen: string; agent_id: number }>;
+  /** A screen the mock is done drawing (its scenario ended). */
+  settled(client: Client, agentId: number): Promise<{ screen: string }>;
 }
 
 export function useStandaloneOffice(options: StandaloneOfficeOptions = {}): StandaloneOffice {
@@ -590,15 +590,14 @@ export function useStandaloneOffice(options: StandaloneOfficeOptions = {}): Stan
       return reply.value as {
         status: string;
         screen: string;
-        screen_token: string;
         agent_id: number;
       };
     },
     async settled(client, agentId) {
       const deadline = Date.now() + 15_000;
       for (;;) {
-        const { screen, screen_token } = await h.readTerminal(client, agentId);
-        if (screen.includes('holding session open')) return { screen, token: screen_token };
+        const { screen } = await h.readTerminal(client, agentId);
+        if (screen.includes('holding session open')) return { screen };
         if (Date.now() > deadline) throw new Error(`agent ${agentId} never settled:\n${screen}`);
         await new Promise((r) => setTimeout(r, 100));
       }
@@ -667,7 +666,7 @@ export function useStandaloneOffice(options: StandaloneOfficeOptions = {}): Stan
         },
       },
       terminals,
-      deliveryGuard: screenTokenGuard(terminals),
+      deliveryGuard: terminalGuard(terminals),
       ...(options.launch
         ? {
             launch: (request: AgentLaunch, mcp: AgentMcpAccess) =>

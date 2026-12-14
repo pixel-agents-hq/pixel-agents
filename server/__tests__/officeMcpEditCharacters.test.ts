@@ -153,6 +153,7 @@ describe('edit_characters (composed server, default roster, two Directories)', (
       directory: 'Client / varys',
       character: 'Naruto',
       first_message: 'say datebaio',
+      gist: 'Say datebaio',
     });
     expect(launched.isError, launched.text).toBe(false);
     expect(launched.value!.character).toMatchObject({ palette: 6, label: 'Naruto' });

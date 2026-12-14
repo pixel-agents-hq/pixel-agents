@@ -323,6 +323,13 @@ export interface HookProvider {
    *  (Claude: `relocated`, `worktree-state`), else null. What the runtime
    *  follows an agent by without hooks. Undefined = no such records. */
   sessionMoveFromRecord?(record: unknown): SessionWhereabouts | null;
+  /** Whether a transcript record says the CLI's response stream broke midway
+   *  and the CLI did not retry it, leaving the agent idle mid-task (Claude: the
+   *  synthetic "API Error: Connection lost mid-response" message). The office
+   *  then types `continue` into the agent's terminal after a quiet while
+   *  (server/src/autoResume.ts). Only that one error: never a refusal, an
+   *  authentication or usage-limit error. Undefined = never auto-resumed. */
+  isStreamCut?(record: unknown): boolean;
   /** How this CLI loads a set of instructions for one session (Claude: a
    *  plugin folder holding a skill). Undefined = it has no such thing: the
    *  session is sent to the instructions another way (the tutorial's brief
@@ -420,6 +427,34 @@ export interface HookProvider {
    *  recent conversations; undefined = this provider names no conversations
    *  (and is never asked to resume one). */
   conversationTitle?(transcriptPath: string): string | undefined;
+  /** This CLI's own messaging between its running sessions (Claude: the
+   *  SendMessage tool, which leaves a message in another session's inbox for it
+   *  to read at its next turn). The office cannot send through it (only a
+   *  session can), so it tells a sender the tool and the address instead of
+   *  typing into a terminal whose agent is mid-turn. Undefined = this CLI's
+   *  sessions cannot message each other. */
+  readonly sessionMessaging?: {
+    /** The tool an agent of this CLI sends with. */
+    readonly toolName: string;
+    /** What a sender should know of a message sent with it, as sentences in
+     *  the CLI's own terms: when it is read, what can hold it back, where the
+     *  sender can check the address. */
+    readonly deliveryNote: string;
+    /** The address of every running session that can be messaged, as the tool
+     *  takes it, by session id. Read afresh on each call; a session not in it
+     *  is not running, or is run by a version without this messaging. */
+    addresses(): ReadonlyMap<string, string>;
+    /** The session an address the tool was given reaches (any form the tool
+     *  takes: a session's name, its inbox), or null. Read afresh on each call. */
+    sessionOf(address: string): string | null;
+    /** A message a session sent with this CLI's own messaging, read off one of
+     *  its tool calls: the address it went to (`to`, as the tool took it),
+     *  its words and the sender's own summary of them. Null for any other call. */
+    sentMessage(
+      toolName: string,
+      input: Record<string, unknown>,
+    ): { to: string; text: string; summary?: string } | null;
+  };
   /** How this CLI keeps a repo's git worktrees and files their sessions:
    *  the folder, the session dirs' naming, its lock and its symlink setting.
    *  Undefined = this CLI has no worktrees of its own. */

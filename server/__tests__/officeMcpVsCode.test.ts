@@ -11,6 +11,7 @@
 
 import type { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import * as fs from 'fs';
+import * as os from 'os';
 import * as path from 'path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -327,14 +328,10 @@ describe('the Pixel Office MCP in a VS Code office (composed embedded server, fa
 
     turnEnds(b.id);
     await becomes(a.client, b.id, 'done');
-    expect(
-      await sendMessage(a.client, {
-        to: [b.id],
-        text: 'no enter',
-        submit: false,
-        screen_tokens: {},
-      }),
-    ).toEqual({ agent_id: b.id, delivered: true });
+    expect(await sendMessage(a.client, { to: [b.id], text: 'no enter', submit: false })).toEqual({
+      agent_id: b.id,
+      delivered: true,
+    });
     expect(typed.get(b.terminal)?.slice(2)).toEqual([
       `\x1b[200~[From ${characterName(a.id)}, agent ${a.id}] no enter\x1b[201~`,
     ]);
@@ -397,6 +394,59 @@ describe('the Pixel Office MCP in a VS Code office (composed embedded server, fa
     expect(typed.get(b.terminal)).toEqual([
       `\x1b[200~[From ${characterName(a.id)}, agent ${a.id}] carry on\x1b[201~`,
     ]);
+  });
+
+  it("with the CLI's session messaging: mid-turn text is still typed; text for an agent without a terminal is handed back", async () => {
+    allow();
+    const a = await launch();
+    const b = await launch();
+    const sessions = path.join(os.homedir(), '.claude', 'sessions');
+    /** The record a running Claude Code keeps of itself. */
+    const sessionRecord = (pid: number, sessionId: string, name: string) => {
+      fs.mkdirSync(sessions, { recursive: true });
+      fs.writeFileSync(
+        path.join(sessions, `${String(pid)}.json`),
+        JSON.stringify({ pid, sessionId, name, messagingSocketPath: '/tmp/s.sock', updatedAt: 1 }),
+      );
+    };
+    try {
+      sessionRecord(process.pid, h.store.get(a.id)!.sessionId, 'window-a');
+      sessionRecord(process.ppid, h.store.get(b.id)!.sessionId, 'window-b');
+
+      // No screen to match here: text waits in a busy agent's input, as before.
+      working(b.id);
+      await becomes(a.client, b.id, 'active');
+      expect(await sendMessage(a.client, { to: [b.id], text: 'hi' })).toEqual({
+        agent_id: b.id,
+        delivered: true,
+      });
+      expect(typed.get(b.terminal)).toHaveLength(2);
+
+      // An adopted agent has no terminal of this window: its text goes by the CLI's own route.
+      h.store.set(
+        900,
+        createAgentState({
+          id: 900,
+          sessionId: 'adopted-session',
+          projectDir: h.workspace,
+          jsonlFile: path.join(h.workspace, 'adopted.jsonl'),
+          isExternal: true,
+        }),
+      );
+      sessionRecord(process.ppid, 'adopted-session', 'elsewhere-7');
+      const handed = await sendMessage(a.client, { to: [900], text: 'hi' });
+      expect(handed).toMatchObject({
+        agent_id: 900,
+        delivered: false,
+        send_with: 'SendMessage',
+        session_name: 'elsewhere-7',
+      });
+    } finally {
+      // The records only: the next test's agents are other sessions.
+      for (const pid of [process.pid, process.ppid]) {
+        fs.rmSync(path.join(sessions, `${String(pid)}.json`), { force: true });
+      }
+    }
   });
 
   // ── The rest ────────────────────────────────────────────────
@@ -615,10 +665,7 @@ describe('turnGuard: a CLI that declares no terminal input modes', () => {
         }),
       );
       store.setAgentStatus(1, { active: false, awaitingInput: false });
-      const verdict = await turnGuard(store, {}).check(
-        { id: 1, screenToken: undefined },
-        { text: 'hello', submit: true },
-      );
+      const verdict = await turnGuard(store, {}).check(1, { text: 'hello', submit: true });
       expect(verdict).toEqual({ ok: true, modes: PLAIN_INPUT_MODES });
     } finally {
       store.dispose();

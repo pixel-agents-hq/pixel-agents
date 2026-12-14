@@ -5,6 +5,7 @@ import type { AgentStateStore } from './agentStateStore.js';
 import { launchSpawn, readCompletionNotices } from './backgroundSpawns.js';
 import { TEXT_IDLE_DELAY_MS, TOOL_DONE_DELAY_MS } from './constants.js';
 import { updateContextUsage } from './contextUsage.js';
+import { showSessionMessage } from './messageShow.js';
 import { hasInlineTeammates, hasPromotedBackgroundAgent } from './teamUtils.js';
 import {
   cancelPermissionTimer,
@@ -115,6 +116,13 @@ export function setTeamSwitchCallback(
  *  callbacks here it may fire with a shadow store's id (subagentWatch.ts),
  *  which misses the main store and changes nothing. */
 let sessionMovedCallback: ((agentId: number, where: SessionWhereabouts) => void) | null = null;
+
+/** Told every record read off an agent's transcript (autoResume.ts). */
+let transcriptRecordCallback: ((agentId: number, record: unknown) => void) | null = null;
+
+export function setTranscriptRecordCallback(cb: typeof transcriptRecordCallback): void {
+  transcriptRecordCallback = cb;
+}
 
 export function setSessionMovedCallback(cb: typeof sessionMovedCallback): void {
   sessionMovedCallback = cb;
@@ -343,6 +351,8 @@ export function processTranscriptLine(
     // hook names the session's folder at once and leads; the records, read
     // later, are history — replaying an old one would move the agent back
     // where a later hook already moved it from) --
+    transcriptRecordCallback?.(agentId, record);
+
     const moved = hookProvider?.sessionMoveFromRecord?.(record);
     if (moved && !agent.hookDelivered) sessionMovedCallback?.(agentId, moved);
 
@@ -380,6 +390,12 @@ export function processTranscriptLine(
             agent.activeToolNames.set(block.id, toolName);
             if (!exemptTools().has(toolName)) {
               hasNonExemptTool = true;
+            }
+            // A message to another session, by the CLI's own messaging: shown in
+            // the office. Not a sidechain record in a file that has spoken on its
+            // main chain: that is a sub-agent of this one (the context gauge's latch).
+            if (!(record.isSidechain === true && agent.sawMainChainUsage)) {
+              showSessionMessage(agents, hookProvider, agentId, toolName, block.input ?? {});
             }
             // Detect tmux vs inline team mode from the team provider's spawn predicate.
             if (

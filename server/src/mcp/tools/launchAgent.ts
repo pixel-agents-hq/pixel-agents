@@ -1,6 +1,10 @@
 import { z } from 'zod';
 
-import { LAUNCH_JOIN_TIMEOUT_MS, NICKNAME_MAX_LENGTH } from '../../constants.js';
+import {
+  LAUNCH_JOIN_TIMEOUT_MS,
+  MESSAGE_GIST_MAX_LENGTH,
+  NICKNAME_MAX_LENGTH,
+} from '../../constants.js';
 import { defineTool, ok, refuse } from '../tool.js';
 
 export const launchAgent = defineTool({
@@ -11,7 +15,9 @@ export const launchAgent = defineTool({
     'Areas and Worktree rules apply), or resume a past conversation as the conversation list does. ' +
     'Give only the options the user asked for. `directory` is a Directory name (list_agents and ' +
     'get_layout show them) or an absolute folder path. `first_message` is sent as its first prompt, so ' +
-    'it starts working at once. `character` is a character id, exact name or palette index (list_characters ' +
+    'it starts working at once; with it give `gist`, what you asked in at most ' +
+    `${MESSAGE_GIST_MAX_LENGTH} characters: the office shows the user only that, as you walk over. ` +
+    '`character` is a character id, exact name or palette index (list_characters ' +
     'shows them); `seat` a seat id from get_layout, taken when free (else the office picks one, and `notes` ' +
     `says so). \`nickname\`: only when the user asks for one, never on your own (at most ` +
     `${NICKNAME_MAX_LENGTH} characters); it labels it "Directory · nickname · worktree" on its card and ` +
@@ -28,6 +34,14 @@ export const launchAgent = defineTool({
   input: {
     directory: z.string().min(1).describe('A Directory name, or an absolute folder path.'),
     first_message: z.string().min(1).optional().describe('Its first prompt.'),
+    gist: z
+      .string()
+      .min(1)
+      .max(MESSAGE_GIST_MAX_LENGTH)
+      .optional()
+      .describe(
+        `What the first message asks, in at most ${MESSAGE_GIST_MAX_LENGTH} characters: all the user is shown of it. Required with first_message.`,
+      ),
     character: z
       .union([z.string().min(1), z.number().int()])
       .optional()
@@ -67,7 +81,14 @@ export const launchAgent = defineTool({
   group: 'agents',
   changes: true,
   uses: ['launch'],
-  run: async (args, { office }) => {
+  run: async (args, { caller, office }) => {
+    if ((args.first_message === undefined) !== (args.gist === undefined)) {
+      return refuse(
+        args.gist === undefined
+          ? 'Give `gist` with `first_message`: the office shows the user only the gist.'
+          : '`gist` goes with `first_message` only.',
+      );
+    }
     const result = await office.launch.launchAgent({
       directory: args.directory,
       character: args.character,
@@ -79,6 +100,8 @@ export const launchAgent = defineTool({
         firstMessage: args.first_message,
         model: args.model,
         permissionMode: args.permission_mode,
+        // The office walks the caller over to its new agent's seat.
+        launchedBy: { id: caller, ...(args.gist !== undefined ? { gist: args.gist } : {}) },
       },
     });
     if (!result.ok) return refuse(result.reason);

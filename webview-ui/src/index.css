@@ -880,6 +880,13 @@
   text-shadow: 1px 0 0 currentColor;
   letter-spacing: 1px;
 }
+/* A Message dialog (messages/MessageDialogs.tsx): the Intro's box, its
+   sender standing on its top border, its recipients a mention opening the words. */
+.message-dialog-who {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
 /* A dialog box's shade behind its speaker's face and name (the Intro's
    greeter, a Message's sender), so the name reads over a busy office: darkest
    at the box's corner under the face, fading up and right (Pablo's design).
@@ -895,6 +902,21 @@
   height: 34px;
   background: linear-gradient(to top right, var(--color-dialog-name-shade) 0%, transparent 52%);
   pointer-events: none;
+}
+.message-dialog-mention {
+  color: var(--color-accent-bright);
+}
+.message-dialog-text {
+  /* The Intro's words (.intro-dialog-text): two rows at least, four at most,
+     the rest scrolled to under the pointer. */
+  font-size: 26px;
+  line-height: 30px;
+  min-height: 60px;
+  max-height: 120px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--color-dialog-line);
 }
 .intro-dialog-text {
   font-size: 26px;

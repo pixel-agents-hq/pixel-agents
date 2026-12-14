@@ -190,39 +190,52 @@ export class VisitsController {
 
   /**
    * Show a Message (`agentMessageShow`): the sender's character walks to a
-   * tile beside each recipient's character in turn, faces it with `gist` in
-   * its speech bubble for MESSAGE_SHOW_LINGER_MS, then goes back to its desk
-   * — or to the server Visit it was on (Buildout work under way is dropped).
-   * Recipients this office doesn't show (or that leave meanwhile, or can't be
-   * reached) are skipped; with none to walk to, or `walk` false (reduced
-   * motion), the gist shows where it stands. A show already under way walks
-   * this one after it. False when the sender isn't here to show it.
+   * tile beside each recipient's character in turn and faces it, for
+   * MESSAGE_SHOW_LINGER_MS, then goes back to its desk — or to the server
+   * Visit it was on (Buildout work under way is dropped). `onArrive` is called
+   * once, as it reaches its first recipient; at its last it stays on while
+   * `holdWhile` holds (the Message's dialog: it opens on arrival and the
+   * sender leaves as it closes). Recipients this office doesn't show (or that
+   * leave meanwhile, or can't be reached) are skipped; with none to walk to,
+   * or `walk` false (reduced motion), the gist is said where it stands and
+   * `onArrive` is called at once. A show already under way walks this one
+   * after it. False when the sender isn't here to show it.
    */
   showMessage(
     fromId: number,
     toIds: readonly number[],
     gist: string,
-    opts: { walk: boolean } = { walk: true },
+    opts: { walk: boolean; onArrive?: () => void; holdWhile?: () => boolean } = { walk: true },
   ): boolean {
     const ch = this.world.characters.get(fromId);
     if (!canGo(ch)) return false;
+    let arrived = false;
+    const onArrive = (): void => {
+      if (arrived) return;
+      arrived = true;
+      opts.onArrive?.();
+    };
     const lingerSec = MESSAGE_SHOW_LINGER_MS / 1000;
-    const stops: VisitStop[] = opts.walk
-      ? toIds
-          .filter((id) => id !== fromId && this.world.characters.has(id))
-          .map((agentId) => ({
-            col: ch.tileCol,
-            row: ch.tileRow,
-            dir: ch.dir,
-            lingerSec,
-            beside: { agentId },
-            say: gist,
-          }))
+    const recipients = opts.walk
+      ? toIds.filter((id) => id !== fromId && this.world.characters.has(id))
       : [];
+    const stops: VisitStop[] = recipients.map((agentId, i) => ({
+      col: ch.tileCol,
+      row: ch.tileRow,
+      dir: ch.dir,
+      lingerSec,
+      beside: { agentId },
+      say: gist,
+      onArrive,
+      ...(i === recipients.length - 1 && opts.holdWhile ? { holdWhile: opts.holdWhile } : {}),
+    }));
     const top = topOf(ch);
     if (top instanceof MessageShow) {
       top.visit.stops.push(...stops);
-      if (stops.length === 0) ch.saying = { gist, left: lingerSec };
+      if (stops.length === 0) {
+        ch.saying = { gist, left: lingerSec };
+        onArrive();
+      }
       return true;
     }
     if (stops.length > 0) {
@@ -238,6 +251,7 @@ export class VisitsController {
       // No one to walk to: it stays as it was.
     }
     ch.saying = { gist, left: lingerSec };
+    onArrive();
     return true;
   }
 

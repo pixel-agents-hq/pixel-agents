@@ -2,6 +2,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
+import { isRecord } from '../../../../../core/src/isRecord.js';
 import { normalizeProjectPath } from '../../../../../core/src/normalizeProjectPath.js';
 import type { PermissionMode } from '../../../../../core/src/permissionMode.js';
 import type {
@@ -32,6 +33,7 @@ import {
 } from './constants.js';
 import { conversationTitle } from './conversationTitle.js';
 import { isInheritedClaudeSessionEnv } from './sessionEnv.js';
+import { claudeSessionMessaging } from './sessionMessaging.js';
 import { claudeSkillPackaging } from './skillPackaging.js';
 import { claudeTrustPromptKeys } from './trustPrompt.js';
 import { claudeWorktreeConvention } from './worktreeConvention.js';
@@ -78,7 +80,8 @@ export function formatToolStatus(toolName: string, input?: unknown): string {
       return teamName ? `Creating team: ${teamName}` : 'Creating team';
     }
     case 'SendMessage': {
-      const recipient = typeof inp.recipient === 'string' ? inp.recipient : '';
+      const to = typeof inp.to === 'string' ? inp.to : inp.recipient;
+      const recipient = typeof to === 'string' ? to : '';
       return recipient ? `-> ${recipient}` : 'Sending message';
     }
     default:
@@ -388,6 +391,29 @@ function normalizeEvent(
  * {worktreePath, worktreeBranch, …} | null}` beside it (each repeated on later
  * turns; null on leaving, where `relocated` names the folder it returned to).
  */
+/** The text of Claude's synthetic message for a response stream that broke
+ *  midway (the CLI does not retry it: the turn just ends there). */
+const STREAM_CUT_TEXT = 'API Error: Connection lost mid-response';
+
+/** Claude's "Connection lost mid-response" API error record: an assistant
+ *  record the CLI wrote itself (`isApiErrorMessage`), whose text is exactly
+ *  that error. Every other API error (a refusal, a login, a usage limit) is not. */
+function isStreamCut(record: unknown): boolean {
+  if (!isRecord(record) || record.type !== 'assistant' || record.isApiErrorMessage !== true) {
+    return false;
+  }
+  const message = record.message;
+  const content = isRecord(message) ? message.content : undefined;
+  if (!Array.isArray(content)) return false;
+  return content.some(
+    (block) =>
+      isRecord(block) &&
+      block.type === 'text' &&
+      typeof block.text === 'string' &&
+      block.text.startsWith(STREAM_CUT_TEXT),
+  );
+}
+
 function sessionMoveFromRecord(record: unknown): SessionWhereabouts | null {
   if (typeof record !== 'object' || record === null) return null;
   const r = record as Record<string, unknown>;
@@ -501,6 +527,7 @@ export const claudeProvider: HookProvider = {
   getAllSessionRoots,
   sessionFilePattern: '*.jsonl',
   sessionMoveFromRecord,
+  isStreamCut,
   buildLaunchCommand,
   mcpConfigFile,
   // Claude Code's TUI turns bracketed paste on and leaves the cursor keys normal.
@@ -519,6 +546,7 @@ export const claudeProvider: HookProvider = {
   mostCapableModel: 'opus',
   skills: claudeSkillPackaging,
   conversationTitle,
+  sessionMessaging: claudeSessionMessaging,
   worktrees: claudeWorktreeConvention,
 
   team: claudeTeamProvider,

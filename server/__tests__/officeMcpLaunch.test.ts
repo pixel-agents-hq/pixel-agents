@@ -140,6 +140,7 @@ describe('launch_agent (composed server, mock-claude in a PTY)', () => {
     const reply = await launched(client, {
       directory: 'proj',
       first_message: message,
+      gist: 'Read the help, quoted',
       model: 'opus',
       // At the office's ask: a mode that never does unasked what ask would ask about.
       permission_mode: 'dontAsk',
@@ -158,6 +159,14 @@ describe('launch_agent (composed server, mock-claude in a PTY)', () => {
     // The nickname: on agentCreated, in list_agents, saved, and the Message sender label.
     expect(h.received).toContainEqual(
       expect.objectContaining({ type: 'agentCreated', id: reply.agent_id, nickname: 'reviewer' }),
+    );
+    // The office walks the caller over and shows its gist, never the message.
+    expect(h.received).toContainEqual(
+      expect.objectContaining({
+        type: 'agentCreated',
+        id: reply.agent_id,
+        launchedBy: { id: expect.any(Number), gist: 'Read the help, quoted' },
+      }),
     );
     const listed = await client.callTool({ name: 'list_agents', arguments: {} });
     const agents = JSON.parse((listed.content as Array<{ text: string }>)[0].text) as {
@@ -220,6 +229,8 @@ describe('launch_agent (composed server, mock-claude in a PTY)', () => {
       [{ directory: 'proj', resume_session_id: 'not-a-uuid' }, /not a session id/],
       [{ directory: 'proj', resume_session_id: RESUMED }, /No conversation/],
       [{ directory: 'proj', worktree: { from: 'nope' } }, /no branch nope.*main/],
+      [{ directory: 'proj', first_message: 'go' }, /Give `gist` with `first_message`/],
+      [{ directory: 'proj', gist: 'Go' }, /`gist` goes with `first_message` only/],
     ];
     for (const [args, reason] of cases) {
       const reply = await launch(client, args);
@@ -295,6 +306,7 @@ describe('launch_agent (composed server, mock-claude in a PTY)', () => {
       directory: 'proj',
       resume_session_id: RESUMED,
       first_message: 'carry on',
+      gist: 'Carry on',
     });
     expect(reply.session_id).toBe(RESUMED);
     const { args } = startOf(RESUMED);

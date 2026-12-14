@@ -29,6 +29,7 @@ import { clearContextUsage } from '../contextUsage.js';
 import { startFileWatching } from '../fileWatcher.js';
 import { directoryNameFor } from '../hostDirectory.js';
 import { type AgentMcpAccess, officeMcpLaunchExtras } from '../mcp/officeMcp.js';
+import { gistOf } from '../messageShow.js';
 import { assignPaletteIfNeeded } from '../paletteAssigner.js';
 import { adoptResumedTranscript } from '../resumedTranscript.js';
 import { transcriptFileName } from '../transcriptNames.js';
@@ -155,6 +156,16 @@ export function launchStandaloneAgent(
     seatId: options.asks?.seatId ?? options.resume?.seatId,
     worktree: options.worktree,
     nickname: options.asks?.nickname,
+    ...(options.asks?.launchedBy !== undefined
+      ? {
+          launchedBy: {
+            id: options.asks.launchedBy.id,
+            ...(options.asks.launchedBy.gist !== undefined
+              ? { gist: gistOf(options.asks.launchedBy.gist) }
+              : {}),
+          },
+        }
+      : {}),
     // Where its session runs: a hook naming this folder is no move.
     cwd,
   });

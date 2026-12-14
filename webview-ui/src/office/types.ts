@@ -97,6 +97,10 @@ export interface VisitStop {
   say?: string;
   /** Working there (a Buildout's builder): typing, standing, while arrived. */
   work?: boolean;
+  /** Called once the character stands there (a Message show: its dialog opens). */
+  onArrive?: () => void;
+  /** Stay on after the linger while this holds (a Message show: while its dialog shows). */
+  holdWhile?: () => boolean;
 }
 
 /** What a character does once its visit's last stop is over: wander as usual,
@@ -188,6 +192,10 @@ export interface Character extends Blinker {
   matrixEffectTimer: number;
   /** Per-column random seeds (16 values) for staggered rain timing */
   matrixEffectSeeds: number[];
+  /** Not here yet: an agent another one launched, waiting for its launcher to
+   *  reach its seat (OfficeState.holdSpawn). Not drawn, labelled or hit, its
+   *  spawn effect held at its start until `releaseSpawn`. */
+  spawnHeld?: boolean;
   /** Directory name — the agent's origin label (only set for multi-root workspaces) */
   directoryName?: string;
   /** The Worktree the agent runs in (its label and card show the branch);

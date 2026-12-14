@@ -158,11 +158,17 @@ export interface AgentCreated {
   seatId?: string;
   worktree?: AgentWorktree;
   nickname?: string;
+  launchedBy?: AgentLauncher;
 }
 
 export interface AgentWorktree {
   name: string;
   branch: string;
+}
+
+export interface AgentLauncher {
+  id: number;
+  gist?: string;
 }
 
 export interface AgentClosed {
