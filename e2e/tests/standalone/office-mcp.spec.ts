@@ -172,7 +172,7 @@ test.describe('Standalone / Pixel Office MCP', () => {
     test.setTimeout(90_000);
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible({ timeout: 30_000 });
-    await finishIntro(dialog, { mcp: true });
+    await finishIntro(dialog, 'allow');
     await waitForClaudeHookSetup(standalone.tmpHome);
     await arrangeNextClaudeInvocation(
       standalone.tmpHome,
