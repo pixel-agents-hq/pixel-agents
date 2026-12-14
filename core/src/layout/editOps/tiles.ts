@@ -62,6 +62,16 @@ export function wallSetOf(layout: OfficeLayout, idx: number): number {
   return layout.wallSets?.[idx] ?? 0;
 }
 
+/** The first coloured wall's set and colour (as stored): what new walls start from, in the
+ *  editor's wall tool and in an agent's edit alike. Null when no wall has a colour. */
+export function firstWallLook(layout: OfficeLayout): { set: number; color: ColorValue } | null {
+  for (let i = 0; i < layout.tiles.length; i++) {
+    const color = layout.tileColors?.[i];
+    if (layout.tiles[i] === TileType.WALL && color) return { set: wallSetOf(layout, i), color };
+  }
+  return null;
+}
+
 /** Whether (col, row) is a wall of this set and colour. */
 export function isWallLike(
   layout: OfficeLayout,
