@@ -8,6 +8,8 @@
  * one from the furniture-catalog it already loads.
  */
 
+import type { PlacedFurniture, TilePos } from './types.js';
+
 export type FurnitureCategory =
   'desks' | 'chairs' | 'storage' | 'decor' | 'electronics' | 'wall' | 'misc';
 
@@ -350,6 +352,19 @@ export function catalogEntry<E extends CatalogItem>(
   type: string,
 ): E | undefined {
   return catalog.entries.get(type);
+}
+
+/** Every tile of a placed item's footprint (empty when its type is unknown). */
+export function footprintTiles(catalog: FurnitureCatalog, item: PlacedFurniture): TilePos[] {
+  const entry = catalogEntry(catalog, item.type);
+  if (!entry) return [];
+  const tiles: TilePos[] = [];
+  for (let dr = 0; dr < entry.footprintH; dr++) {
+    for (let dc = 0; dc < entry.footprintW; dc++) {
+      tiles.push({ col: item.col + dc, row: item.row + dr });
+    }
+  }
+  return tiles;
 }
 
 /** The palette's entries of one category. */
