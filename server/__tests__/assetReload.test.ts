@@ -1,109 +1,34 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
-// Mock the asset loaders so we can assert WHICH loader runs for root vs external
-// dirs (the load-vs-loadExternal asymmetry) without needing real PNG fixtures.
+// The tile loaders stand in: the cache's shape is what is under test, not the PNGs.
 vi.mock('../src/assetLoader.js', () => ({
-  loadFurnitureAssets: vi.fn((dir: string) =>
-    Promise.resolve({ catalog: [{ id: `furn:${dir}` }], sprites: new Map([[`s:${dir}`, []]]) }),
-  ),
-  loadExternalCharacterSprites: vi.fn((dir: string) =>
-    Promise.resolve({ characters: [`char-ext:${dir}`] }),
-  ),
-  loadPetSprites: vi.fn((dir: string) =>
-    Promise.resolve({ pets: [`pet-root:${dir}`], manifests: [{ name: `m:${dir}` }] }),
-  ),
-  loadExternalPetSprites: vi.fn((dir: string) =>
-    Promise.resolve({ pets: [`pet-ext:${dir}`], manifests: [{ name: `me:${dir}` }] }),
-  ),
   loadFloorTiles: vi.fn((dir: string) => Promise.resolve({ sprites: [[`floor:${dir}`]] })),
   loadWallTiles: vi.fn((dir: string) => Promise.resolve({ sets: [[`wall:${dir}`]] })),
   loadCarpetTiles: vi.fn((dir: string) => Promise.resolve({ sets: [[`carpet:${dir}`]] })),
   loadDefaultLayout: vi.fn((dir: string) => ({ version: 1, marker: dir })),
-  mergeLoadedAssets: vi.fn((a, b) => ({
-    catalog: [...a.catalog, ...b.catalog],
-    sprites: new Map([...a.sprites, ...b.sprites]),
-  })),
-  mergePetSprites: vi.fn((a, b) => ({
-    pets: [...a.pets, ...b.pets],
-    manifests: [...a.manifests, ...b.manifests],
-  })),
 }));
 
-import * as assetLoader from '../src/assetLoader.js';
-import {
-  buildAssetCache,
-  loadAllFurniture,
-  loadAllPets,
-  loadExternalCharacters,
-} from '../src/assetReload.js';
-import { getPaletteCount } from '../src/paletteAssigner.js';
+import { buildAssetCache } from '../src/assetReload.js';
+import type { OfficeAssets } from '../src/externalAssets.js';
 
-beforeEach(() => {
-  vi.clearAllMocks();
-});
+describe('buildAssetCache', () => {
+  const assets = {
+    characters: { characters: [] },
+    pets: { pets: [], manifests: [] },
+    furniture: { catalog: [], sprites: new Map() },
+  } as unknown as OfficeAssets;
 
-describe('assetReload helpers', () => {
-  it('loadExternalCharacters loads only the external dirs (the built-in cast is the profiles)', async () => {
-    const result = await loadExternalCharacters(['e1', 'e2']);
+  it('reproduces the wrap/unwrap asymmetry', async () => {
+    const cache = await buildAssetCache('dist', assets);
 
-    expect(result.characters).toEqual(['char-ext:e1', 'char-ext:e2']);
-    expect(vi.mocked(assetLoader.loadExternalCharacterSprites).mock.calls.map((c) => c[0])).toEqual(
-      ['e1', 'e2'],
-    );
-    // the palette count = profiles (6 defaults) + these two
-    expect(getPaletteCount()).toBe(8);
-  });
-
-  it('loadAllPets uses the bundled loader for root and the external loader for extras (asymmetry)', async () => {
-    const result = await loadAllPets('root', ['e1']);
-
-    expect(result?.pets).toEqual(['pet-root:root', 'pet-ext:e1']);
-    expect(result?.manifests.map((m) => m.name)).toEqual(['m:root', 'me:e1']);
-    expect(vi.mocked(assetLoader.loadPetSprites).mock.calls.map((c) => c[0])).toEqual(['root']);
-    expect(vi.mocked(assetLoader.loadExternalPetSprites).mock.calls.map((c) => c[0])).toEqual([
-      'e1',
-    ]);
-  });
-
-  it('loadAllFurniture uses the same loader for root and externals, merged', async () => {
-    const result = await loadAllFurniture('root', ['e1', 'e2']);
-
-    expect(result?.catalog).toEqual([{ id: 'furn:root' }, { id: 'furn:e1' }, { id: 'furn:e2' }]);
-    // Furniture: loadFurnitureAssets for BOTH root and externals (no separate external loader).
-    expect(vi.mocked(assetLoader.loadFurnitureAssets).mock.calls.map((c) => c[0])).toEqual([
-      'root',
-      'e1',
-      'e2',
-    ]);
-  });
-
-  it('loadExternalCharacters with no external dirs is an empty list', async () => {
-    const result = await loadExternalCharacters([]);
-    expect(result.characters).toEqual([]);
-    expect(vi.mocked(assetLoader.loadExternalCharacterSprites)).not.toHaveBeenCalled();
-  });
-
-  it('buildAssetCache reproduces the wrap/unwrap asymmetry', async () => {
-    const cache = await buildAssetCache('dist', []);
-
-    // Wrapped: characters/pets/furniture keep their wrapper objects (no external characters here).
-    expect(cache.characters).toEqual({ characters: [] });
-    expect(cache.pets).toEqual({ pets: ['pet-root:dist'], manifests: [{ name: 'm:dist' }] });
-    expect(cache.furniture?.catalog).toEqual([{ id: 'furn:dist' }]);
+    // Wrapped: characters/pets/furniture are the loaded art as given.
+    expect(cache.characters).toBe(assets.characters);
+    expect(cache.pets).toBe(assets.pets);
+    expect(cache.furniture).toBe(assets.furniture);
     // Unwrapped: floor/wall/carpet store the inner array, not the wrapper.
     expect(cache.floorTiles).toEqual([['floor:dist']]);
     expect(cache.wallTiles).toEqual([['wall:dist']]);
     expect(cache.carpetTiles).toEqual([['carpet:dist']]);
     expect(cache.defaultLayout).toEqual({ version: 1, marker: 'dist' });
-  });
-
-  it('buildAssetCache merges external dirs into characters/pets/furniture at startup', async () => {
-    const cache = await buildAssetCache('dist', ['ext']);
-
-    expect(cache.characters.characters).toEqual(['char-ext:ext']);
-    expect(cache.pets?.pets).toEqual(['pet-root:dist', 'pet-ext:ext']);
-    expect(cache.furniture?.catalog).toEqual([{ id: 'furn:dist' }, { id: 'furn:ext' }]);
-    // Floor/wall/carpet are bundled-only: loaded from dist, never from the external dir.
-    expect(vi.mocked(assetLoader.loadFloorTiles).mock.calls.map((c) => c[0])).toEqual(['dist']);
   });
 });

@@ -36,7 +36,12 @@ import {
   WS_CLOSE_NO_SESSION,
   WS_CLOSE_UNAUTHORIZED,
 } from '../constants.js';
-import { isAllowedWebSocketOrigin, isLoopbackHost, standaloneHandshakeVerdict } from '../wsAuth.js';
+import {
+  isAllowedWebSocketOrigin,
+  isLoopbackHost,
+  standaloneHandshakeVerdict,
+  standaloneRequestRefusal,
+} from '../wsAuth.js';
 import {
   defaultUploadDirectory,
   saveUpload,
@@ -220,19 +225,13 @@ function registerFileUploadRoute(
     request: FastifyRequest<{ Params: { agentId: string } }>,
     reply: FastifyReply,
   ) => {
-    const verdict = standaloneHandshakeVerdict(
-      request.url,
-      request.headers.host,
+    const refusal = standaloneRequestRefusal(
+      { url: request.url, host: request.headers.host, origin: request.headers.origin },
       options.token,
       options.allowedHostnames,
     );
-    if (verdict === 'bad-token') {
-      void reply.code(401).send({ error: 'unauthorized' });
-    } else if (
-      verdict === 'untrusted-host' ||
-      !isAllowedWebSocketOrigin(request.headers.origin, request.headers.host)
-    ) {
-      void reply.code(403).send({ error: 'forbidden origin' });
+    if (refusal) {
+      void reply.code(refusal.status).send({ error: refusal.error });
     } else if (!ptyManager.has(Number(request.params.agentId))) {
       void reply.code(404).send({ error: 'no terminal for agent' });
     } else {

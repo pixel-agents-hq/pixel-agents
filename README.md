@@ -123,7 +123,7 @@ Click **Layout** to edit the office: paint floors, walls and carpets, place and 
 
 ### Office assets
 
-Use **Settings → Add Asset Directory** to load external characters, pets, and furniture. See [docs/external-assets.md](docs/external-assets.md) for furniture directory structure and manifest details. The visual asset manager at `scripts/asset-manager.html` helps create furniture manifests.
+Use **Settings → External assets** to link a pack of furniture, characters and pets, or a single furniture folder or image, or to import one from the device you are on (the office keeps its own copy). See [docs/external-assets.md](docs/external-assets.md) for furniture directory structure and manifest details. The visual asset manager at `scripts/asset-manager.html` helps create furniture manifests.
 
 ### Directories
 

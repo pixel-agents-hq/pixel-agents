@@ -5,7 +5,7 @@
  * come from two sources: contributed by the host (VS Code's workspace folders,
  * standalone's start directory — see hostDirectory.ts) or defined by the user in
  * the office. The user-defined ones are machine-wide, living in the shared
- * config tier next to externalAssetDirectories, so a Directory defined on the
+ * config tier next to externalAssets, so a Directory defined on the
  * phone shows up in VS Code and vice versa.
  *
  * Both hosts drive this one module rather than each growing its own copy: the

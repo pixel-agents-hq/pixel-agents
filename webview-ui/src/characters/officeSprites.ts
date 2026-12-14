@@ -1,6 +1,6 @@
 /**
  * The office wears the cast: profile N is palette N, followed by any char_N.png sprites
- * from external asset directories. Follows the cast store as a subscriber; the store
+ * from external assets. Follows the cast store as a subscriber; the store
  * doesn't know about the office. A repeated character's sheet (repeatClothes.ts) is
  * rendered on demand: a profile's with its clothes recoloured, an external sprite
  * hue-turned whole.
@@ -132,7 +132,7 @@ export function startOfficeSync(cast: CastSource): () => void {
   };
 }
 
-/** External asset directories' char_N.png, worn after the profiles. */
+/** External assets' char_N.png, worn after the profiles. */
 export function setExternalCharacterSprites(sprites: CharacterDirectionSprites[]): void {
   external = sprites;
   schedule(0);

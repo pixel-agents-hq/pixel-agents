@@ -7,11 +7,7 @@ import Fastify from 'fastify';
 import { agentCreatedMessage } from './agentMessages.js';
 import type { AgentRuntime } from './agentRuntime.js';
 import type { AgentStateStore } from './agentStateStore.js';
-import type {
-  AssetCache,
-  ReloadAssetsSideEffect,
-  SetHooksEnabledSideEffect,
-} from './clientMessageHandler.js';
+import type { AssetCache, SetHooksEnabledSideEffect } from './clientMessageHandler.js';
 import { handleClientMessage, uploadDirectoryOf } from './clientMessageHandler.js';
 import { readConfig } from './configPersistence.js';
 import {
@@ -24,6 +20,8 @@ import {
   WS_CLOSE_UNAUTHORIZED,
 } from './constants.js';
 import { applyReportedContext } from './contextUsage.js';
+import { registerExternalAssetRoutes } from './externalAssetRoutes.js';
+import type { ExternalAssets } from './externalAssets.js';
 import type { OfficeMcpFeature } from './mcp/composeOfficeMcp.js';
 import type { PcShellRegistry, PcShellView } from './pcShells.js';
 import { hookProviderById } from './providers/index.js';
@@ -65,8 +63,8 @@ export interface HttpServerOptions {
   onHookEvent?: (providerId: string, event: Record<string, unknown>) => void;
   /** Invoked when setHooksEnabled is toggled via WebSocket. Standalone installs/uninstalls hooks here. */
   onSetHooksEnabled?: SetHooksEnabledSideEffect;
-  /** Invoked when an external asset directory is added/removed. Standalone reloads + re-broadcasts assets here. */
-  onReloadAssets?: ReloadAssetsSideEffect;
+  /** The external assets: add, remove and reload over /ws, the list in a privileged office's snapshot. */
+  externalAssets?: ExternalAssets;
   /** PTY terminals for standalone-launched agents. Absent = terminal feature off
    *  (VS Code embedded mode, where the editor owns terminals). */
   ptyManager?: TerminalSessions;
@@ -167,6 +165,15 @@ export async function createHttpServer(options: HttpServerOptions): Promise<Http
     uploadDirectory: () => uploadDirectoryOf(options.store.getAdapter()),
     sourceDirectories: () => readConfig().directories.map((directory) => directory.path),
   });
+  // An imported asset's files, sent from the office's device (standalone: a
+  // VS Code webview cannot reach a route, it imports through the picker).
+  if (!options.embedded && options.externalAssets) {
+    registerExternalAssetRoutes(app, {
+      token: options.token,
+      allowedHostnames,
+      externalAssets: options.externalAssets,
+    });
+  }
 
   // ── Listen ──────────────────────────────────────────────────
 
@@ -331,7 +338,7 @@ function registerWebSocketRoute(
           runtime: options.runtime,
           cache: options.assetCache ?? null,
           onSetHooksEnabled: options.onSetHooksEnabled,
-          onReloadAssets: options.onReloadAssets,
+          externalAssets: options.externalAssets,
           packageRoot: options.packageRoot,
           privileged,
           ptyManager: options.ptyManager,

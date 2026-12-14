@@ -76,6 +76,24 @@ export function exists(p: string): boolean {
   }
 }
 
+/** Whether `p` is a folder (a link to one counts). */
+export function isFolder(p: string): boolean {
+  try {
+    return fs.statSync(p).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+/** Whether `p` is a file (a link to one counts). */
+export function isFile(p: string): boolean {
+  try {
+    return fs.statSync(p).isFile();
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Set of filesystem paths that normalizes every entry through {@link toPathKey}, so
  * membership survives the spelling differences described above. Drop-in for

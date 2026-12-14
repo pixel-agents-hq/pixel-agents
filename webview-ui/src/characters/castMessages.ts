@@ -39,7 +39,7 @@ export function handleCastMessage(msg: { type?: unknown }, office: CastOffice): 
     return true;
   }
   if (msg.type === 'characterSpritesLoaded') {
-    // External asset directories' char_N.png, worn after the character profiles
+    // External assets' char_N.png, worn after the character profiles
     setExternalCharacterSprites((msg as { characters: CharacterDirectionSprites[] }).characters);
     return true;
   }
