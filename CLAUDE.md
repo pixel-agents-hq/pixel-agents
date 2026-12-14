@@ -8,322 +8,66 @@ Pixel art office where AI agents (Claude Code terminals today, any tool tomorrow
 
 Strict layering: `core/` depends on nothing; `server/` depends only on `core/`; `webview-ui/` depends only on `core/`; `adapters/vscode/` depends on `core/` and `server/`. The standalone CLI never imports `adapters/vscode/` and vice versa.
 
-The tree below is one line per file. The full version, saying what each file owns and its rules, is `docs/design/file-map.md` — read a file's entry there before changing it, and update both when files are added or moved.
+`docs/design/file-map.md` is the tree of every file, saying what each owns and its rules — read a file's entry there before changing it, and update it when a file is added, moved or given a new job. The layers:
 
 ```
-core/                                Protocol + interface definitions (zero runtime side effects)
-  asyncapi.yaml                      AsyncAPI 3.0 contract — single source of truth
-  src/
-    messages.ts                      AUTO-GENERATED discriminated unions (do not edit)
-    schemas.ts                       AgentMeta, SpriteData, FurnitureCatalogEntry
-    provider.ts                      HookProvider, AgentEvent (the integration boundary)
-    teamProvider.ts                  Optional TeamProvider (Lead + Teammates)
-    transport.ts                     MessageTransport interface, TransportState
-    adapter.ts                       StateAdapter, AssetCache, PersistedAgent, AgentSeat
-    terminalAdapter.ts               TerminalAdapter (editor-driven terminal management)
-    normalizeProjectPath.ts
-    constants.ts
-    agentLabel.ts                    agentLabelOf: Nickname, else character name, else Directory
-    agentLabelSetting.ts             The agent label setting: its ONE parser, the alwaysShowLabels migration
-    permissionMode.ts                The Permission mode: offeredPermissionModes, launchPermissions (provider's flags), officeModeNeededFor
-    pcShells.ts                      PC shells, pure: isPcShellId, pcShellName, the saved list
-    discordInvite.ts                 The Intro's Discord invite: shown to a new user, one reminder, never once followed
-    soundSetting.ts                  The sound setting (volume, moments): defaults, wire check, stored read
-    isRecord.ts, localId.ts          The JSON-object guard; newLocalId
-    layout/                          The layout, pure, shared by editor and server (index.ts = barrel)
-      types.ts, constants.ts         OfficeLayout, TileType, Direction, Seat; grid limits
-      catalog.ts                     createFurnitureCatalog: entries, rotation/state/animation groups
-      editOps.ts + editOps/          Every pure layout edit: tiles, furniture, areas, grid, pets
-      sections.ts                    Touching tiles of one material (sectionAt, restyleSection)
-      layoutSerializer.ts            Tile map, walkGrid, layoutToSeats, (de)serialize + migrate
-      tileMap.ts                     Walkability, BFS
-      workstations.ts                Seat ↔ workstation pairing
-      visitSpot.ts                   A Visit's tile check and the spot beside furniture or a seat
-    furniture/                       The furniture contract (docs/adr/0005), pure
-      interactive.ts                 The manifest's `interactive` block + the ONE validator, withInteractive
-      pieceRules.ts                  The ONE rule set: pieceState, pieceLabel, pieceClick, pieceView, opensPanel
-      piecePlaces.ts                 The Directories of the Area a piece stands in
-    tutorial/quests.ts               TUTORIAL_QUESTS, TUTORIAL_NICKNAME
-    greeterCharacter.ts              The greeter's (and Guide's) character; a replay's (any of the cast)
-    assets/characterSheet.ts         The ONE reading of the sheet layout (sheetToDirectionSprites)
-    characters/                      The character model, pure, shared by webview and server
-      art/                           Wardrobe PNGs (one per part), wardrobe.json, artColors.ts
-      slots.ts                       The slot table: LAYERS, TABS, ACCESSORIES
-      renderer.ts                    CharacterRenderer: profile → 128×96 sheet
-      wardrobe.ts, sheet.ts          Art layout + manifest check; sheet geometry
-      color.ts                       The renderer's colour maths
-      repeatClothes.ts               A repeat's clothes colour
-      profiles.ts                    Profile edits (newProfile, setPart, setColor, randomize)
-      preview.ts                     previewPixels: standing frames side by side
+core/                          Protocol + interface definitions (zero runtime side effects)
+  asyncapi.yaml                The wire contract — single source of truth
+  src/messages.ts              AUTO-GENERATED from it (do not edit)
+  src/provider.ts              HookProvider, AgentEvent (the integration boundary); teamProvider.ts beside it
+  src/transport.ts, adapter.ts MessageTransport; StateAdapter, AssetCache, PersistedAgent
+  src/layout/                  The layout, pure, shared by editor and server (types, catalog, editOps, serializer, workstations)
+  src/furniture/               The furniture contract (docs/adr/0005): the `interactive` block, ONE validator, ONE rule set
+  src/characters/              The character model (art, slot table, renderer, profiles), shared by webview and server
+  src/tutorial/                TUTORIAL_QUESTS
 
-server/                              Lifecycle runtime + Fastify HTTP/WS server
-  src/
-    providers/hook/claude/           Reference HookProvider — only place that knows Claude specifics
-      claude.ts                      normalizeHookEvent, formatToolStatus, file fallback
-      claudeTeamProvider.ts          TeamProvider over ~/.claude/teams/<name>/config.json
-      claudeHookInstaller.ts         Consent-gated install/uninstall of our hook entries
-      claudeHookEntries.ts           Our hook entries as data: makeHookEntry, hook identity
-      claudeSettingsFile.ts          mutateClaudeSettings: the one guarded write of ~/.claude/settings.json
-      bundledScripts.ts              Path of, and copy to, ~/.pixel-agents/hooks/<name>
-      consentCopy.ts                 First-run consent disclosure text
-      commandIdentity.ts             The ONE "does this command run our script?" parser
-      statusLineBridge.ts            The usage bridge's statusLine command: make / recognize / unwrap
-      statusLineInstaller.ts         Wrap/unwrap the user's statusLine
-      claudeUsageBridge.ts           Claude's UsageBridge
-      sessionEnv.ts                  The CLI session markers an agent must not inherit
-      sessionMessaging.ts            The name SendMessage reaches a running session by (read from ~/.claude/sessions)
-      worktreeConvention.ts          Claude's WorktreeConvention: `.claude/worktrees`, session-dir naming, the process its lock names, symlinkDirectories
-      worktreeSettings.ts            `worktree.symlinkDirectories`, read from the user's and the project's Claude settings
-      skillPackaging.ts              A skill as Claude Code loads it: plugin manifest, SKILL.md, its slash command
-      claudeSignIn.ts                Claude's sign-in: `claude auth status` / `auth login` driven for the office
-      trustPrompt.ts                 Reading Claude's "trust this folder?" question off a screen
-      constants.ts                   Hook event names, script path
-      hooks/claude-hook.ts           Hook script (bundled to dist/hooks/claude-hook.js)
-      hooks/claude-statusline.ts     Status line bridge script
-      hooks/serverRegistry.ts        Both scripts' route to the live servers
-    providers/hook/consentExecutor.ts  applyConsentChoice: consent execution for both surfaces
-    providers/index.ts               Provider registry
-    mcp/                             The Pixel Office MCP (docs/design/pixel-office-mcp.md)
-    tutorial/                        The tutorial: owner, sightings, progress, copy, onboarding plugin, feature guide
-    agentRuntime.ts                  Lifecycle core: timers, scanners, HookEventHandler, SessionRouter
-    agentStateStore.ts               EventEmitter-backed single source of truth
-    sessionRouter.ts                 session_id → agent_id mapping, event buffering
-    dismissalTracker.ts              Unified dismissal state
-    hookEventHandler.ts              Dispatches normalized AgentEvent into runtime
-    httpServer.ts                    Fastify: hooks, health, /ws, SPA (standalone)
-    clientMessageHandler.ts          Single dispatch point for ClientMessage
-    server.ts                        Top-level composition
-    cli.ts                           npx pixel-agents entry
-    agentPersistence.ts              What of an agent survives a reload
-    agentMoves.ts                    Following an agent that moves mid-session (AgentMoves.relocate)
-    autoResume.ts                    An agent whose response broke midway is told to go on (`continue` after 30 s quiet, 3 in a row)
-    resumedTranscript.ts             The transcript a /resume typed in a launched agent's terminal moved to (both surfaces)
-    transcriptNames.ts               A provider's transcript names: transcriptSuffix, transcriptFileName
-    backgroundSpawns.ts              A lead's live background spawns and their rules
-    subagentWatch.ts                 Shadow store watching unnamed background spawns
-    fileStateAdapter.ts              Namespaced ~/.pixel-agents/ persistence
-    configPersistence.ts             config.json
-    layoutPersistence.ts             layout.json, atomic tmp+rename
-    worktreeGit.ts                   The ONLY code that runs git
-    worktreeRegistry.ts              worktrees.json: the only proof of ownership, per-repo queue, holder
-    worktreeCreate.ts                create + fitOut (lock, .worktreeinclude copies, symlinks)
-    worktreeInspect.ts               What a Worktree holds: uncommitted files, own commits, size
-    worktreeRetire.ts                The leave rules: retire, retireWith, decide, deleteParkedBranch
-    worktreeRestore.ts               A resume's restore of a kept or removed Worktree
-    worktreeSweep.ts                 The startup sweep
-    cliWorktrees.ts                  The CLI's own worktrees (Claude Code's): read, never retired; the list's Remove
-    worktreeListing.ts               worktreesOf: the ONE listing of a Directory's Worktrees
-    worktreeOptions.ts               The new-worktree modal's offer and a launch's choices
-    worktreeOccupancy.ts             Who still runs in a Worktree (holdsWorktree)
-    worktreeLeave.ts                 The office's side of a Worktree's end: handleCloseAgent, sweepWorktrees
-    worktreeLaunch.ts                A launch into a new Worktree
-    worktreeResume.ts                Worktrees in the conversations; resumeConversation
-    worktreeAttribution.ts           Worktree attribution for scanners and moved agents
-    worktreeLocation.ts              The ONE owner of the worktree path shape, as the provider's `worktrees` convention gives it
-    directories.ts                   Directories: host+user union, save/remove, directoryAt
-    terminal/                        Standalone terminals (docs/design/standalone-terminal.md)
-      ptySessionManager.ts           In-process sessions (default); ptyHost.ts etc. = the dev PTY host
-      standaloneLaunches.ts          The office's launches as operations
-      launchAsks.ts                  LaunchAsks + checkLaunchAsks
-      terminalScreen.ts              readScreen: a session's visible rows + token
-      agentTerminals.ts              AgentTerminals (has / screen / write), typeInto
-      terminalEnv.ts                 terminalEnv, inheritedEnv
-      spawnTarget.ts                 What the PTY is asked to run (Windows: the command resolved over PATH × PATHEXT; a batch file through cmd.exe)
-      pcShells.ts                    StandalonePcShells: the registry over standalone's backend
-      fileUploads.ts                 Files sent to a terminal: upload directory, sweep, naming
-      localFile.ts                   Finding a sent file already on this machine
-      terminalPaths.ts               Printed paths: which exist on this disk, showing one in the file manager
-      trustPrompt.ts                 --trust-directories: answering the CLI's trust question for launched agents
-    usageLimits.ts                   Usage bars: last report per provider, PRIVILEGED_BROADCAST_TYPES
-    adapterSettings.ts               Per-adapter settings, both surfaces: keys, reads, the set messages, settingsSnapshot
-    cardOrder.ts                     The agent cards' order
-    cliSignIn.ts                     CliSignIns: the Intro's sign-in messages, one sign-in per provider, both surfaces
-    conversations.ts                 The sidebar's recent conversations
-    officeFacts.ts                   OfficePlaceFacts, built once per surface
-    pcShells.ts                      PcShellRegistry: the ONE owner of live PC shells; handlePcShellMessage
-    pcShellPlace.ts                  Where a PC shell opens
-    visits.ts                        Visits: start/end, snapshot, ending on the next turn
-    messageShow.ts                   Message shows: broadcastMessageShow; showSessionMessage (the CLI's own sends)
-    agentMessages.ts                 agentCreatedMessage
-    recentCharacters.ts              The roster's recency
-    characterRemap.ts                Renumbering after a save that inserts or deletes characters
-    characterProfilesPersistence.ts  The ONE owner of characters.json + wardrobe-items.json
-    characterProfilesStore.ts        The cached cast
-    characterArt.ts                  The server draws characters (pngjs)
-    paletteAssigner.ts               assignPaletteIfNeeded
-    contextUsage.ts                  The context gauge
-    jsonFileWatcher.ts               Generic watcher + writeJsonAtomic
-    processAlive.ts                  isProcessRunning: signal-0 liveness probe
-    fileWatcher.ts                   Hybrid fs.watch + polling, JSONL line buffering, /clear detection
-    transcriptParser.ts              JSONL parsing for heuristic / file-fallback mode
-    timerManager.ts                  Waiting / permission timers
-    assetLoader.ts                   PNG → SpriteData via pngjs
-    furnitureLoader.ts               The furniture's reading (one manifest reader), re-exported by assetLoader.ts
-    assetMessages.ts                 The art messages (characters, pets, furniture), built once
-    externalAssets.ts                External assets: the list, the one load with a report per asset, add / import / remove / reload
-    externalAssetShape.ts            What a path is (pack, one furniture, one image) and one asset's load, no state
-    externalAssetImport.ts           Imported assets' files: the import's staging, path and size checks, the host copy, what was sent and its folder name
-    externalAssetRoutes.ts           POST /api/external-assets/import (standalone), behind the file route's gate
-    teamUtils.ts                     Inline-teammate helpers
-    wsAuth.ts                        standaloneHandshakeVerdict, standaloneRequestRefusal (the write routes' gate), token redaction
-    types.ts                         ServerAgentState
-    constants.ts                     All timing/scanning constants
-  __tests__/                         Vitest suites
-  manual-hook-events.http            Manual hook testing helper
+server/                        Lifecycle runtime + Fastify HTTP/WS server
+  src/providers/hook/claude/   Reference HookProvider — the only place that knows Claude specifics
+  src/mcp/                     The Pixel Office MCP
+  src/tutorial/                The tutorial
+  src/terminal/                Standalone terminals, the PC shells' backend, files sent to a terminal
+  src/worktree*.ts             Worktrees (worktreeGit.ts is the ONLY code that runs git)
+  src/agentRuntime.ts          Lifecycle core; agentStateStore.ts, sessionRouter.ts, hookEventHandler.ts beside it
+  src/httpServer.ts            Fastify: hooks, health, /ws, SPA; clientMessageHandler.ts is the one ClientMessage dispatch
+  src/server.ts, cli.ts        Top-level composition; the `npx pixel-agents` entry
+  src/constants.ts             All timing/scanning constants
+  __tests__/                   Vitest suites
 
-adapters/vscode/                     VS Code surface — composes core + server
-  extension.ts                       activate() / deactivate()
-  PixelAgentsViewProvider.ts         WebviewViewProvider, thin bridge to AgentRuntime
-  vscodeWorktrees.ts                 The window's side of Worktrees
-  agentManager.ts                    Terminal lifecycle, restore, persist
-  vscodeTerminalAdapter.ts           TerminalAdapter implementation
-  vscodePcShells.ts                  PC shells as integrated terminals
-  vscodeOfficeMcp.ts                 The Pixel Office MCP as VS Code composes it
-  uninstall.ts                       vscode:uninstall hook
-  migrateVsCodeState.ts              One-time legacy state migration (verify-before-clear)
-  constants.ts                       VS Code IDs, command names, key names
+adapters/vscode/               VS Code surface — composes core + server (extension.ts, PixelAgentsViewProvider.ts, agentManager.ts)
 
-webview-ui/                          React 19 + Canvas UI (depends only on core/)
-  src/
-    transport/                       createTransport() (the one runtime branch), postMessage + WebSocket, onReconnect
-    runtime.ts                       isBrowserRuntime detection; officeRunsTerminals
-    loopbackHostname.ts              isLoopbackHostname: is the page open on the host (DOM-free)
-    awaitingAnswer.ts                awaitingAnswer: a store request not yet answered (usage, sign-in)
-    browserMock.ts                   Standalone-browser asset fetch + message injection
-    testHooks.ts                     window globals exposed for e2e
-    main.tsx, App.tsx                React entry; composition root
-    constants.ts                     Webview magic numbers/strings
-    notificationSound.ts             Web Audio API chime: playChime(moment), the slider's preview
-    changelogData.ts                 Changelog modal content; About's links and contributors
-    components/                      React UI (toolbars, modals, settings)
-      IntroDialog.tsx, IntroChoices.tsx, IntroSignIn.tsx  The Intro (the greeter's dialog box), its choices step and its sign-in step
-      IntroOptions.tsx, introOptionsSlot.ts  The Intro's menu pieces: the options (stacked, or inline in the dialog box), a panel
-      introDialogRules.ts, introSpeech.ts  The dialog's steps, titles, lines, messages and camera target (pure); a menu's lines for the greeter (`useSay`)
-      useIntroCamera.ts              The Intro's camera tick (greeter spot, office width, greeter ready)
-      LoadingScene.tsx + loadingScene*.ts  The loading screen (dev preview: /loading.html)
-      ui/                            Button, Switch, ReadMore, pixelIcons (8×8), pixelGrid, PixelSvg, PixelIcon, PixelText, pixelFont
-      AgentCard.tsx, PcShellCard.tsx One card per agent / PC shell
-      AgentCardList.tsx              The card bar's cards for BOTH shells
-      cardBar.ts                     Pure card-bar rules (order, variant, close mode)
-      useCardReorder.ts              Drag-to-reorder
-      drawerRowButtons.ts            The launch drawer's row buttons (pure)
-      TerminalDrawer.tsx             Desktop standalone terminal panel
-      TerminalPaneStack.tsx, TerminalPane.tsx  The agents' xterm panes
-      MobileAgentBar.tsx             Mobile bottom bar
-      CharacterPicker.tsx            Roster carousel
-      MobileTerminalPage.tsx, MobileKeyBar.tsx  Phone terminal page + accessory keys
-    settings/                        The Settings window
-      SettingsWindow.tsx             Frame: category list + page, side panel or full-screen list-then-page by width
-      settingsCategories.ts          SETTINGS_CATEGORIES: the categories as data (id, title, exists, parent, Page)
-      settingsEnv.ts                 What each page needs from App, one part per page
-      settingsStore.ts, useSettings.ts  Per-adapter settings (sound, agent labels, Permission mode, General's switches, upload folder): store, hook, changes
-      externalAssetsStore.ts         The external assets list, for its page
-      hooksStatusStore.ts            Each provider's hooksStatus (install state, arrivals, terms), for the Intro and the provider page
-      rows.tsx                       SettingRow + the primitives: SwitchRow, ChoiceRow (on ChoiceButtons), TextFieldRow, ActionRow, ConfirmLine; SubRows
-      pages/                         One file per category: General, Sound, Agents, Provider, OfficeMcp, ExternalAssets, Help
-      pages/PermissionModeRow.tsx    Agents → Permission Mode: ask / auto / skip
-      pages/AgentLabelsPage.tsx      Agents → Labels, the Agent Labels page: statuses, parts, size, opacity
-      pages/AgentLabelPreview.tsx    The agent label preview: two sample characters at their desks wearing the office's own label
-      pages/labelPreviewScene.ts     The preview's workstation (chair, desk, PC) through the office's own seat and pairing rules
-      pages/OfficeMcpToolGroupRow.tsx One tool group's level and its tools, each switched by hand
-    officeMcp/                       The MCP in the office: agent edit status + undo bars, consent store, picture_layout drawing
-    pcShells/                        PC shells in the office: store, panels, Directory selector, close dialog
-    tutorial/                        The tutorial in the office: store, ask, checklist panel
-    messages/                        Message dialogs: messageDialogStore (store + timing rules), MessageDialogs, presentMessage (walk → dialog)
-    usage/                           UsageBars, PixelHeart, usageBarView (pure), usageStore
-      useUsageBarsShown.ts           Whether the bars are drawn: bridge on, account has plan limits
-    signIn/                          The CLI sign-in in the office: signInStore, useCliSignIn
-    conversations/                   ConversationList, sidebar, phone panel, search
-    worktrees/                       Worktrees in the office: worktreesStore, decision + list rules (pure), the new-worktree ask
-    music/                           The office radio: composer (pure, seeded), moods, song codes, musicEngine, player UI
-    mobile/                          The phone shell: MobileShell, MobileMenu, useMobileShell, edgeSwipe, keyboardViewport
-    touch/                           touchPrimitives (findTouch, withinTapSlop), trackpad
-    terminal/                        Standalone xterm support
-      terminalClient.ts              /terminal/:agentId socket (reconnect, replay)
-      terminalLinks.ts, linkProvider.ts, hardWrap.ts  URL lookup, links, tokens broken across rows
-      terminalPaths.ts, pathLinks.ts Printed paths as links to the host's file manager (office on the host only)
-      touchGesture.ts, touchInput.ts Terminal touch state machine + DOM adapter
-      selectionMath.ts, selectionOverlay.ts  Selection, Copy / Paste pills, handles
-      inputArea.ts                   The TUI's input area
-      fileSending.ts, fileUpload.ts  Files to the terminal
-      clipboard.ts, clipboardKeys.ts, flowCopy.ts  Clipboard write/read, chords, copy text
-      terminalDom.ts                 xterm screen geometry
-    hooks/
-      useExtensionMessages.ts        ServerMessage → OfficeState mutations
-      useEditorActions.ts, useFurnitureColorActions.ts, useEditorKeyboard.ts  Layout editor state + input
-      introTourState.ts, useIntroTour.ts  Intro tour reducer + wiring
-      useTerminalDrawer.ts, terminalPanes.ts  Terminal-pane model for both shells
-      launchLatch.ts, useLaunchActions.ts, useRosterLaunch.ts  Launching and its latch
-      drawerWidth.ts, useSlidePanel.ts, slideTransitions.ts  Drawer width and side-panel motion
-      useFrameTick.ts, useLongPress.ts, useDismiss.ts, useHoverPin.ts  Small UI hooks
-      useIsMobile.ts, useKeyboardViewport.ts  Mobile breakpoint (never in VS Code), keyboard viewport
-    characters/                      The cast (docs/design/characters.md)
-      loadWardrobe.ts                The browser's wardrobe loader
-      cast.ts, castStore.ts, castMessages.ts  CastStore (draft, save, sync) and its wiring
-      items.ts, history.ts           Custom items; undo/redo
-      officeSprites.ts               Cast → office sprites
-      profiles.ts                    Labels, export names, parseConfigFile
-      ui/                            CharactersView and its panes
-    office/
-      types.ts                       OfficeLayout, Character, etc.
-      toolUtils.ts                   STATUS_TO_TOOL, extractToolName
-      projection.ts                  World→screen math for renderer + DOM overlays
-      agentLabelView.ts              What an agent label shows (the pure rule)
-      agentLabelFacts.ts             What a label is about: a character's status, activity, dot, parts (pure)
-      colorize.ts                    Colorize + Adjust
-      floorTiles.ts, wallTiles.ts    Floor sprites; wall auto-tile
-      contextGauge.ts, ContextBar.tsx  The context gauge
-      sprites/                       spriteData.ts (pixel data), spriteCache.ts
-      editor/                        editorActions, editorState, editorRenderState, EditorToolbar, LayoutFileMenu
-      layout/                        furnitureCatalog, layoutSerializer (bound to the webview's catalogue)
-      engine/
-        officeState.ts               Game world
-        characters.ts                Character FSM + wander AI, updateVisit
-        visitsController.ts, agentVisit.ts  Errand stacks; agentVisit / agentMessageShow
-        piecesController.ts          Interactive furniture in the office (os.pieces)
-        buildout.ts, buildoutPlayer.ts, buildoutRender.ts  The Buildout: plan (pure) + player + its removals as drawn
-        greeterHandoff.ts            The greeter's walk to the Guide's seat
-        blink.ts                     Blink clocks
-        gameLoop.ts, renderer.ts     rAF loop; canvas rendering
-        editorOverlay.ts             The layout editor's overlays over a frame
-        selectionButtons.ts          The selected item's rotate/delete buttons
-        matrixEffect.ts, matrixEffectState.ts  Spawn/despawn rain
-      components/
-        OfficeCanvas.tsx             Canvas, resize, DPR, hit-testing, drag-to-move
-        useCanvasTouchGestures.ts    Touch pan / pinch / tap
-        ToolOverlay.tsx              Agent labels + speech bubbles over the characters
-        AgentLabel.tsx               The agent label, drawn from plain facts
-        CachedSpriteCanvas.tsx       A cached sprite canvas shown in the DOM
-        FurnitureLabel.tsx           The Furniture labels (the piece's line; a clicked piece also takes the camera: `cameraPieceUid`)
+webview-ui/                    React 19 + Canvas UI (depends only on core/)
+  src/transport/               createTransport() (the one runtime branch)
+  src/hooks/useExtensionMessages.ts  ServerMessage → OfficeState mutations
+  src/office/                  The office: engine/ (OfficeState, characters, renderer), editor/, layout/, components/
+  src/components/              React UI: the Intro, cards, terminal drawer and panes; ui/ primitives
+  src/settings/                The Settings window, one file per page
+  src/<feature>/               characters, terminal, mobile, pcShells, tutorial, messages, usage, signIn, conversations, worktrees, music, officeMcp
 
-e2e/                                 Playwright suite (real VS Code + mock-claude scenarios)
-  fixtures/                          VS Code + standalone fixtures, mock-claude and its scenario runner
-  helpers/                           Launch, scenario builder, office locators, hooks, teams
-  tests/claude/                      hooks-on/, hooks-off/ (VS Code)
-  tests/standalone/                  Standalone specs (headless browser)
-  README.md                          Auto-generated test inventory
-
-scripts/
-  generate-messages.ts               AsyncAPI → core/src/messages.ts
-  run-e2e.mjs                        Playwright wrapper
-  generate-e2e-inventory.mjs         Splices the test list into e2e/README.md
-  build-allure-report.mjs, assemble-vercel-output.mjs  Allure report
-  asset-manager.html, wall-tile-editor.html, jsonl-viewer.html  Browser tools
-  generate-wall-sets.mjs             Generates wall_1…wall_8.png
+e2e/                           Playwright suite (real VS Code + standalone, mock-claude scenarios)
+scripts/                       generate-messages.ts (AsyncAPI → messages.ts), e2e wrappers, browser tools
 ```
 
 ## Keeping the docs in step
 
 `CLAUDE.md` holds summaries; the detail lives in `docs/design/`. **When a change alters how one of these areas works, update its doc in the same change**, and the summary here when the change touches something the summary states. A doc that disagrees with the code is a bug.
 
-| Area                                     | Doc                                            |
-| ---------------------------------------- | ---------------------------------------------- |
-| Any file added / moved / given a new job | `docs/design/file-map.md` (and the tree above) |
-| Pixel Office MCP                         | `docs/design/pixel-office-mcp.md`              |
-| Characters                               | `docs/design/characters.md`                    |
-| PC shells                                | `docs/design/pc-shells.md`                     |
-| Office UI                                | `docs/design/office-ui.md`                     |
-| Standalone terminal                      | `docs/design/standalone-terminal.md`           |
+| Area                                     | Doc                                                                              |
+| ---------------------------------------- | -------------------------------------------------------------------------------- |
+| Any file added / moved / given a new job | `docs/design/file-map.md` (the layers above only when a folder or layer changes) |
+| A message added or changed               | `docs/design/protocol.md` (after `core/asyncapi.yaml`; the counts here)          |
+| Teams, Teammates, background spawns      | `docs/design/teams.md`                                                           |
+| Hooks consent, the hook installer        | `docs/design/hooks-consent.md`                                                   |
+| Pixel Office MCP                         | `docs/design/pixel-office-mcp.md`                                                |
+| Tutorial                                 | `docs/design/tutorial.md`                                                        |
+| Characters                               | `docs/design/characters.md`                                                      |
+| PC shells                                | `docs/design/pc-shells.md`                                                       |
+| Sign-in                                  | `docs/design/sign-in.md`                                                         |
+| Usage bars                               | `docs/design/usage-bars.md`                                                      |
+| Recent conversations                     | `docs/design/conversations.md`                                                   |
+| Office UI                                | `docs/design/office-ui.md`                                                       |
+| Layout editor                            | `docs/design/layout-editor.md`                                                   |
+| Assets, furniture, tiles, sprites        | `docs/design/asset-system.md`                                                    |
+| Standalone terminal                      | `docs/design/standalone-terminal.md`                                             |
 
 New detail goes in the doc, not here: add to `CLAUDE.md` only what a newcomer must know before opening the doc.
 
@@ -365,8 +109,9 @@ Adding a new CLI integration is one subdirectory under `server/src/providers/hoo
 
 `core/asyncapi.yaml` is the contract. Pinned to **3.0.0** because `@asyncapi/modelina@5.10.1` declares `supportedVersions: ['3.0.0']` only; bumping to 3.1.0 produces `export type Root = any`. Revisit when Modelina ships 3.1.0 support.
 
-- **71 ServerMessage variants** (server → client): agent lifecycle, agent activity, sub-agent activity, team + context usage, visits (`agentVisit` — `{ id, to, facing, stay }` or `{ id, cleared: true }`, every office and the connect snapshot; `agentMessageShow` — `{ fromId, toIds, gist }` (the gist alone, one line of at most 80 characters), a Message sent through the MCP or with the CLI's own session messaging (read off the sender's transcript), shown as a dialog at the office's foot, the offices open at the time only, no snapshot replay), character profiles (`characterProfilesLoaded`, `recentCharactersLoaded` — the roster's most-recently-launched order, server-kept and machine-wide so every office lists the roster alike), assets, external assets (`externalAssetsLoaded` — every external asset with its path, kind (`pack` | `furniture` | `image`), origin (`linked` | `imported`), counts, loaded ids and problems, privileged sockets only: on connect and after every add, remove or reload, beside the art re-sent to every office; `externalAssetRejected` — an add whose path is none of the three kinds, or a refused import (`import: true`), with the reason, to its sender alone, nothing saved; `externalAssetImportCollision` — an import named as an earlier one, to its sender, which asks before sending it again with `replace`), access (`officeAccess` — sent first on `webviewReady`; `readOnly` hides every control a read-only office would only have refused), settings (`soundUpdated` — the master switch and the sound setting, broadcast to every office on a change, to its sender alone when its `setSound` was refused; `agentLabelUpdated` — the agent label setting, to every office of the adapter after a change, to its sender alone after a refused one; `settingsLoaded.permissionMode` + `offeredPermissionModes` — the host's Permission mode and the modes its CLI can run; `permissionModeUpdated` — the Permission mode, broadcast to every office on change because every launch reads it; `hooksStatus` — a provider's hooks install state, with its own consent `headline` + `disclosure`, behind the Settings switch's Read more) + directories (`directoriesLoaded`, `directorySaved` — a save's ack to its sender, carrying the entry as stored, whose name keys the Area mapping; `directoryRejected`, `directorySuggestions`), worktrees (`worktreeRejected` — a Worktree launch or resume that could not be done, `worktreeDecisionRejected` — a `decideWorktree` that could not be, each to its sender alone; `agentCloseQuestion` — a `closeAgent` on an agent that would leave a Worktree of ours with uncommitted files, answered to its sender INSTEAD of closing (the agent keeps running until a `closeAgent` carrying `worktreeChoice` comes back); `agentCreated.worktree` and `existingAgents.worktrees` (by id) carry an agent's `{ name, branch }`, `agentWorktreeChanged` its new one (or none) when it moves itself into or out of a worktree mid-session; `worktreeOptions` — the new-worktree modal's name, prefix and branches, to its asker alone; `worktreesLoaded` — one Directory's Worktrees with state, size, uncommitted files and commits of their own, and `cliName` (the provider's display name for the CLI whose own worktrees, `owner: cli`, are listed: their badge reads `<cliName>'s`, `CLI's` without it), privileged sockets only: on request, on connect, after every change), terminal, card order (`cardOrderLoaded` — sent on `webviewReady` before `existingAgents`, broadcast after every save), CLI sign-in (`cliSignInStatus` — `{ signedIn, planLimits?, cliMissing?, signInUrl?, openedOnHost?, error? }`, to its asker alone: the answer to the three sign-in messages, and a sign-in's end to the office that started it), usage bars (`usageBridgeStatus`, `usageLimits` — privileged sockets only), Pixel Office MCP (`officeMcpConsentRequest` — the Intro's fifth step, after the hooks asks, privileged only; `officeMcpStatus` — consent + `toolGroups` (each group this adapter offers: level or `custom`, and tools, each `on` or not), privileged only; `agentLayoutEditStatus` — the agent whose layout edit the editor's undo button would revert, or none; with `refused` to the office whose press was refused; `agentCharacterEditStatus` — the same for the Characters view's undo, plus `summary` (what the edit did) and `landed` on the broadcast as an edit lands, which the view's status line names), conversations (`conversationsLoaded` — each Directory's `more` says older ones exist; `conversationSearchResults` — to its asker, echoing the request), tutorial (`tutorialStatus` — whether the Intro may offer it, its copy and the run under way, privileged connections of an office that offers the Pixel Office MCP; `tutorialRejected` — a `startTutorial` that started nothing, to its sender alone), PC shells (`pcShellsLoaded` — every live PC shell `{ id, uid, furnitureType, directoryName? }`, the whole list, privileged sockets only (a view-only office sees agents, never shells), on each change and in the connect snapshot; `panelsInUse` — `{ uids }`, the pieces whose panel is in use and nothing else, to EVERY office beside it: a view-only office lights those PCs and labels them "Busy"; `pcShellReady` — the shell that answers an `openPcShell`, to its sender; `pcShellCloseQuestion` — a `closePcShell` on a shell with a command still running, answered to its sender INSTEAD of closing (`command` when `ps` could tell); `pcShellRejected` — an open that could not be done, to its sender), diagnostics.
-- **60 ClientMessage variants** (client → server): lifecycle (`webviewReady`, `launchAgent` — `worktree: true` launches into a new Worktree (`worktreeName`, `worktreeFrom` from the new-worktree modal), `focusAgent`, `closeAgent` — `worktreeChoice` (+ `confirmedFiles` for a discard) answers an `agentCloseQuestion`), layout (`saveAgentSeats`, `saveLayout`, `exportLayout` — the layout on screen, for the host's save dialog, `importLayout`), characters (`saveCharacterProfiles` — profiles plus, optionally, the custom wardrobe items, `exportFile` — VS Code save dialog for generated files), card order (`saveCardOrder`), Pixel Office MCP (`officeMcpConsentResponse` — `allow` | `decline`, an absolute state; `setOfficeMcpEnabled`, `setOfficeMcpToolGroup { group, level }`, `setAllOfficeMcpToolGroups { level }` (each clearing the hand switches of the groups it sets), `setOfficeMcpTool { tool, on }` (one tool by hand; `tutorial` and unknown tools refused) — Settings, all effective at once for running agents; `layoutEditing {dirty}` — the editor holds unsaved changes, agents' layout edits wait; `undoAgentLayoutEdit` — the editor's "Undo <agent>'s edit"; `charactersEditing {dirty}` — the Characters view holds an unsaved draft, agents' Character edits and their undo wait; `undoAgentCharacterEdit` — the Characters view's "Undo <agent>'s edit"), CLI sign-in (`requestCliSignInStatus`, `startCliSignIn { onHost, account? }` — runs the provider's login, replacing one under way; `onHost` lets the CLI open a browser on the host, `submitCliSignInCode { code }` — the code its page ended on, taken only from the office that started it), settings (`setSoundEnabled`, `setSound` — the whole sound setting (volume and a switch per moment: turn done, waiting for input, permission request), `setHooksEnabled`, `setUsageBridgeEnabled`, `setWatchAllSessions`, `setAgentLabel` — the whole agent label setting (core `agentLabelSetting.ts`, one parser; a malformed one refused), `setLastSeenVersion`, `setDiscordInvite` — the Intro's Discord invite count `{ shown, joined }`, stored per surface and sent back in `settingsLoaded.discordInvite` (core `discordInvite.ts`: a new user's first, one reminder, never once followed), `setPermissionMode` — ask | auto | skip (auto until one is set), for every launch and resume (an agent's launch_agent may name a mode no looser, as the provider ranks its modes: `permissionModeNeeds`), `setShowHostDirectories` — whether the host's own Directories are listed, off by default; only the list is gated, launches still name agents after them, `setUploadDirectory` — where files sent to a terminal are saved, answered with `settingsLoaded.uploadDirectory`; `replayIntro` — Settings → Replay the Intro: the Intro's asks again to the sender (the MCP's only where the office offers it), whatever was answered, its choices starting from what is on now), directories (`saveDirectory`, `removeDirectory`, `requestDirectorySuggestions`), conversations (`requestConversations` — optional per-Directory `limits` for "Show 5 more", `searchConversations` — title search, `limit` paged, optionally one Directory, `resumeConversation`), tutorial (`startTutorial` — the greeter sat down: launch the Guide; `skipTutorialQuest`, `quitTutorial`), PC shells (`openPcShell { uid, directory? }` — a piece's live shell, else a new login shell in the named Directory (the office's Directory selector; refused unless it is one of the Area's), else the single Directory of its Area, else home; `closePcShell { id, confirmed? }` — idle closes at once, a running command asks first; both privileged and refused where the office runs no terminal), worktrees (`requestWorktreeOptions` — the row's worktree button opens `NewWorktreeModal` (name + branch to start from) and asks this first, `requestWorktrees`, `decideWorktree` — `save` | `keep` | `discard` (a discard carrying the file count the user confirmed) from the decision dialog, `remove` | `deleteBranch` (with `confirmedCommits`) from the Worktrees list), terminal, discovery + assets, external assets (`addLinkedAsset` — a path (a pack, one furniture's folder or one image; its kind detected on add), or none in VS Code to open its picker (a file or a folder), `importExternalAsset` — VS Code's import: a path or the picker, copied into the office's own folder, `replace` once confirmed (a browser imports over `POST /api/external-assets/import`); `removeExternalAsset { id }` — a linked asset is only forgotten; `reloadExternalAssets { id? }` — one, or all), diagnostics.
+- **71 ServerMessage variants** (server → client) and **60 ClientMessage variants** (client → server). **`docs/design/protocol.md` lists every one by area, with what it carries and who receives it — read it before adding or changing a message**, and update it and these counts in the same change.
+- **A new ClientMessage is privileged by default**: an unprivileged (view-only) connection may send `webviewReady` and nothing else (see "HTTP + WebSocket Server").
+- **Who hears what**: account and machine data (usage, PC shells, external assets, worktrees, the MCP's status, the tutorial) go to privileged sockets only; an answer or a refusal goes to its sender alone; a broadcast is never replayed, so whatever a late office needs is in the connect snapshot.
 
 Both unions use `oneOf` with `discriminator: type`. Every concrete message sets `additionalProperties: false`.
 
@@ -410,29 +155,13 @@ export type TransportState = 'connecting' | 'connected' | 'reconnecting' | 'disc
 
 Optional extension for CLIs that support team workflows (Claude Agent Teams today). Semantic queries (`discoverTeammates`, `getTeamMembers`, `getTeamMetadataForSession`, `extractTeammateNameFromEvent`, `isTeammateSpawnCall`) — providers choose their own storage strategy.
 
-Four teammate modes:
+**Full reference: `docs/design/teams.md` — read it before touching teammate detection, `backgroundSpawns.ts`, `subagentWatch.ts`, the team and background-agent scans, or the Subtask gate in `useExtensionMessages.ts`.** It covers the four teammate modes, implicit teams (Claude 5) and their generations on resume, sidecar-backed background spawns, interim notices and dismissal.
 
-| Mode                            | Trigger                                          | Detection                                                                                                                                                                                                                                                                                                                                                                               |
-| ------------------------------- | ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Basic subagent (teams OFF)      | `Task(...)` or `Agent(run_in_background: false)` | `subagentStart` with team gate not matched, or JSONL `agent_progress`                                                                                                                                                                                                                                                                                                                   |
-| Inline teammate (teams ON)      | `Agent(run_in_background: true)` in-process      | `onTeammateDetected` → `discoverTeammates(projectDir, leadSessionId)`                                                                                                                                                                                                                                                                                                                   |
-| Session teammate (teams + tmux) | `Agent(run_in_background: true)` in tmux pane    | Own session, own hooks, routes through normal flow                                                                                                                                                                                                                                                                                                                                      |
-| Implicit-team agent (Claude 5)  | `Agent(...)` — background by default, NO flag    | Lead-side: spawn tool_result `agent_id: <name>@<team>` → `extractTeammateSpawnFromToolResult` sets lead `teamName`; teammate = own top-level UUID session tagged `teamName`/`agentName` on every record, discovered by `discoverTeammates(projectDir, leadSessionId, teamName)` and fast-attached in `onExternalSessionDetected` (bypasses the Watch All gate when the lead is tracked) |
-
-Newer harnesses (Claude 5) never tag the LEAD's records with team metadata and never write `agent_progress`/`queue-operation` records for these spawns — the spawn tool_result and the teammate's own session (own JSONL, own hooks) are the only signals. The implicit team writes `~/.claude/teams/session-<8hex>/config.json` (its `leadSessionId` matches no transcript on disk — don't link by it). Own-session teammates are registered with the SessionRouter (`setTeammateRegisterCallback`) so their hooks route directly to them.
-
-**Team generations on resume (last-wins latch)**: every CLI run of a session mints a FRESH implicit team, so a resumed lead's transcript carries spawn tool_results from several `session-<8hex>` generations. A tag-less lead re-latches to the newest spawn's team (`setTeamSwitchCallback` removes the defunct team's teammates); tag-derived identity (`teamNameFromTags`, set by the record-tags branch) is authoritative and never overwritten by spawn results. `linkTeammates` never badges a named teammate as LEAD — if only teammates are tracked, linking waits until the real lead is detected (prevents a phantom LEAD character when a teammate session is adopted before/without its lead). Restore drops `isTeamLead` from persisted agents that carry an `agentName`.
-
-**Background spawns without a CLI team (sidecar-backed)**: `Agent(...)` spawns that never register a team take the async path — result "Async agent launched successfully. agentId: \<hex>" (no team anywhere), transcript + sidecar under `<projectDir>/<leadSessionId>/subagents/` (sidecar carries `agentType`/`description`/`toolUseId`, plus `name` when the spawn was named), completion via `queue-operation`, matched by `<tool-use-id>` OR by `<task-id>` (the launch result's `agentId`, kept beside the tool id in the lead's `backgroundSpawns`, `server/src/backgroundSpawns.ts`): a post-crash notice lists only task ids (`status: stopped`), and an agent revived with SendMessage completes under the SendMessage call's tool id. An **interim notice** ends nothing: a background agent that stops to wait on background work of its own (a background Bash, a Monitor) gets a completion-shaped notice each time it pauses — same `status: completed`, the tool id on the first one and only the task id after — that only its summary ("… is waiting on its own background work") and note ("may be interim") tell apart from the final one; the provider reads every notice, interim or not (`TeamProvider.readSpawnNotices`; the shared code never sees the notice format), and both the live path (transcriptParser) and the restart check (`stillRunningSpawns`) leave the spawn live until a notice that isn't interim. A SendMessage result carrying `resumedAgentId` (a stopped agent revived, e.g. by a lead resumed after a crash) makes that call a live background spawn of its own: the provider's `extractBackgroundAgentFromToolResult` recognizes both kinds of result (launch and revival), and the runtime handles them as one, ignoring a result whose task id is already live. The scan ties the sidecar to the SendMessage spawn by the task id the provider reads off its transcript name (`agent-<taskId>.jsonl` → `discoverTeammates` entry `taskId`, `liveSpawnToolIdOf`), because the sidecar's `toolUseId` still names the original spawn the new process never saw. `scanForBackgroundAgentFiles` classifies them by the sidecar `name` (`classifySpawn`) — the domain model's sole Sub-agent vs Teammate distinction (see CONTEXT.md):
-
-- **Named → Teammate**: its own seated character, `agentName` from the sidecar `name`; the spawner gets `isTeamLead` + an `agentTeamInfo` broadcast (derived team — NO `teamName`, so config polling stays away) and the transient Subtask is ghost-killed via `subagentClear`. The child has `leadAgentId` + `spawnToolUseId`; it's removed on the completion queue-operation or lead sessionEnd (`removeTeammate` must NOT unregister its session — it shares the lead's).
-- **Unnamed → Sub-agent**: the Subtask sub-character stays; the spawn's transcript is watched in a **shadow `AgentStateStore`** (`server/src/subagentWatch.ts`, owned by `AgentRuntime`, ids from 1 000 000 up) whose broadcasts are translated onto the main store as `subagentToolStart/Done/Permission` keyed `(leadId, spawnToolUseId)` — live activity on the sub-character, no protocol change. `agentToolsClear` on the shadow agent synthesizes `subagentToolDone` for still-live tools so the sub idles between turns. Never persisted, never announced.
-
-The gate for both: the sidecar must match a LIVE spawn of the lead, by `toolUseId` or task id (anti-spurious; no teamName involved). A spawn whose CALL carries a `name` (`teammateSpawnToolIds`, unless explicitly `run_in_background: false`) is never classified before its launch result lands: its sidecar can appear first, and deciding then watched it as a Sub-agent for good. `scanForTeammateFiles` skips sidecars of live spawns so it can't race the classification. The lead's `backgroundSpawns` (tool id + task id) are persisted through the shared `server/src/agentPersistence.ts` (children never are — they're derived state the 1 s scan re-materializes after a reload; restore skips stale entries with `leadAgentId` but no `teamName`). The turn-end background-tool re-sends (transcriptParser, hookEventHandler, timerManager's `clearAgentActivity`) must include `toolName` + `runInBackground` (or the webview can't recreate the Subtask after `agentToolsClear`) and must skip tools whose spawn became a teammate character (`hasPromotedBackgroundAgent`, or a ghost Subtask appears next to it).
-
-Teammate dismissal is driven by team config polling (`getTeamMembers(teamName)` is authoritative; members with `isActive: false` are treated as departed), by the teammate's own `sessionEnd` (own-session teammates), and by `sessionEnd` on the lead.
-
-**Subtle gate (the one that bit us recently)**: in `webview-ui/src/hooks/useExtensionMessages.ts`, `agentToolStart` with `runInBackground=true` only creates a Subtask sub-character when the **parent has no `teamName`**. With a team, `onTeammateDetected` creates the teammate instead (and the gate prevents a ghost sub-agent). Without a team, the teammate path never fires and the basic Subtask sub-character is the only visible representation. The gate's blind spot — a TEAMED lead's unnamed background spawn — is covered by `subagentToolStart` creating the sub-character lazily when it's missing (`addSubagent` is idempotent); the same lazy path recreates subs after a panel reload.
+- **Sub-agent vs Teammate is ONE rule**: a background spawn's sidecar `name` (`classifySpawn`). Named → a Teammate, its own seated character, the spawner badged Lead; unnamed → a Sub-agent, the Subtask sub-character, its transcript watched in a shadow `AgentStateStore` (`subagentWatch.ts`), never persisted.
+- **Claude 5 leads carry no team metadata**: the spawn's tool_result and the teammate's own session (own JSONL, own hooks) are the only signals. Every CLI run mints a fresh implicit team, so a resumed, tag-less lead latches to the newest spawn's team.
+- **A sidecar counts only when it matches a LIVE spawn of the lead** (tool id or task id), and a spawn whose call carries a `name` is never classified before its launch result lands.
+- **An interim notice ends nothing**: a background agent waiting on background work of its own gets completion-shaped notices each time it pauses; only the provider tells them apart (`TeamProvider.readSpawnNotices`).
+- **The webview's Subtask gate**: `agentToolStart` with `runInBackground=true` creates a Subtask sub-character only when the parent has no `teamName`; `subagentToolStart` creates one lazily when it is missing.
 
 ## Server Runtime
 
@@ -565,7 +294,13 @@ Every agent's context gauge. Fed from `message.usage` on assistant records by `p
 
 ## Recent conversations
 
-Standalone (tokened, terminal available) lists them in both shells — desktop: a left sidebar, shut until the button above the zoom buttons opens it (remembered per browser), with Settings pinned at its foot (the toolbar never has a Settings button where the sidebar exists, shown or shut); phone: the menu (`mobile/MobileMenu.tsx`, the top-left menu button, or a swipe from the office's left edge that pulls it in with the finger as the right edge pulls the terminal — `useEdgeSwipe` drives one `SwipePanel` per edge), a panel sliding in from the left over the office with Settings at its foot (mounted at App's top level; a resume closes it and slides to the terminal once it opens (`lastLaunched`), like a + launch). Both show one `ConversationList` (with no Directory yet, a centred empty view instead — a clock, "No history yet", a line saying the conversations show up here, and Add Directory, the launch drawer's dialog): on top "Recent", the newest `RECENT_CONVERSATIONS_COUNT` (5) across every Directory with the Directory's name under each title (`recentAcross`, derived client-side: the newest overall are always among each Directory's newest), then one collapsible section per Directory (collapsed until opened, one open at a time — opening one shuts the other; the open one remembered per browser in localStorage). The list: for each Directory of the launch drawer, every conversation an agent in the office is running (`agentId` set, its current look, "New conversation" until titled; the row shows its agent card's status dot instead of the time, and a press goes to the agent as its card would: App's `openAgentFromSidebar`, the phone's `useMobileShell.openAgent`) plus its past ones, `CONVERSATIONS_PER_DIRECTORY` (5) in all, running ones included (a "Show 5 more" under them while older ones exist — `requestConversations.limits`, forgotten when a section opens or shuts and on reload), newest first, titled the way Claude Code titles them (`HookProvider.conversationTitle`: Claude's `custom-title` (a /rename) over the newest `ai-title`, else `last-prompt`; read from the transcript's tail, then its head unless the tail holds a rename; a title is cached per transcript while its size and mtime hold; untitled sessions are left out). Transcripts are looked for under the Directory's path AND its symlink-resolved path (the CLI files sessions under the resolved one). Each row shows a 1x mug shot of the character its agent wore (`CharacterMugShot` redraws whenever the character sprites are replaced — `subscribeCharacterTemplates` — so a row drawn before the cast arrived or before an edit catches up) — remembered per session in `conversations.json` whenever the office saves its seats (the seat is only known there), so it outlives the agent. Pressing a row sends `resumeConversation`: `claude --resume <id>` (`buildLaunchCommand` `resume`) in that Directory, the same session id and transcript (read from its end), wearing the remembered character as a pick (repeat recomputed) and asking for its old seat (`agentCreated.seatId`, taken when free). The id must be a UUID (it becomes a CLI argument) and the transcript must exist; a session already in the office is ignored. The list is pulled (`requestConversations` → `conversationsLoaded` to that client only) on open, after agents come or go, after an agent's turn starts or ends (`agentStatus`: its transcript now exists, or its title was written — the desktop sidebar never re-opens to ask), and every 30 s while open.
+**Full reference: `docs/design/conversations.md` — read it before touching `server/src/conversations.ts`, `worktreeResume.ts` or `webview-ui/src/conversations/`.**
+
+Standalone (tokened, terminal available) lists recent conversations in both shells: a left sidebar on the desktop, the menu panel on the phone, Settings pinned at the foot of each, both showing ONE `ConversationList`.
+
+- **The list**: "Recent" (the newest 5 across every Directory, derived client-side) over one collapsible section per Directory; the conversations agents are running now (a press goes to the agent) plus past ones, titled the way Claude Code titles them (`HookProvider.conversationTitle`), untitled sessions left out.
+- **Pulled, never pushed**: `requestConversations` → `conversationsLoaded` to that client only — on open, when agents come or go, when a turn starts or ends, and every 30 s while open.
+- **A press on a past one resumes it** (`resumeConversation`: `claude --resume <id>` in that Directory), wearing the character and asking for the seat the session last had (`conversations.json`). The id must be a UUID and the transcript must exist; a session already in the office is ignored.
 
 ## PC shells
 
@@ -582,18 +317,24 @@ A PC opens a plain terminal on the host for the user (glossary: **PC shell**). I
 
 ## Sign-in
 
-A Claude Code with no login used to leave a new user with a mute Guide over a login screen in its terminal. Now the Intro asks the server (`requestCliSignInStatus` → `cliSignInStatus`, Claude: `claude auth status`) as it opens, and **the choices step cannot be reached while the CLI is installed and reports no login**: the tour gets a "Sign in to Claude Code" step (`IntroSignIn.tsx`) before it. A missing CLI is not a signed-out one (`cliMissing`): the install step covers it and asks again on Continue.
+**Full reference: `docs/design/sign-in.md` — read it before touching `server/src/cliSignIn.ts`, `claudeSignIn.ts`, `terminal/trustPrompt.ts`, `IntroSignIn.tsx` or `webview-ui/src/signIn/`.**
 
-- **One button.** `startCliSignIn` runs the provider's own login as a plain child process (`claudeSignIn.ts`: `claude auth login`, which needs no terminal) and answers with the page to sign in on. The login belongs to the office that started it (`server/src/cliSignIn.ts` `CliSignIns`, one per provider, replaced by a newer start, ended after `CLI_SIGN_IN_TIMEOUT_MS`).
-- **Office on the host** (VS Code, or a browser on a loopback name — `useCliSignIn`'s `onHost`, a choice of flow, never of access): the CLI opens the browser itself at an address that returns to a port it listens on, so pressing Authorize finishes it with no code.
-- **Office elsewhere** (an office on a remote server, a phone): the host opens nothing (`BROWSER` is pointed at a no-op), the office opens the page in a new tab on the click, and the user pastes the code the page ends on (`submitCliSignInCode` → the CLI's stdin). Anthropic's page cannot return to the office, so the paste cannot be avoided there. The paste field (a bar the dialog's width) is shown on the host flow too, as the way out when no browser opened (VS Code Remote).
-- **Signed in is the CLI's word**: after a login ends, `status()` is asked again and only its answer counts. The code is never stored; the CLI keeps its own login.
-- **The CLI's own first-run screens are not ours.** A login does not clear them: a first-ever launch still shows the theme picker and security notes until the CLI sets `hasCompletedOnboarding` in `~/.claude.json`, then "do you trust this folder?" per folder. The office writes neither. Whoever sets up a remote server can seed the first, and `pixel-agents --trust-directories` (off by default; `terminal/trustPrompt.ts`) answers the second for every agent the office launches: for a short while after a launch it reads the new session's screen, and when the provider recognizes the question (`trustPromptKeys`: both rows and the pointer on one of them) it presses them one key per read, confirming only once the pointer is on yes (the CLI drops keys for a moment after the question appears).
-- **Tests**: `cliSignIn.test.ts`, `claudeSignIn.test.ts` (a stand-in CLI), `trustPrompt.test.ts`; e2e `standalone/sign-in.spec.ts` (the mock CLI speaks `auth status` / `auth login`, signed in unless `PIXEL_AGENTS_MOCK_SIGNED_OUT=1`).
+The Intro asks the server whether the CLI is signed in (`requestCliSignInStatus` → `cliSignInStatus`), and **the choices step cannot be reached while the CLI is installed and reports no login**. A missing CLI is not a signed-out one (`cliMissing`).
+
+- **One button** runs the provider's own login as a plain child process (`startCliSignIn`); a login belongs to the office that started it, one per provider.
+- **Two flows, chosen by where the office is, never by access**: on the host the CLI opens the browser and finishes with no code; elsewhere the office opens the page and the user pastes the code it ends on (`submitCliSignInCode`).
+- **Signed in is the CLI's word**: after a login ends, `status()` is asked again and only its answer counts. The code is never stored.
+- **The CLI's own first-run screens are not ours**; `pixel-agents --trust-directories` (off by default) answers its trust question for the agents the office launches.
 
 ## Usage bars
 
-Top-left of the office (right of the zoom buttons; on the phone, right of the menu button): how much of the Claude Code plan is left — one bar per window the plan reports (`shownUsageBars`): a weekly bar over a 5-hour bar of the same size, or the weekly bar alone on a plan with no 5-hour limit, told apart like a game's health and stamina all the way down: weekly green → yellow (≤50%) → red (≤20%), 5-hour blue → purple → red, the share left printed inside each (left-aligned, in the pixel number font), no panel behind. A pixel heart sits left of them (`usage/PixelHeart.tsx`: outlined, shaded, colours in `USAGE_HEART_COLORS`; the beat flashes a one-pixel-bigger frame over it, whole pixels, never a scale). Hovering any of it (on a phone: a tap, undone by a tap elsewhere — hover is off there, since a tap's emulated mouseenter would cancel its own toggle) makes the heart beat at a pace proportional to the WEEKLY share left (`USAGE_HEART_MAX_BPM` at full, slower as it runs down, still when empty) and shows each bar's name and reset time just right of it (on a phone, below the bars) ("Weekly · resets in 3d 11h", "5-hour · …") (the age of the numbers is the hover title). Claude Code hands out `rate_limits` ONLY to its status line (subscribers, after a session's first reply), so the data comes from a **usage bridge** (`HookProvider.usageBridge`): Settings → Usage Bars, whose switch is the consent, the provider's disclosure behind a Read more beside it (never installed silently, not tied to hooks consent), WRAPS the user's `statusLine` in `~/.claude/settings.json` (`statusLine` is one command, not a list): `node ~/.pixel-agents/hooks/claude-statusline.js --wrap <base64url of their command>`. The script runs their command with the same stdin/env/cwd and passes output + exit code through, and POSTs only `rate_limits` and the session's context share (`session_id`, `used_percentage`, `context_window_size`) to every live server. No status line → a bare bridge that prints nothing (which hides Claude Code's footer hints — disclosed). Off / VS Code uninstall restores their command byte for byte; a status line replaced after us is left alone; non-command shapes and hand-edited wraps are refused, and so, on Windows, is a status line of the user's own (the wrap runs it through Node's shell, cmd.exe there, not Claude Code's Git Bash or PowerShell; only a bare bridge installs). A bare bridge counts as our own output in the backup predicate. **What is drawn follows what is reported, never a plan's name**: a window missing from a report keeps its last value (the CLI drops one as it resets and reports it again with the next reply), but one that has reset and then stays out of `USAGE_WINDOW_GONE_AFTER_REPORTS` (3) reports in a row is dropped (`recordUsageReport`; the count is saved beside the windows, never sent), and its bar with it. **An account with no plan limits gets no bars**: `cliSignInStatus.planLimits: false` (Claude: `auth status` names a login that is neither a claude.ai one nor a token of one, and no `subscriptionType`) keeps the Intro from offering the box and App from drawing the bars. **Before the first report nothing is drawn** (no heart, no empty bars): they appear with a session's first reply. With no session running the bars keep the last report (persisted), a window past `resetsAt` shows full, and "updated N ago" says how old the rest is. A project-scope `statusLine` overrides ours, so sessions there don't report. Usage is account data: `usageLimits`/`usageBridgeStatus` go to privileged sockets only.
+**Full reference: `docs/design/usage-bars.md` — read it before touching `server/src/usageLimits.ts`, the status line bridge (`statusLineBridge.ts`, `statusLineInstaller.ts`, `claudeUsageBridge.ts`, `hooks/claude-statusline.ts`) or `webview-ui/src/usage/`.**
+
+Top-left of the office: how much of the Claude Code plan is left, one bar per window the plan reports (weekly, 5-hour), beside a pixel heart.
+
+- **The data comes from a usage bridge** (`HookProvider.usageBridge`): Claude Code hands `rate_limits` only to its status line, so Settings → Usage Bars (its switch is the consent; never installed silently, not tied to hooks consent) WRAPS the user's `statusLine` in `~/.claude/settings.json`. The script runs their command untouched and POSTs only `rate_limits` and the session's context share. Off restores their command byte for byte; a shape we did not author is refused.
+- **What is drawn follows what is reported, never a plan's name.** Nothing is drawn before the first report, and an account with no plan limits (`cliSignInStatus.planLimits: false`) gets no bars.
+- **Usage is account data**: `usageLimits` / `usageBridgeStatus` go to privileged sockets only.
 
 ## Pixel Office MCP
 
@@ -615,14 +356,15 @@ The office's MCP server (glossary: **Pixel Office MCP**, never "Office MCP"), id
 
 ## Tutorial
 
-An optional hands-on tour on top of the Pixel Office MCP (glossary: **Tutorial**, **Quest**; why it is shaped this way: `docs/adr/0004`).
+**Full reference: `docs/design/tutorial.md` — read it before touching `server/src/tutorial/`, `core/src/tutorial/`, `webview-ui/src/tutorial/`, the greeter's handoff or the Guide's launch.** Why it is shaped this way: `docs/adr/0004`.
 
-- **Offered at the Intro's end.** Where `tutorialStatus.available` (the MCP granted and offered by this office — the MCP feature's `offered()`; a second VS Code window on another window's server is told, in `unavailableReason`, to start the tour from that one — and a `TutorialSurface` that can launch now) and no run is under way, the all-set step carries the ask (`tutorial/TutorialAsk.tsx`, reducer `tutorialOffer.ts`) in the server's headline (`tutorialCopy.ts`, the greeter speaking for itself: "Want me to show you around?"; the server still sends its `disclosure` — a real Claude Code session in <Directory>, the plan, auto mode, quit closes it — but the ask no longer says it), Yes, please! over No, thanks. The ask is the closing step's second part: the step first ends on the Discord invite, a message of its own (Join our Discord in the accent over the box, and in the box, as on the choices step, Continue — Let's Go where no tutorial is offered — with an arrow mirroring Back's), and Back from the ask returns to it. Settings → Help → Replay the Tutorial starts one with no ask and no greeter (`TutorialReplayRow`: the press is the yes, the row's line says it is a real Claude Code agent; `startTutorial` with one of the cast at random and no seat, so the Guide joins as any agent does, seated at a free desk; the button holds until the run is there, a refusal says why under the row, and where the server cannot start one the row says why and its button is off). No, thanks (Let's Go where no tutorial is offered) ends the Intro on the greeter's goodbye ("Enjoy your new office!", or "We hope you're enjoying your office!" to a returning user, gone by itself a moment later). The invite is said to a new user, then once more, as a reminder, in a later Intro, and never once it was followed (`settingsLoaded.discordInvite`, core `discordInvite.ts`); where it is not said, the step ends on "You're all set!" alone; nothing launches before `startTutorial`.
-- **The greeter sits, then the Guide goes live.** On the yes, `OfficeState.handoff` (`office/engine/greeterHandoff.ts`) walks the greeter to the nearest free seat it can reach, by steps (held while it walks) and sits it (the dialog goes on the yes itself, and returns only to say a start was refused); only then does the office send `startTutorial { palette, seatId }` (the greeter's look and seat) and arm `expectLaunch`. → `Tutorial.start` → the surface's `TutorialSurface.launch` (standalone `terminal/standaloneTutorial.ts`: `launchIntoDirectory` into the start Directory — the folder `pixel-agents` ran in — asking for that seat; VS Code: `launchNewTerminal` into the first workspace folder) with the MCP, Nickname `Guide` (core's `TUTORIAL_NICKNAME`), the **onboarding skill** (`tutorial/onboardingPlugin.ts` has the provider's `skills` packaging write it under `~/.pixel-agents/tutorial-plugin/` on every start, from `tutorialCopy.ts`'s words — Claude's: `.claude-plugin/plugin.json` + `skills/onboarding/SKILL.md`; the provider's `pluginDirs` → `--plugin-dir`, that session only), the first message `/pixel-agents:onboarding` (`tutorialFirstMessage`: the skill's command as the provider's `skills.command` gives it; the MCP server's `instructions` carry the fallback, `tutorial` with `brief: true`), the provider's `autoPermissionMode` (Claude: `auto`) whatever the Permission mode, the provider's `mostCapableModel` (Claude: `opus`, the CLI's alias for its newest Opus) whatever the user's default, and `preapprovedMcpTools` = the reading tools that are on at its launch (`--allowedTools mcp__pixel-office__… …`, one value per tool, last before `--`). The office that sat its greeter gives the Guide's `agentCreated` (claimed by its Nickname) the greeter's seat and place with no spawn effect (`replaceGreeterWith`; the Intro's camera stays on it, `greeterAnchor`, until the run arrives); other offices see an ordinary join. A run is memory only and ends with the Guide (`agentRemoved`) or Quit (`quitTutorial` → the surface's close, the card's ×).
-- **The Guide** goes by the name of the character it wears (`startTutorial`'s `palette`: the greeter's — `greeterPalette`, core: Byte unless renamed — at the first run's end, one of the cast at random on a replay), in the copy, the skill and its own words, and talks as a resident of the office: it never re-introduces itself or the office (the Intro did) and opens on one line asking whether the user wants to try something in particular or a look around (a look around: the four first steps named, then a character first, so that adding the project can give it that character in the same step), then suggests what fits next, briefly and in plain text (no emojis), giving desktop directions unless the user says they are on a phone; the untracked follow-ups (an Area or default characters for a Directory, resuming conversations, what agents can do over the MCP) it offers as they fit. Once every quest is closed it mentions the project's Discord once (`DISCORD_INVITE_URL`, core), then stays, an ordinary agent closed with its card's ×.
-- **Quests** (`core/src/tutorial/quests.ts`, four, in any order: create your first character, add a project (a Directory), put an agent to work, make the office yours): only the server completes one (`tutorialSightings.ts` `questsSeen`: the office's facts — cast ids, the user's Directories' paths, the agents (the Guide excluded), `layoutSignature` — compared with the ones the run started from, checked on `characterProfilesLoaded` / `directoriesLoaded` broadcasts, every agent that joins (`agentAdded`), every `layoutSaved` and every `tutorial` call of the Guide's; the layout re-baselined on every `layoutLoaded`, so an agent's edit is never the user's). Anyone privileged may `skipTutorialQuest`; the Guide skips for the user with `tutorial` `skip`. Progress is the pure `tutorialProgress.ts`.
-- **The checklist** (`tutorial/TutorialPanel.tsx`, top-right of the office while `run`, clear of the desktop card bar; collapsed until opened, when it is exactly as tall as an agent card and level with the first one (`CARD_BAR_TOP_PX`), since the tour is the Guide's conversation; its header is a gold flag, the title and one pip per quest — lit done, grey skipped, empty open): each quest's state (`data-testid="tutorial-quest-<id>"`, `data-state`), pressing an open one shows its goal + Skip, Quit asked once; once all are closed it reads "Tutorial complete!" for `TUTORIAL_COMPLETE_LINGER_MS`, fades and goes (never offering to close the Guide; an office opened after the finish shows none).
-- **The Guide is never typed into**: its skill has it read `tutorial` status every turn; the checklist shows progress at once. For the Guide alone, a done quest carries `whatTheUserDid` (`tutorialDetails.ts`: the new character's name, body, parts and colours; the new Directory's name, path and default characters; the agent's Directory, character and `workingOn`, its conversation title; `layoutChanges.ts`'s counts for the layout, against the facts the quest was seen done from) and `justDone` the first time it is told, so the user just says they are done and the Guide reacts to what they made without any line typed into its terminal; it doesn't bring up where it learned it, but says so plainly when asked.
+An optional hands-on tour on top of the Pixel Office MCP (glossary: **Tutorial**, **Quest**), offered at the Intro's end and from Settings → Help → Replay the Tutorial.
+
+- **The Guide is a real agent**: `startTutorial` launches a CLI session with the MCP, the Nickname `Guide`, the onboarding skill (written under `~/.pixel-agents/tutorial-plugin/`, for that session only), the provider's `autoPermissionMode` and `mostCapableModel`. A run is memory only and ends with the Guide or with Quit.
+- **Nothing launches before `startTutorial`**: on the yes the greeter walks to a free seat and sits, and the Guide then takes its look, seat and place.
+- **Quests** (`core/src/tutorial/quests.ts`, four, in any order): only the server completes one, by comparing the office's facts with the ones the run started from (`tutorialSightings.ts`). Anyone privileged may skip one.
+- **The Guide is never typed into**: it reads `tutorial` status every turn, which tells it what the user did.
+- **The checklist** (`tutorial/TutorialPanel.tsx`) shows each quest's state, top-right of the office while a run is under way.
 
 ## Office UI
 
@@ -655,59 +397,30 @@ The Characters view (bottom toolbar button; phone: next to Settings) designs the
 
 ## Layout Editor
 
-Toggle via "Layout" button. Tools: SELECT (default), Floor paint, Wall paint, Erase (set tiles to VOID), Furniture place, Furniture Copy (`FURNITURE_PICK`: type + colour off a placed item), colour Copy (`COLOR_PICK`: colour only), Eyedropper (floor/wall), wall Copy (`WALL_PICK`: set + colour off a wall), section Select (`FLOOR_SECTION` / `WALL_SECTION`). `handleEditorTileAction` is a per-tool switch; the layout maths lives in pure `editorActions.ts` functions. Clicks on placed items (select, drag) never reach it — the canvas resolves them.
+**Full reference: `docs/design/layout-editor.md` — read it before touching `webview-ui/src/office/editor/`, the editor hooks (`useEditorActions.ts`, `useEditorKeyboard.ts`), `core/src/layout/editOps*` or `sections.ts`.**
 
-**Floor**: 7 patterns from `floors.png` (grayscale 16×16), colorizable via HSBC sliders (Photoshop Colorize). Color baked per-tile on paint. Eyedropper picks pattern+color.
+Toggle via the "Layout" button. Tools: Select (default), Floor paint, Wall paint, Erase, Furniture place, the Copy tools (furniture, colour, wall, eyedropper) and section Select.
 
-**Walls**: painted like floors — pick a wall set (Plain, Brick, Wood planks, Stone, Wainscot, Office panel, Glass partition, Half panel, Cubicle: `WALL_SET_LABELS`) and an HSBC colour (Colorize mode); both are baked per tile (`tileColors` + `wallSets`), so any number of kinds and colours stand side by side, and the sliders only set the brush (walls already standing keep theirs). A stroke's first tile decides its direction (`wallDragAdding`, `wallStrokeAdds`): starting on the very wall it would paint (same set and colour) removes walls back to floor, anywhere else it paints — restyling any wall it crosses (`paintWall`). Copy (`WALL_PICK`) and the floor eyedropper on a wall take its set + colour. Furniture cannot be placed on wall tiles, but background rows may overlap walls.
-
-**Sections** (`core/src/layout/sections.ts`): the Floor and Walls panels' **Select** picks a section — every tile reachable edge to edge through tiles of the same material (floor: pattern + colour; wall: set + colour). The section under the cursor previews with a faint outline, picked ones get a solid one (both hidden for `EDIT_OUTLINE_HIDE_MS` after each restyle, so the colour being edited reads clean); Shift+click adds a section (or drops a picked one). A pick seeds the panel's brush with its look and keeps the colour sliders open; while sections are picked, the sliders and pattern / set thumbnails restyle all of them live (`restyleSection`, undo session `` `section:<n>` `` — one entry per pick). Picked tiles are fixed at the pick (a section restyled into its neighbour's look doesn't swallow it); undo / redo re-find them from the clicked tiles (`anchors`). Esc drops the pick, then closes the tool; a tool change drops it too.
-
-**Furniture**: Ghost preview (green/red validity); `buildEditorRenderState` (`office/editor/`) builds the frame's `ghosts[]` + one `ghostValid`. R key rotates, T key toggles on/off state — a selected placed item wins over the catalog type. Drag-to-move in SELECT; **Alt-drag drops a copy** (cursor `copy`, Alt sampled live so it can flip mid-drag; the copy is left selected). The canvas only reports the gesture (`onDrop(uid, col, row, { duplicate })`); `handleDrop` → pure `dropFurniture` validates, commits and sets selection. **Desks carry their riders**: surface items standing on an `isDesk` item (`getSurfaceRiders`) move, rotate (spot swung round the desk top) and get copied with it; the whole group must fit or nothing happens. Delete button (red X) + rotate button (blue arrow) on selected items. **Dragging on empty floor draws a box** that selects every item whose footprint touches it (`furnitureInBox`, `editorState.marquee`; Shift adds to the selection; a click without a drag deselects). **Shift+click selects several items** (`selectedFurnitureUid` leads — its colour fills the sliders — plus `extraSelectedUids`; the buttons centre above the box round them all, `selectionBox`): the colour sliders and colour Copy, R, T, Delete and the buttons act on all of them (`setFurnitureColors`, `rotateFurnitureGroup` — the selection turns as one arrangement: each item turns and its spot swings round the centre of the box round their solid footprints, riders going with their desk, nothing turning unless all fit; a desk with one orientation only (`TABLE_FRONT`) keeps its shape but still turns what rides on it, alone or in a selection; electronics step the orientation cycle the other way (`turnedType`: a screen's orientation is the way its user looks, so front → right → back → left turns it clockwise on screen, a chair counter-clockwise) — `toggleFurnitureStates`, `removeFurnitureGroup`); dragging a selected item carries the selection and their riders as one group (`planFurnitureMove` takes the group's uids, the dragged item first: `dragGroup`), Alt-drag copies it and selects the copies, a moved selection stays selected; a plain click narrows it to the clicked item. The selection highlights hide for `EDIT_OUTLINE_HIDE_MS` after each colour change, so the colour reads clean. **Selecting a placed item closes the open tool tab and opens its HSBC colour sliders** (Reset + Copy buttons); color stored per-item in `PlacedFurniture.color?`. Hit-testing is ONE `furnitureAt` (surface items win over the desk under them) — select, drag, cursor and both Copy tools agree. Placement state is `editorState.placing: { type, color? }`: the Copy tool's lifted colour styles that copy only — `color: null` is a copied ABSENCE of colour, so an uncoloured item's copy stays uncoloured under a palette colour; `undefined` (a plain catalog pick) takes `pickedFurnitureColor` (`placementColor()`); palette sliders override either. Colour Copy takes the clicked item's colour into whichever sliders armed it, then returns to that tool.
-
-**Undo/Redo**: 50-level, Ctrl+Z/Y. EditActionBar (top-center when dirty): Undo, Redo, Save, Reset. **Stroke-scoped undo**: every edit goes through `commitLayout(layout, session)`; edits sharing `editorState.undoSession` collapse into one entry — `'stroke'` (one floor / wall / erase / carpet click-drag), `` `color:<uid>` `` (a slider run on one item), `` `section:<n>` `` (restyles of one section pick). `null` = discrete edit (its own entry; a colour eyedrop is one). Mouse up / leave, tool change, Esc, selection changes and undo/redo end the session (`endStroke`). Area paint stays per-tile.
-
-**Export / Import Layout**: a menu opening upward from the tool row's More button (three dots, after the Erase icon button; `LayoutFileMenu.tsx`), each item its icon and name; choosing one closes it, as do a press outside and Escape (that Escape is the menu's alone, never also the editor's multi-stage Esc). Export writes the layout on screen, unsaved changes included — a download in the browser, `exportLayout.layout` written by VS Code's save dialog. Import: the browser's file picker or the host's open dialog. Not in Settings.
-
-**Multi-stage Esc**: exit furniture pick → deselect catalog → close tool tab → deselect furniture → close editor.
-
-**Erase tool**: Sets tiles to `TileType.VOID` (transparent, non-walkable, no furniture) **and deletes any furniture whose footprint the stroke passes through** (`removeFurnitureAt`). Right-click in floor/wall/erase tools also erases to VOID + furniture (drag-erasing supported). Context menu suppressed in edit mode.
-
-**Grid expansion**: In floor/wall/erase tools, a ghost border (dashed outline) appears 1 tile outside the grid. Clicking a ghost tile calls `expandLayout()` to grow the grid by 1 tile in that direction. New tiles are VOID. Furniture positions and character positions shift when expanding left/up. Max: `MAX_COLS`×`MAX_ROWS` (64×64). Default: `DEFAULT_COLS`×`DEFAULT_ROWS` (20×11). Characters outside bounds after resize relocated to random walkable tiles.
-
-**Layout model**: `{ version: 1, cols, rows, tiles: TileType[], furniture: PlacedFurniture[], tileColors?: ColorValue[], wallSets?: (number | null)[] }` (`wallSets`: each wall tile's set, parallel to `tiles`; null/absent = set 0, so older layouts keep their walls; cleared when a tile stops being a wall, shifted by `expandLayout`). Grid dimensions are dynamic. Persisted via debounced saveLayout message → `writeLayoutToFile()` → `~/.pixel-agents/layout.json`.
+- **The layout maths is pure**: `handleEditorTileAction` is a per-tool switch over pure functions (`editorActions.ts`, core's `layout/editOps`); the canvas only reports gestures, and hit-testing is ONE `furnitureAt`.
+- **Every edit goes through `commitLayout(layout, session)`**: edits sharing `editorState.undoSession` collapse into one undo entry (a stroke, a slider run, one section pick's restyles); 50 levels.
+- **Colour is baked per tile and per item** (`tileColors`, `wallSets`, `PlacedFurniture.color?`): the sliders only set the brush, or restyle what is selected.
+- **Desks carry their riders, and a selection acts as one group**: move, rotate, copy and delete take the whole group, which must fit or nothing happens.
+- **Erase sets tiles to VOID and deletes the furniture under the stroke**; a ghost border grows the grid one tile at a time (default 20×11, max 64×64).
+- **Layout model**: `{ version: 1, cols, rows, tiles, furniture, tileColors?, wallSets? }`, persisted by a debounced `saveLayout` → `~/.pixel-agents/layout.json`.
 
 ## Asset System
 
-**Loading**: `esbuild.js` copies `webview-ui/public/assets/` → `dist/assets/`. Loader checks bundled path first, falls back to workspace root. PNG → pngjs → SpriteData (2D hex array, alpha≥2 = visible, `#RRGGBBAA` for semi-transparent). `loadDefaultLayout()` reads `assets/default-layout.json` as fallback for new workspaces.
+**Full reference: `docs/design/asset-system.md` — read it before touching `server/src/assetLoader.ts`, `furnitureLoader.ts`, `core/src/layout/catalog.ts`, `core/src/furniture/`, `workstations.ts`, `colorize.ts`, or the floor and wall tiles.** For furniture authors: `docs/external-assets.md`.
 
-**Catalog**: `furniture-catalog.json` with `id, name, label, category, footprint, isDesk, canPlaceOnWalls, groupId?, orientation?, state?, canPlaceOnSurfaces?, backgroundTiles?, interactive?` (the manifest's validated `interactive` block, carried on every asset of its furniture: `furnitureAssetsLoaded`'s catalogue is how the office and the server read the same declaration). String-based type system. Categories: desks, chairs, storage, electronics, decor, wall, misc. Wall-placeable items use the `wall` category and appear in a dedicated "Wall" tab. Asset naming convention: `{BASE}[_{ORIENTATION}][_{STATE}]` (e.g., `MONITOR_FRONT_OFF`).
-
-**Per-furniture manifests**: Each furniture item lives in its own folder under `assets/furniture/` with a `manifest.json` that declares its sprites, rotation groups, state groups (on/off), and animation frames. Floor tiles are individual PNGs in `assets/floors/`; wall tile sets in `assets/walls/`.
-
-**Rotation groups**: `buildDynamicCatalog()` builds `rotationGroups` Map from assets sharing a `groupId`. Supports 2+ orientations (e.g., front/back only). Editor palette shows 1 item per group (front orientation preferred). `getRotatedType()` cycles through available orientations.
-
-**State groups**: Items with `state: "on"` / `"off"` sharing the same `groupId` + `orientation` form toggle pairs. `stateGroups` Map enables `getToggledType()` lookup. Editor palette hides on-state variants. State groups are mirrored across orientations.
-
-**Interactive furniture** (`core/src/furniture/`, glossary "Interactive Furniture", `docs/adr/0005`; for furniture authors: `docs/external-assets.md` → "Interactive furniture"): a manifest may carry one optional `interactive` block whose parts are independent and each optional — `agentUse: "workstation"` (agents work here: the seat pairing below), `label: { name, lines?: [{ when, text }] }` (the Furniture label: the FIRST line whose `when` holds, shown alone — the name shows only where no line holds; `{agent}` only on a line shown on `agentWorking` / `agentSeated` alone, `{panel}` only on a `panelInUse`-only line), `panel: "terminal"` (what a click opens: see "PC shells"), `states: [{ state, when }]` (the first rule that holds picks a declared state). Conditions, a closed vocabulary that grows by decision: `agentWorking`, `agentSeated` (an agent's seat is its paired seat, working or idle: the PC reads "<agent> works here" between turns too), `panelInUse`, `free` (none of them); `when` is one or a list (any holds). ONE validator, `withInteractive`, runs wherever manifests are read (server `assetLoader.ts` for bundled furniture and external assets alike, `core/src/assets/build.ts` for the dev server): an unknown key / agent use / panel / condition / placeholder or an undeclared state drops the whole block with a `[Furniture] <id>: interactive block dropped (…)` warning, and the furniture loads plain. ONE set of rules (`pieceRules.ts`; facts = the agent at work, the panel in use, the places a new panel may open, read-only): `pieceState` (the renderer, every frame), `pieceLabel`, `pieceClick`, composed by `pieceView` for the hover and the click; the server asks only `opensPanel` (does this piece open a terminal?); it knows no furniture by name. **Electronics no longer pair by category**: a piece is a workstation only by `agentUse`; an `electronics` piece with states and no block loads plain with a warning (`withInteractive`), and `docs/external-assets.md` says what to add. The PC (`assets/furniture/PC/manifest.json`) declares all four parts.
-
-**Auto-state**: furniture says how it reacts in its manifest's `interactive` block (core `furniture/`), and the office evaluates it with core's rules (`pieceState` every frame, `pieceView` for hover and click); nothing in the office names the PC. `core/src/layout/workstations.ts` `pairWorkstations` pairs each seat with at most one piece whose furniture declares the `workstation` agent use (the PC) and each such piece with at most one seat: the tile in front of the seat must be a desk, the piece must stand on that desk within reach (3 tiles ahead, 1 to the side up to 2 deep) with its screen facing the seat (front PC ↔ back chair, back PC ↔ front chair, side ↔ side, left ↔ left), closest pair wins. The seat picker prefers paired seats (so sofas near a desk never count). `officeState.pieces.facts(uid, readOnly)` is what the office knows of a piece (the agent working at it — active, sitting in its seat and typing; its live PC shell as the panel in use; the Directories of its Area as the places), and `rebuildFurnitureInstances()` shows each piece in the state its rules pick (`stateVariantOf`: the same furniture and orientation in that state, animated by frame), or its usual sprite where it has no art for it (re-checked every frame in `update`). The PC declares "on" while an agent works at it or its panel is in use. Render-time only, the saved layout is untouched. Only front PCs have ON art today.
-
-**Background tiles**: `backgroundTiles?: number` — top N footprint rows allow other furniture to be placed on them AND characters to walk through. Z-sort places bg-row items behind the host furniture.
-
-**Surface placement**: `canPlaceOnSurfaces?: boolean` — items like laptops, monitors, mugs can overlap with all tiles of `isDesk` furniture. `canPlaceFurniture()` builds a desk-tile set and excludes it from collision checks. Z-sort: surface items get `zY = max(spriteBottom, deskZY + 0.5)`.
-
-**Wall placement**: `canPlaceOnWalls?: boolean` — items like paintings, windows, clocks can only be placed on wall tiles. `canPlaceFurniture()` requires the bottom row of the footprint to be on wall tiles; upper rows may extend above the map. `getWallPlacementRow()` offsets placement so the bottom row aligns with the hovered tile.
-
-**Colorize module**: `colorize.ts` with two modes selected by `ColorValue.colorize?` flag. **Colorize mode** (Photoshop-style): grayscale → luminance → contrast → brightness → fixed HSL; always used for floor tiles. **Adjust mode** (default for furniture, and an external `char_N.png`'s repeats): shifts original pixel HSL. Cache keyed by arbitrary string (includes colorize flag).
-
-**Floor tiles**: `floors.png` (112×16, 7 patterns). Cached by (pattern, h, s, b, c).
-
-**Wall tiles**: `assets/walls/wall_N.png`, one set each (64×128, 4×4 grid of 16×32 pieces, grayscale). 4-bit auto-tile bitmask (N=1, E=2, S=4, W=8). Sprites extend up to 16 px above tile (3D face); a lower set (Half panel, Cubicle) leaves the top of its pieces transparent. `wallTiles.ts` computes the bitmask at render time, counting a neighbour only when it is a wall of the same HEIGHT (read off the art: the lone piece's first opaque row) — so brick joins plaster, but a cubicle wall closes its own end against a full one. The mask can't see diagonals, so a piece running south keeps its side outline on a joined side (right beside a plain run, whose front face shows there); where the diagonal joins too — a wall more than one tile thick — `withoutSeams` fills that outline from the cap, so the top reads solid. `wall_0` is the original hand-drawn set; `wall_1`…`wall_8` are generated (`scripts/generate-wall-sets.mjs`), so a new kind is a texture function + one line in its `KINDS`. Colorizable via HSBC sliders. Wall sprites z-sorted with furniture/characters (`getWallInstances()` builds `FurnitureInstance[]`).
-
-**Character sprites**: composed in the webview from the character profiles (see "Characters"), followed by `char_N.png` from external assets (`characterSpritesLoaded`; there are no bundled character PNGs). Each sheet 128×96: 8 frames × 16 px wide, 3 direction rows × 32 px tall. Row 0 = down, Row 1 = up, Row 2 = right. Frame order: walk1, walk2, walk3, type1, type2, read1, read2, seated (each animation's columns: `SHEET_FRAMES` in `core/src/assets/seatedFrame.ts`). The seated frame is derived from the typing frames by ONE recipe (`core/src/assets/seatedFrame.ts`), baked into every wardrobe PNG: front and back take the left half from type2 and the right half from type1 (each side's forward arm, the hand drawn in over the body; the typing frames mirror each other, so the pose is symmetric), the side view is type1 (its arm sits lower). A 112×96 `char_N.png` from before it gets the column derived on decode. Both the server's `char_N.png` decoding and the webview's composed sheets slice frames through ONE function, `core/src/assets/characterSheet.ts` `sheetToDirectionSprites`. Left = flipped right at runtime. A non-zero `repeat` swaps in the profile's sheet with its clothes recoloured (see Palette assignment).
-
-**Load order**: `characterProfilesLoaded` → `characterSpritesLoaded` → `floorTilesLoaded` → `wallTilesLoaded` → `furnitureAssetsLoaded` → `layoutLoaded`.
+- **Loading**: `esbuild.js` copies `webview-ui/public/assets/` → `dist/assets/`; PNG → pngjs → SpriteData (alpha ≥ 2 = visible).
+- **Furniture**: one folder per item under `assets/furniture/` with a `manifest.json` (sprites, rotation groups, on/off state groups, animation frames). String ids named `{BASE}[_{ORIENTATION}][_{STATE}]`; rotation and state groups are built from a shared `groupId`.
+- **Placement flags**: `isDesk`, `canPlaceOnSurfaces`, `canPlaceOnWalls`, `backgroundTiles`.
+- **Interactive furniture** (`core/src/furniture/`, `docs/adr/0005`): a manifest's optional `interactive` block (`agentUse`, `label`, `panel`, `states`, over a closed vocabulary of conditions), checked by ONE validator (`withInteractive`: a bad block is dropped with a warning and the furniture loads plain) and read through ONE rule set (`pieceRules.ts`). Nothing in the office or the server names the PC; a piece is a workstation only by `agentUse`, never by category.
+- **Workstations**: `pairWorkstations` pairs each seat with at most one workstation piece on the desk in front of it. The state a piece is shown in is render-time only; the saved layout is untouched.
+- **Colorize** (`colorize.ts`): Colorize mode (floors, walls) or Adjust mode (the default for furniture).
+- **Walls**: `assets/walls/wall_N.png`, a 4-bit auto-tile mask computed at render time; `wall_1`…`wall_8` are generated (`scripts/generate-wall-sets.mjs`).
+- **Character sheets**: 128×96, 8 frames × 3 direction rows, sliced by ONE function (`sheetToDirectionSprites`); left is right flipped at runtime.
+- **Load order**: `characterProfilesLoaded` → `characterSpritesLoaded` → `floorTilesLoaded` → `wallTilesLoaded` → `furnitureAssetsLoaded` → `layoutLoaded`.
 
 ## Testing
 
@@ -914,10 +627,10 @@ Supporting: `wall-tile-editor.html` (wall sprite editing), `jsonl-viewer.html` (
 - **Inline esbuild problem matcher** (no extra extension needed).
 - **`erasableSyntaxOnly`** in webview forbids `enum` — use `as const` objects.
 - **Server always starts** regardless of hooks toggle. Only hook installation is gated by the setting.
-- **Consent before any FIRST settings-file write**, per provider (`hooksConsent: {providerId: 'granted'|'declined'}`, absent = unanswered; the `hooksEnabled` preference beside it is per-provider and machine-global). **Exactly one population is asked: the one with nothing of ours installed** — hooks already on disk are granted silently at startup, since that install only ever removes events. The ask is one box of the Intro's choices step (`IntroChoices.tsx`: live updates = the hooks, usage bars, the Pixel Office MCP; one card each in a row, live updates ticked to start on a first run and the others off (ADR 0001's amendment), a line each with the full terms behind "Read more" (a modal), Continue sends them all, every box off is warned about first; ticked = `install`, left off = `never`), in the first-run tour a greeter character speaks in-app on both surfaces (`IntroDialog.tsx`, a game's dialog: the camera centres the greeter, its words type out in a box along the office's foot, its face and name standing on the box, one short message at a time, a press anywhere on the box going on — `introDialogRules.ts` cuts them to two rows of the box — and a step's controls are a menu above it, shown once the step's last message is out — its options stacked in one box at the right edge (`IntroOptions.tsx`), or in the dialog box under the words where the step shows cards or a field over it; Back is a button at the dialog box's foot, one message at a time, then the step before: "Hi, I'm <greeter>" → "First, get Claude Code" only when `hooksConsentRequest.cliInstalled` is false (`HookProvider.isCliInstalled`, Claude: `claude` on PATH, `executableOnPath.ts`) → "Sign in to Claude Code" only when the CLI is there and reports no login (see "Sign-in") → choices → all set; someone who has used the office before — no hooks ask, or one carrying `returning` (`consentGate.returningToOffice`: the usage bars on or the MCP answered) — gets no welcome: "Hi again!" on the tour's first step, the choices saying what is new and offering only what they have not turned on, and "We hope you're enjoying your office!" as the goodbye); the server sends `hooksConsentRequest` during the `webviewReady` handshake, one per provider, privileged connections only, carrying the provider's own `consentDisclosure()` (headline, summary, disclosure) so no client-side copy can drift. The ask-or-not predicate, the choice→action rule, and the execution live ONCE in `server/src/providers/hook/` (`consentGate.ts` decides, `consentExecutor.ts` performs); surfaces supply only their effects. **A choice is an absolute state command, not an event** — Back re-opens the ask, so a revision undoes whatever the earlier answer left: hooks on disk, a grant a failed install recorded, or a decline's own persisted hooks-off. That is why the consent record is a tri-state and each answer commits in ONE config write; the full rule and its rejected alternatives are `docs/adr/0001`. The first-run tour has no close (no x, no Escape), and its greeter is always Byte: a reload mid-tour sends nothing and the whole Intro returns next open; a tour asked for again (Settings → Replay the Intro, `replayed`) closes at any step, on the x at the box's right end (a ghost button, level with the greeter's name) and on Escape (the tour's own: not one typed into a field or a terminal, and not while the greeter walks to its seat for a tutorial just accepted), sending nothing, and its greeter is one of the cast drawn at random (`replayPalette`); the closing step reports the install OUTCOME, not the click.
-- **`hooksStatus` is install state, `hooksEnabled` is preference.** The Settings checkbox binds to `hooksInstalled` and toggles the _displayed_ state with no optimistic local update (turning it on is the consent; the provider's own disclosure, carried by `hooksStatus`, is behind a Read more beside it, and the switch does nothing before that arrived), so it can't read "on" over an untouched settings.json and lands correct rather than flickering when an install fails. Every failure path re-derives and broadcasts the truth (standalone via `clientMessageHandler`, VS Code via `reportHooksStatus`). The hook script is copied BEFORE the entries are written; a failed copy aborts the install (entries pointing at a missing script spawn a dead `node` per event). **Hooks-off is persisted only AFTER a successful uninstall** — flipping it first strands the user: the entries keep firing while the persisted preference makes the next start skip the gate entirely.
-- **Never rewrite a shape we did not author.** The unparseable-file abort generalizes: a non-object `hooks`, a non-array `hooks.<Event>`, and junk entries inside an event array are all refused or passed through, never replaced. An array `hooks` was the sharp case — string keys assigned onto it vanish from `JSON.stringify`, so the write committed and reported `installed: true` over a file with no hooks in it. Emptied event keys are deleted only when _our_ removal emptied them. **Internal sentinels must not be values user JSON can hold**: `null` marked "this entry is now empty", so a user-authored `null` inside a hooks array was silently deleted (a file with no Pixel Agents command anywhere came back rewritten and logged as "Hooks removed") — it is a `Symbol` now.
-- **Hook identity is anchored at both ends, not a substring.** `includes('claude-hook.js') && includes('.pixel-agents')` claimed — and `uninstallHooks` then DELETED — a `.backup` copy of our script, a shell comment naming our path, a wrapper passing it as an argument, `/opt/evil.pixel-agents/hooks/claude-hook.js`, and `my-pixel-agents-hook.js`. Ours = the `/.pixel-agents/hooks/claude-hook.js` suffix, ending the command's FIRST token, matched **case-insensitively** (the token is normalized to lower case). Case-sensitive matching is what shipped, and on the case-insensitive volumes this runs on (macOS, Windows) a differently-cased path is the SAME INODE as our script and genuinely firing: reinstall appended a duplicate and uninstall left the cased entry as an orphan our own `areHooksInstalled` could no longer see — a live hook with no removal route. The folding is unconditional (no filesystem case-sensitivity probe), so the accepted trade is a Linux-only false positive that is **not** a mere dedup: on a case-sensitive volume `~/.Pixel-Agents/hooks/claude-hook.js` is a genuinely DIFFERENT file, we classify it as ours, and uninstall **deletes** it (`claudeHookInstaller.test.ts` pins that removal). Nothing creates that path, and the trade is deliberate — the alternative is a guaranteed unremovable live hook on the two platforms this actually ships to. A symlink alias to our script is deliberately _not_ recognized — the cost is one duplicate entry, versus deleting a stranger's hook if we resolved paths.
+- **Consent before any FIRST settings-file write**, per provider (`hooksConsent`: granted | declined, absent = unanswered). Exactly one population is asked, the one with nothing of ours installed; the ask is one box of the Intro's choices step; a choice is an absolute state command, committed in ONE config write. The ask-or-not predicate, the choice→action rule and the execution live ONCE in `server/src/providers/hook/` (`consentGate.ts`, `consentExecutor.ts`). Why: `docs/adr/0001`. **The Intro's steps and the installer's rules in full: `docs/design/hooks-consent.md` — read it before touching the Intro, consent or `claudeHookInstaller.ts`.**
+- **`hooksStatus` is install state, `hooksEnabled` is preference.** The Settings switch binds to the install state with no optimistic update, and hooks-off is persisted only AFTER a successful uninstall.
+- **Never rewrite a shape we did not author** in `~/.claude/settings.json`: refused or passed through, never replaced. Internal sentinels must not be values user JSON can hold.
+- **Hook identity is anchored at both ends, not a substring**: ours = the `/.pixel-agents/hooks/claude-hook.js` suffix ending the command's FIRST token, matched case-insensitively.
 - **The Pixel Office MCP is injected per launch with per-agent tokens, never installed** (`--mcp-config` file under `~/.pixel-agents/`, a token minted for that agent alone, in memory only; never the server token, never a write to `~/.claude`). Chosen over a user-scope install (reaches sessions the office never launched, outlives the office, and edits Claude's config) and over handing agents the server token (any code an agent runs could then drive every message the office accepts). `docs/adr/0003`.
 - **E2E over webview unit tests** for OSS friction. Community PRs change webview internals constantly; unit tests would force contributors to update internals tests on top of feature work. E2E pins user-facing behavior, which is stable across internal refactors.
 

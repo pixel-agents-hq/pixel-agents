@@ -1,6 +1,6 @@
 # File map
 
-Every file with what it owns, in full. `CLAUDE.md` keeps a one-line-per-file version of this tree; update both when a file is added, moved or changes what it owns.
+Every file with what it owns, in full. `CLAUDE.md` keeps only the layers; update this tree when a file is added, moved or changes what it owns.
 
 ```
 core/                                Protocol + interface definitions (zero runtime side effects)
@@ -71,6 +71,7 @@ server/                              Lifecycle runtime + Fastify HTTP/WS server
     resumedTranscript.ts             Following a /resume typed in a launched agent's terminal: resumedTranscript finds the newest transcript in the project dir written since the launch that no agent reads (regular files matching the provider's `sessionFilePattern`; none for a provider with no pattern). Both surfaces' launches call it, through adoptResumedTranscript (the whole /resume step: stop the launch's poll, log, reassignAgentToFile), once the transcript they expected has not appeared
     transcriptNames.ts               What a provider's transcript files are called: transcriptSuffix (the suffix its `sessionFilePattern` gives them) and transcriptFileName (one session's transcript), for launches, scans and listings alike
     backgroundSpawns.ts              A lead's live background spawns: tool id → task id, their rules (launchSpawn, completionNotice, classifySpawn) and persisted form
+    subagentWatch.ts                 Shadow store watching unnamed background spawns
     agentRuntime.ts                  Lifecycle core: timers, scanners, HookEventHandler, SessionRouter, DismissalTracker
     agentStateStore.ts               EventEmitter-backed single source of truth (typed mutations + events)
     sessionRouter.ts                 session_id → agent_id mapping, event buffering, pending external sessions
@@ -136,7 +137,10 @@ server/                              Lifecycle runtime + Fastify HTTP/WS server
     externalAssetImport.ts           Imported assets, the file side: `importedAssetsDirectory`, `receiveImport` (the route's body — a one-line list, then each file's bytes — into a staging folder: every relative path refused unless plain segments, exclusive creates, the size and file caps counted as bytes arrive, a body longer or shorter than its list refused), `copyIntoStaging` (VS Code: a picked path, plain files only, a link refuses it), `findImport` (which asset a staging folder holds, by externalAssetShape's detection, and the folder name it is kept under: a furniture's or pet's manifest id, else the folder it was sent in, else a character sheet's file name; a lone `pet.png` picked on the host by its folder there), `importedAssetName` (the folder name, from the asset's own name, a safe set of characters), `importedFolderOf` (the folder an imported entry owns, null outside the imports folder). A refusal is returned as a value, `ImportRefusal { kind: malformed | tooLarge | notAnAsset, reason }`; the route maps the kind to its status
     externalAssetRoutes.ts           `POST /api/external-assets/import` (standalone): `wsAuth.standaloneRequestRefusal` (the file route's gate) before the body is read, then `ExternalAssets.importAsset`; answers 200 / 409 collision / 400 · 413 · 422 (by the refusal's kind) with the reason
     characterArt.ts                  The server draws characters with no office open: the wardrobe art decoded with pngjs once (findWardrobeDir: dist/assets/wardrobe, else core's source folder), characterRenderer(items), renderCharacterSheet, characterPreviewPng (CHARACTER_PREVIEW_SCALE)
+    paletteAssigner.ts               assignPaletteIfNeeded
+    contextUsage.ts                  The context gauge
     teamUtils.ts                     isInlineTeammateOf, getInlineTeammates, hasInlineTeammates
+    wsAuth.ts                        standaloneHandshakeVerdict, standaloneRequestRefusal (the write routes' gate), token redaction
     types.ts                         ServerAgentState
     constants.ts                     All timing/scanning constants
   __tests__/                         Vitest suites; helpers/removeTempDir.ts is the ONE place they delete folders (removeTempDir, removeInTempDir, clearTestHome; eslint-rules/noComputedRecursiveDelete.mjs bans any other recursive rm)
