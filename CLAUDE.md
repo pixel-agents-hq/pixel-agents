@@ -130,6 +130,7 @@ server/                              Lifecycle runtime + Fastify HTTP/WS server
       pcShells.ts                    StandalonePcShells: the registry over standalone's backend
       fileUploads.ts                 Files sent to a terminal: upload directory, sweep, naming
       localFile.ts                   Finding a sent file already on this machine
+      terminalPaths.ts               Printed paths: which exist on this disk, showing one in the file manager
       trustPrompt.ts                 --trust-directories: answering the CLI's trust question for launched agents
     usageLimits.ts                   Usage bars: last report per provider, PRIVILEGED_BROADCAST_TYPES
     adapterSettings.ts               Per-adapter settings, both surfaces: keys, reads, the set messages, settingsSnapshot
@@ -236,6 +237,7 @@ webview-ui/                          React 19 + Canvas UI (depends only on core/
     terminal/                        Standalone xterm support
       terminalClient.ts              /terminal/:agentId socket (reconnect, replay)
       terminalLinks.ts, linkProvider.ts, hardWrap.ts  URL lookup, links, tokens broken across rows
+      terminalPaths.ts, pathLinks.ts Printed paths as links to the host's file manager (office on the host only)
       touchGesture.ts, touchInput.ts Terminal touch state machine + DOM adapter
       selectionMath.ts, selectionOverlay.ts  Selection, Copy / Paste pills, handles
       inputArea.ts                   The TUI's input area
@@ -463,15 +465,16 @@ Two extracted classes that replaced ad-hoc module state. `SessionRouter` owns `s
 
 Fastify v5 with `@fastify/cors`, `@fastify/websocket`, and (in standalone) `@fastify/static`:
 
-| Method | Path                           | Purpose                                                                                                                                                  |
-| ------ | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| POST   | `/api/hooks/:providerId`       | Bearer-authenticated hook event ingress                                                                                                                  |
-| POST   | `/api/usage/:providerId`       | Bearer-authenticated usage report (status line bridge)                                                                                                   |
-| POST   | `/api/terminal/:agentId/files` | A file sent to an agent's terminal or a PC shell's (standalone, `?token=` + allowed Host like the terminal socket): saved on the host, its path answered |
-| POST   | `/api/external-assets/import`  | An imported asset's files from the office's device (standalone, guarded as the file route): validated, kept only if it loads; 409 on a name collision    |
-| GET    | `/api/health`                  | Liveness: `{ ok, version, port, pid }`                                                                                                                   |
-| GET    | `/ws`                          | Bidirectional protocol channel                                                                                                                           |
-| GET    | `/*` (standalone only)         | Webview SPA via `@fastify/static`                                                                                                                        |
+| Method | Path                           | Purpose                                                                                                                                                                                                      |
+| ------ | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| POST   | `/api/hooks/:providerId`       | Bearer-authenticated hook event ingress                                                                                                                                                                      |
+| POST   | `/api/usage/:providerId`       | Bearer-authenticated usage report (status line bridge)                                                                                                                                                       |
+| POST   | `/api/terminal/:agentId/files` | A file sent to an agent's terminal or a PC shell's (standalone, `?token=` + allowed Host like the terminal socket): saved on the host, its path answered                                                     |
+| POST   | `/api/terminal/:agentId/paths` | Which paths printed in a terminal exist on the host (`{ paths }` → `{ existing }`), and `…/paths/reveal` to show one in its file manager; gated like the files route and answered only under a loopback Host |
+| POST   | `/api/external-assets/import`  | An imported asset's files from the office's device (standalone, guarded as the file route): validated, kept only if it loads; 409 on a name collision                                                        |
+| GET    | `/api/health`                  | Liveness: `{ ok, version, port, pid }`                                                                                                                                                                       |
+| GET    | `/ws`                          | Bidirectional protocol channel                                                                                                                                                                               |
+| GET    | `/*` (standalone only)         | Webview SPA via `@fastify/static`                                                                                                                                                                            |
 
 `/ws` is gated in **two tiers**, because messages over this socket launch shells, grant durable machine-wide hook consent, and rewrite persisted state.
 

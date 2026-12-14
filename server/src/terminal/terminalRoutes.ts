@@ -19,6 +19,12 @@
  * this machine, so it sits behind the SAME verdict and same-origin check, and
  * only for an agent with a terminal. What it saves, where and under what name
  * is fileUploads.ts.
+ *
+ * The path routes (`POST /api/terminal/:agentId/paths` and `…/paths/reveal`)
+ * say which printed paths are on this disk and show one in the host's file
+ * manager, so they sit behind the same gate and, on top, a loopback Host: only
+ * a browser on this machine sees the window that opens. The rules are
+ * terminalPaths.ts.
  */
 
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
@@ -27,6 +33,10 @@ import type { Readable } from 'stream';
 import {
   TERMINAL_FILES_API_PREFIX,
   TERMINAL_FILES_LOCATE_SUFFIX,
+  TERMINAL_PATH_MAX_LENGTH,
+  TERMINAL_PATHS_PER_REQUEST_MAX,
+  TERMINAL_PATHS_REVEAL_SUFFIX,
+  TERMINAL_PATHS_SUFFIX,
   TERMINAL_UPLOAD_MAX_BYTES,
   TERMINAL_WS_PREFIX,
 } from '../../../core/src/constants.js';
@@ -52,6 +62,7 @@ import {
   UploadTooLargeError,
 } from './fileUploads.js';
 import { findLocalFile, parseSentFileIdentity, usualSourceDirectories } from './localFile.js';
+import { existingPaths, isRelativePath, processCwd, revealInFileManager } from './terminalPaths.js';
 import type { TerminalSessions } from './terminalSessions.js';
 
 export interface TerminalRoutesOptions {
@@ -67,6 +78,13 @@ export interface TerminalRoutesOptions {
   sourceDirectories?: () => string[];
   /** The largest upload accepted (tests lower it). */
   maxUploadBytes?: number;
+  /** The folders a relative path printed in a terminal is looked for under,
+   *  likeliest first, given the folder its process is in now (`live`, null
+   *  where the OS won't say): terminalPaths.printingFolders. Absent = `live`. */
+  workingDirectories?: (agentId: number, live: string | null) => string[];
+  /** Shows a path in the host's file manager; false when it could not
+   *  (tests pass their own, so no window opens). */
+  revealPath?: (target: string) => Promise<boolean>;
 }
 
 /** Minimal structural view of the socket, so tests don't need a real WebSocket. */
@@ -86,6 +104,7 @@ export function registerTerminalRoutes(app: FastifyInstance, options: TerminalRo
   const ptyManager = options.ptyManager;
 
   registerFileUploadRoute(app, options, ptyManager);
+  registerPathRoutes(app, options, ptyManager);
 
   app.get<{ Params: { agentId: string } }>(
     `${TERMINAL_WS_PREFIX}/:agentId`,
@@ -196,6 +215,110 @@ export function registerTerminalRoutes(app: FastifyInstance, options: TerminalRo
   );
 }
 
+const TERMINAL_ID_PARAMS = {
+  type: 'object',
+  properties: { agentId: { type: 'string', pattern: '^[0-9]+$' } },
+  required: ['agentId'],
+} as const;
+
+type TerminalRequest = FastifyRequest<{ Params: { agentId: string } }>;
+
+/** The terminal socket's gate, for every HTTP route of a terminal: the token
+ *  under an allowed Host, same-origin, and an agent that has a terminal. Sends
+ *  the refusal and returns true when the request may not go on. */
+function terminalRequestGate(
+  options: TerminalRoutesOptions,
+  ptyManager: TerminalSessions,
+): (request: TerminalRequest, reply: FastifyReply) => boolean {
+  return (request, reply) => {
+    const refusal = standaloneRequestRefusal(
+      { url: request.url, host: request.headers.host, origin: request.headers.origin },
+      options.token,
+      options.allowedHostnames,
+    );
+    if (refusal) {
+      void reply.code(refusal.status).send({ error: refusal.error });
+    } else if (!ptyManager.has(Number(request.params.agentId))) {
+      void reply.code(404).send({ error: 'no terminal for agent' });
+    } else {
+      return false;
+    }
+    return true;
+  };
+}
+
+/** The texts of a `paths` request (`{ paths: string[] }`), or null when the
+ *  body is not one: too many, too long, or not strings. */
+function parsePathTexts(body: unknown): string[] | null {
+  const paths = (body as { paths?: unknown } | null)?.paths;
+  if (!Array.isArray(paths) || paths.length > TERMINAL_PATHS_PER_REQUEST_MAX) return null;
+  const valid = paths.every(
+    (text) => typeof text === 'string' && text !== '' && text.length <= TERMINAL_PATH_MAX_LENGTH,
+  );
+  return valid ? (paths as string[]) : null;
+}
+
+/**
+ * `POST /api/terminal/:agentId/paths?token=` with `{ paths }` answers
+ * `{ existing }`, the texts that name a file or folder on this disk;
+ * `POST …/paths/reveal` with `{ path }` shows one in the file manager (204).
+ * Both answer 404 under a Host that is not loopback: through a proxy
+ * (Tailscale Serve) the browser is on another machine, and the window would
+ * open on a screen its user is not at.
+ */
+function registerPathRoutes(
+  app: FastifyInstance,
+  options: TerminalRoutesOptions,
+  ptyManager: TerminalSessions,
+): void {
+  const pathsPath = `${TERMINAL_FILES_API_PREFIX}/:agentId${TERMINAL_PATHS_SUFFIX}`;
+  const refused = terminalRequestGate(options, ptyManager);
+  const reveal = options.revealPath ?? ((target: string) => revealInFileManager(target));
+  const notHere = (reply: FastifyReply) => reply.code(404).send({ error: 'not on this machine' });
+
+  /** Where the relative ones of `texts`, printed in this terminal, may be
+   *  (nothing is found out when none is relative). */
+  const basesOf = async (agentId: number, texts: readonly string[]): Promise<string[]> => {
+    if (!texts.some((text) => isRelativePath(text))) return [];
+    const live = await processCwd(ptyManager.get(agentId)?.pid ?? null);
+    return options.workingDirectories?.(agentId, live) ?? (live ? [live] : []);
+  };
+
+  app.post<{ Params: { agentId: string }; Body: unknown }>(
+    pathsPath,
+    { schema: { params: TERMINAL_ID_PARAMS } },
+    async (request, reply) => {
+      if (refused(request, reply)) return reply;
+      if (!isLoopbackHost(request.headers.host)) return notHere(reply);
+      const texts = parsePathTexts(request.body);
+      if (!texts) return reply.code(400).send({ error: 'not a list of paths' });
+      const found = await existingPaths(
+        texts,
+        await basesOf(Number(request.params.agentId), texts),
+      );
+      return reply.send({ existing: texts.filter((_, i) => found[i] !== null) });
+    },
+  );
+
+  app.post<{ Params: { agentId: string }; Body: unknown }>(
+    `${pathsPath}${TERMINAL_PATHS_REVEAL_SUFFIX}`,
+    { schema: { params: TERMINAL_ID_PARAMS } },
+    async (request, reply) => {
+      if (refused(request, reply)) return reply;
+      if (!isLoopbackHost(request.headers.host)) return notHere(reply);
+      const texts = parsePathTexts({ paths: [(request.body as { path?: unknown } | null)?.path] });
+      if (!texts) return reply.code(400).send({ error: 'not a path' });
+      const bases = await basesOf(Number(request.params.agentId), texts);
+      const [target] = await existingPaths(texts, bases);
+      if (target === null) return notHere(reply);
+      if (!(await reveal(target))) {
+        return reply.code(500).send({ error: "couldn't show it in the file manager" });
+      }
+      return reply.code(204).send();
+    },
+  );
+}
+
 /**
  * `POST /api/terminal/:agentId/files?name=<file name>&token=<server token>`,
  * the file as the raw body (`application/octet-stream`). Answers
@@ -212,33 +335,8 @@ function registerFileUploadRoute(
   app.addHook('onClose', () => stopUploadSweeps());
   const maxBytes = options.maxUploadBytes ?? TERMINAL_UPLOAD_MAX_BYTES;
   const filesPath = `${TERMINAL_FILES_API_PREFIX}/:agentId/files`;
-  const params = {
-    type: 'object',
-    properties: { agentId: { type: 'string', pattern: '^[0-9]+$' } },
-    required: ['agentId'],
-  } as const;
-
-  /** The terminal socket's gate, for both file routes: the token under an
-   *  allowed Host, same-origin, and an agent that has a terminal. Sends the
-   *  refusal and returns true when the request may not go on. */
-  const refused = (
-    request: FastifyRequest<{ Params: { agentId: string } }>,
-    reply: FastifyReply,
-  ) => {
-    const refusal = standaloneRequestRefusal(
-      { url: request.url, host: request.headers.host, origin: request.headers.origin },
-      options.token,
-      options.allowedHostnames,
-    );
-    if (refusal) {
-      void reply.code(refusal.status).send({ error: refusal.error });
-    } else if (!ptyManager.has(Number(request.params.agentId))) {
-      void reply.code(404).send({ error: 'no terminal for agent' });
-    } else {
-      return false;
-    }
-    return true;
-  };
+  const params = TERMINAL_ID_PARAMS;
+  const refused = terminalRequestGate(options, ptyManager);
 
   // A browser on this machine asks first whether the file is already here
   // (localFile.ts): its own path is then answered and nothing is uploaded.

@@ -58,6 +58,20 @@ export const TERMINAL_FILES_LOCATE_SUFFIX = '/locate';
 /** The largest file a terminal upload accepts. The office checks it before
  *  sending: a server refusing mid-upload reads as a network error in a browser. */
 export const TERMINAL_UPLOAD_MAX_BYTES = 100 * 1024 * 1024;
+/** Under a terminal's API prefix: `POST <prefix>/:agentId/paths` with
+ *  `{ paths }`, texts printed in that terminal that look like paths, answers
+ *  `{ existing }`: the ones that name a file or folder on the server's disk.
+ *  Asked only by a browser on the server's own machine (404 elsewhere), gated
+ *  like the terminal socket. */
+export const TERMINAL_PATHS_SUFFIX = '/paths';
+/** Under a terminal's `paths` route: `POST …/paths/reveal` with `{ path }`
+ *  shows that file or folder in the host's file manager (204), or answers 404
+ *  when it is not there or the browser is not on the server's machine. */
+export const TERMINAL_PATHS_REVEAL_SUFFIX = '/reveal';
+/** How many texts one `paths` request may carry, and how long each may be:
+ *  the office never sends more (a line's worth), the server refuses more. */
+export const TERMINAL_PATHS_PER_REQUEST_MAX = 64;
+export const TERMINAL_PATH_MAX_LENGTH = 4096;
 
 // ── Imported assets ─────────────────────────────────────────
 // An imported asset (CONTEXT.md) is sent from the office's device to the

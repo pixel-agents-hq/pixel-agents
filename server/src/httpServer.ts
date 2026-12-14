@@ -26,6 +26,7 @@ import type { ExternalAssets } from './externalAssets.js';
 import type { OfficeMcpFeature } from './mcp/composeOfficeMcp.js';
 import type { PcShellRegistry, PcShellView } from './pcShells.js';
 import { hookProviderById } from './providers/index.js';
+import { printingFolders } from './terminal/terminalPaths.js';
 import { registerTerminalRoutes } from './terminal/terminalRoutes.js';
 import type { TerminalSessions } from './terminal/terminalSessions.js';
 import type { AgentState } from './types.js';
@@ -165,6 +166,15 @@ export async function createHttpServer(options: HttpServerOptions): Promise<Http
     ptyManager: options.ptyManager,
     uploadDirectory: () => uploadDirectoryOf(options.store.getAdapter()),
     sourceDirectories: () => readConfig().directories.map((directory) => directory.path),
+    workingDirectories: (id, live) => {
+      const shell = options.pcShellControl?.records().find((record) => record.id === id);
+      const agent = options.store.get(id);
+      return printingFolders(live, {
+        shellStartedIn: shell?.cwd,
+        agentFolder: agent?.cwd,
+        agentWorktree: agent?.worktree?.path,
+      });
+    },
   });
   // An imported asset's files, sent from the office's device (standalone: a
   // VS Code webview cannot reach a route, it imports through the picker).

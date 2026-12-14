@@ -271,6 +271,38 @@ config for it; the CLI records the answer itself.
   synthesized click link providers need, so a tap looks up the plain URL under the tapped cell
   itself (`urlAtCell`, same pattern as the addon) and sends it through the same opener. OSC 8
   links are click-only, since xterm exposes no public per-cell link lookup.
+- Path links: a path printed in the terminal is a link that shows the file or folder in the
+  host's file manager (Finder on a Mac), **only in an office opened on the host itself** (a
+  loopback page name: `isLoopbackHostname`, the rule a dropped file's "already here?" uses). From
+  any other address the file manager would open on a screen nobody is at, so no link provider is
+  registered and a path stays plain text. (A port forwarded to another machine's `localhost`
+  reads as the host and cannot be told apart.) Hovering a row sends the runs that may be paths
+  (`pathCandidates`: anything with a folder separator that is not a URL, a `:12:3` position and a
+  leading `@` dropped; deliberately loose) to `POST /api/terminal/:agentId/paths`, and only the
+  ones the host says exist become links (`PathChecks` keeps an answer for
+  `TERMINAL_PATH_CHECK_TTL_MS` and shares one still on its way; xterm files an answer under the
+  row hovered when it arrives, so the provider drops any but its newest question's). A click
+  sends `POST …/paths/reveal`. Both routes sit behind the terminal socket's gate and answer 404
+  under a Host that is not loopback. On the host (`terminal/terminalPaths.ts`):
+  - **A hover alone makes the host look at what was printed**, and terminal output is untrusted,
+    so a path that would reach out to another machine is never looked at: a Windows UNC or device
+    path (opening `\\host\share` sends the user's network login to that host) and the
+    automounter's `/net/<host>`. The look itself runs in a child process killed after
+    `PATH_EXISTS_TIMEOUT_MS`, like the dropped file's check: a stat can block for good (a
+    protected macOS folder, a dead network volume) and would hold one of the server's few
+    file-system threads.
+  - **A relative path** is looked for under the folders the terminal prints from
+    (`printingFolders`). A PC shell: the folder its process is in now (`processCwd`: `/proc` on
+    Linux, `lsof` on a Mac, so a `cd` is followed), then the one it started in. An agent: the
+    folder it last reported and its Worktree first, since the CLI keeps its own idea of its
+    folder and never moves its process, then the launch folder. Windows cannot say where a
+    process is, so there a shell's relative paths resolve against its start folder only.
+  - **A path is only ever SHOWN, never opened** (`open -R`, `explorer.exe /select,"…"`, or
+    `xdg-open` on its folder: opening would run an app bundle or a script), and the command gets
+    an absolute path the server built after finding it on disk, so nothing printed can become one
+    of its options.
+    Mouse only: a touch device on the host's own loopback address is not a case worth a second
+    lookup.
 - Every token comparison in the server -- hook Bearer, embedded `/ws` Bearer, standalone `/ws`
   and terminal `?token=` -- goes through the one `timingSafeStringEqual` in `wsAuth.ts`.
 - The PTY inherits the server's uid/gid — no privilege boundary is claimed or implied. This
