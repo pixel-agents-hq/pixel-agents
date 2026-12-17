@@ -229,9 +229,12 @@ function App() {
     besidePx: hasSidebar && sidebar.open ? CONVERSATION_SIDEBAR_WIDTH_PX : 0,
   });
 
-  const { launch: launchAgent, resume: resumeAndFocus } = useLaunchActions(
-    terminalDrawer.expectLaunch,
-  );
+  const {
+    launch: launchAgent,
+    resume: resumeAndFocus,
+    codex,
+    setCodex,
+  } = useLaunchActions(terminalDrawer.expectLaunch);
   // A drawer row's worktree button asks for the new Worktree's name and base
   // first (NewWorktreeModal); every other launch goes straight out.
   const newWorktree = useNewWorktree(launchAgent);
@@ -879,6 +882,8 @@ function App() {
           setting would be refused by the server anyway. */}
       {!isMobile && !officeReadOnly && !introShowing && (
         <BottomToolbar
+          codex={codex}
+          onCodex={setCodex}
           isEditMode={editor.isEditMode}
           onToggleEditMode={editor.handleToggleEditMode}
           isSettingsOpen={isSettingsOpen}
@@ -921,6 +926,7 @@ function App() {
           first step rather than on the MCP step alone. */}
       {introShowing && (
         <IntroDialog
+          onUseCodex={() => setCodex(true)}
           officeState={officeState}
           hooksAsk={intro}
           mcpAsk={officeMcp.ask}
@@ -963,6 +969,8 @@ function App() {
     >
       {isMobile ? (
         <MobileShell
+          codex={codex}
+          onCodex={setCodex}
           office={officeRegion}
           shell={mobileShell}
           drawer={terminalDrawer}

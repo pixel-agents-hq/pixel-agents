@@ -7,8 +7,8 @@
  * server/) and takes twelve positional dependencies, so unifying the two would
  * mean rewriting the whole VS Code lifecycle -- out of scope here and a certain
  * conflict with the sibling branches. What IS shared is the thing that matters:
- * both call provider.buildLaunchCommand(), so the launched command is identical,
- * and both follow a /resume typed in the terminal with adoptResumedTranscript().
+ * both use codexLaunch for Codex, and provider.buildLaunchCommand plus
+ * adoptResumedTranscript for Claude Code.
  * Unifying the hosting is deferred (docs/design/standalone-terminal.md).
  */
 
@@ -31,6 +31,7 @@ import { directoryNameFor } from '../hostDirectory.js';
 import { type AgentMcpAccess, officeMcpLaunchExtras } from '../mcp/officeMcp.js';
 import { gistOf } from '../messageShow.js';
 import { assignPaletteIfNeeded } from '../paletteAssigner.js';
+import { codexLaunch, codexSessions, isCodexMarker } from '../providers/codex/launch.js';
 import { adoptResumedTranscript } from '../resumedTranscript.js';
 import { transcriptFileName } from '../transcriptNames.js';
 import type { AgentState } from '../types.js';
@@ -50,6 +51,7 @@ export interface LaunchStandaloneAgentDeps {
 }
 
 export interface LaunchStandaloneAgentOptions {
+  codex?: boolean;
   /** The Directory launched into, as the launch request named it (resolved by
    *  the caller): the agent's name, its default characters and, through the
    *  name, its Area seating. Absent = a launch into no Directory, named after
@@ -109,7 +111,7 @@ export function launchStandaloneAgent(
     return null;
   }
 
-  const dirs = provider.getSessionDirs?.(cwd) ?? [];
+  const dirs = options.codex ? [codexSessions()] : (provider.getSessionDirs?.(cwd) ?? []);
   if (dirs.length === 0) {
     console.error('[Pixel Agents] Terminal: provider returned no session dirs');
     return null;
@@ -126,16 +128,18 @@ export function launchStandaloneAgent(
   // The Pixel Office MCP, when the user consented: a config file holding a
   // token minted for this agent alone (the path on the command line, never
   // the token). Launches and resumes alike.
-  const mcpConfig = deps.mcp?.configFor(id);
-  const launch = provider.buildLaunchCommand(sessionId, cwd, {
-    bypassPermissions: options.asks?.bypassPermissions,
-    resume: options.resume !== undefined,
-    mcpConfig,
-    permissionMode: options.asks?.permissionMode,
-    model: options.asks?.model,
-    prompt: options.asks?.firstMessage,
-    ...officeMcpLaunchExtras(mcpConfig, options.preapprovedMcpTools, options.pluginDir),
-  });
+  const mcpConfig = options.codex ? undefined : deps.mcp?.configFor(id);
+  const launch = options.codex
+    ? codexLaunch(sessionId)
+    : provider.buildLaunchCommand(sessionId, cwd, {
+        bypassPermissions: options.asks?.bypassPermissions,
+        resume: options.resume !== undefined,
+        mcpConfig,
+        permissionMode: options.asks?.permissionMode,
+        model: options.asks?.model,
+        prompt: options.asks?.firstMessage,
+        ...officeMcpLaunchExtras(mcpConfig, options.preapprovedMcpTools, options.pluginDir),
+      });
 
   const agent = createAgentState({
     id,
@@ -152,10 +156,10 @@ export function launchStandaloneAgent(
     // it was assigned in the modal actually match. Falls back to the basename
     // for a launch into no Directory at all.
     directoryName: directory?.name ?? directoryNameFor(cwd),
-    providerId: provider.id,
+    providerId: options.codex ? 'codex' : provider.id,
     seatId: options.asks?.seatId ?? options.resume?.seatId,
     worktree: options.worktree,
-    nickname: options.asks?.nickname,
+    nickname: options.asks?.nickname ?? (options.codex ? 'Codex' : undefined),
     ...(options.asks?.launchedBy !== undefined
       ? {
           launchedBy: {
@@ -192,7 +196,10 @@ export function launchStandaloneAgent(
       cwd,
       // The locale too (terminalEnv), here as well as in the PTY: a PTY host
       // started by an older server spawns with the env it is handed.
-      env: terminalEnv({ ...inheritedEnv(provider), ...launch.env }),
+      env: terminalEnv({
+        ...inheritedEnv(options.codex ? { isInheritedSessionEnv: isCodexMarker } : provider),
+        ...launch.env,
+      }),
       cols: options.cols,
       rows: options.rows,
     });
@@ -207,7 +214,7 @@ export function launchStandaloneAgent(
 
   admitTerminalAgent(deps, agent, session);
   // --trust-directories: the CLI's trust question, should this folder raise it, is answered for the user.
-  if (trustsDirectories()) {
+  if (!options.codex && trustsDirectories()) {
     void answerTrustPrompt(session, provider, () => ptyManager.get(id) === session).then(
       (answered) => {
         if (answered) console.log(`[Pixel Agents] Terminal: trusted ${cwd} for agent ${id}`);
@@ -260,9 +267,11 @@ export function reattachTerminalAgents(deps: LaunchStandaloneAgentDeps): number[
     // Restored from where the transcript really is: the finished-spawn check
     // must read the same file the agent will watch.
     const agent = createAgentState({
-      ...restoredAgentInit(relocatedRecord(deps.provider, record)),
+      ...restoredAgentInit(
+        record.providerId === 'codex' ? record : relocatedRecord(deps.provider, record),
+      ),
       isExternal: false,
-      providerId: deps.provider.id,
+      providerId: record.providerId === 'codex' ? 'codex' : deps.provider.id,
     });
     try {
       agent.fileOffset = fs.statSync(agent.jsonlFile).size;
@@ -322,7 +331,7 @@ function admitTerminalAgent(
   // for a /clear file, exactly as the VS Code path does.
   runtime.knownJsonlFiles.add(agent.jsonlFile);
   store.set(id, agent);
-  runtime.registerAgent(agent.sessionId, id);
+  if (agent.providerId !== 'codex') runtime.registerAgent(agent.sessionId, id);
 
   // Tell the UI a terminal exists for this agent, so the drawer opens a tab.
   // A separate message (rather than a field on agentCreated) keeps the protocol
@@ -344,7 +353,7 @@ function admitTerminalAgent(
     void retireWorktreesLeftBy(store, agent);
   });
 
-  startJsonlPoll(deps, id, agent);
+  if (agent.providerId !== 'codex') startJsonlPoll(deps, id, agent);
 }
 
 /**

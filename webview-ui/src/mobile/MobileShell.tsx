@@ -34,6 +34,8 @@ interface MobileShellProps {
   terminalUnavailableReason: string | null;
   /** The + card's launch drawer. */
   directories: Directory[];
+  codex?: boolean;
+  onCodex?: (enabled: boolean) => void;
   onAddDirectory: () => void;
   onEditDirectory: (directory: Directory) => void;
   onCloseCard: (card: Card) => void;
@@ -67,6 +69,8 @@ export function MobileShell({
   terminalUnavailableReason,
   directories,
   onAddDirectory,
+  codex,
+  onCodex,
   onEditDirectory,
   onCloseCard,
   onReorder,
@@ -142,6 +146,8 @@ export function MobileShell({
       </div>
 
       <MobileAgentBar
+        codex={codex}
+        onCodex={onCodex}
         cards={cards}
         focusedAgentId={focusedAgentId}
         // The accent border marks the showing pane, so it only exists on the

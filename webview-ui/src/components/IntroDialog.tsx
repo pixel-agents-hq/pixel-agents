@@ -55,6 +55,7 @@ import { PixelIcon } from './ui/PixelIcon.js';
 import { useIntroCamera } from './useIntroCamera.js';
 
 interface IntroDialogProps {
+  onUseCodex?: () => void;
   officeState: OfficeState;
   /** Server-provided copy for the consent step (hooksConsentRequest). Rendered
    *  verbatim so that step shows the exact terms being approved — the webview
@@ -181,6 +182,7 @@ const CHOICE_LABELS: Record<IntroChoiceId, string> = {
  * and a stray click must not read as an answer.
  */
 export function IntroDialog({
+  onUseCodex,
   officeState,
   hooksAsk,
   mcpAsk,
@@ -254,8 +256,12 @@ export function IntroDialog({
   }, [hooksAsk, offersUsage, checkSignIn]);
   // Signed out for certain: a CLI that is there and reports no login. A missing
   // CLI has nothing to sign in (the install step covers it, and asks again).
+  const [usingCodex, setUsingCodex] = useState(false);
   const signedOut =
-    hooksAsk !== null && signIn.status?.signedIn === false && !signIn.status.cliMissing;
+    !usingCodex &&
+    hooksAsk !== null &&
+    signIn.status?.signedIn === false &&
+    !signIn.status.cliMissing;
   // Continue was pressed on the install step and its fresh answer has not come.
   const [leavingInstall, setLeavingInstall] = useState(false);
   // Latched in the very render `signedOut` turns true, and kept.
@@ -263,8 +269,8 @@ export function IntroDialog({
   if (signedOut && !signInLatched) setSignInLatched(true);
   const steps = introSteps({
     hooksAsk: hooksAsk !== null,
-    cliInstalled: hooksAsk?.cliInstalled === true,
-    signInShown: signedOut || signInLatched,
+    cliInstalled: usingCodex || hooksAsk?.cliInstalled === true,
+    signInShown: !usingCodex && (signedOut || signInLatched),
     returning,
   });
 
@@ -587,6 +593,19 @@ export function IntroDialog({
           <IntroBelowSlot value={belowSlot}>
             <IntroOptionsSlot value={optionsSlot}>
               <div className="intro-menu" style={{ gap: INTRO_DIALOG_MENU_GAP_PX }}>
+                {(step === 'claudeCode' || step === 'signIn') && onUseCodex && (
+                  <button
+                    type="button"
+                    className="cursor-pointer text-sm text-accent-bright bg-btn-bg px-8 py-4 border-2 border-border"
+                    onClick={() => {
+                      setUsingCodex(true);
+                      onUseCodex();
+                      setStep('choices');
+                    }}
+                  >
+                    Use Codex CLI instead
+                  </button>
+                )}
                 {step === 'claudeCode' && (
                   <>
                     <IntroPanel>

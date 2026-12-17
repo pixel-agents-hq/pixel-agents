@@ -975,12 +975,15 @@ export interface WebviewReady {
 
 export interface LaunchAgent {
   type: 'launchAgent';
+  provider?: LaunchProvider;
   directoryPath?: string;
   palette?: number;
   worktree?: boolean;
   worktreeName?: string;
   worktreeFrom?: WorktreeBranch;
 }
+
+export type LaunchProvider = 'claude' | 'codex';
 
 export interface FocusAgent {
   type: 'focusAgent';

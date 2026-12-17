@@ -20,6 +20,8 @@ interface BottomToolbarProps {
   isCharactersOpen: boolean;
   /** Opens the Characters view: editing a roster card, or its `+ New`. */
   onOpenCharacters: () => void;
+  codex?: boolean;
+  onCodex?: (enabled: boolean) => void;
   directories: Directory[];
   /** Drawer's pinned `+ Directory` row — opens the Directory modal empty. */
   onAddDirectory: () => void;
@@ -51,6 +53,8 @@ export function BottomToolbar({
   onOpenCharacters,
   directories,
   onAddDirectory,
+  codex,
+  onCodex,
   onEditDirectory,
   terminalAvailable,
   terminalUnavailableReason,
@@ -174,6 +178,8 @@ export function BottomToolbar({
                 </span>
               </button>
               <LaunchDrawer
+                codex={codex}
+                onCodex={onCodex}
                 isOpen={isDrawerOpen}
                 directories={directories}
                 pick={menus.pendingPick}

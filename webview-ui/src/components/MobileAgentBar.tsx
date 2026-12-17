@@ -25,6 +25,8 @@ interface MobileAgentBarProps {
   /** Directories offered by the launch drawer (tap on the + card). */
   directories: Directory[];
   /** Drawer's pinned `+ Directory` row — opens the Directory modal empty. */
+  codex?: boolean;
+  onCodex?: (enabled: boolean) => void;
   onAddDirectory: () => void;
   /** Pencil on a user-defined row — opens the modal pre-filled. */
   onEditDirectory: (directory: Directory) => void;
@@ -59,6 +61,8 @@ export function MobileAgentBar({
   onLaunchDirectory,
   directories,
   onAddDirectory,
+  codex,
+  onCodex,
   onEditDirectory,
   onOpenCharacters,
   canLaunch,
@@ -160,6 +164,8 @@ export function MobileAgentBar({
             )}
           </div>
           <LaunchDrawer
+            codex={codex}
+            onCodex={onCodex}
             isOpen={menus.isDrawerOpen}
             directories={directories}
             pick={menus.pendingPick}

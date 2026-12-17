@@ -356,7 +356,11 @@ async function main(): Promise<void> {
 
   try {
     // Create runtime first (before server.start, so we can pass it in)
-    const runtime = new AgentRuntime(store, claudeProvider);
+    const runtime = new AgentRuntime(
+      store,
+      claudeProvider,
+      process.env.PIXEL_AGENTS_WATCH_CODEX === '1' ? process.cwd() : undefined,
+    );
 
     // Agents whose terminals outlived the last server (--pty-host): back in
     // the office before any browser connects.
