@@ -71,6 +71,7 @@ function recordPick(store: AgentStateStore, picked: number | undefined): void {
 export async function launchIntoDirectory(
   deps: StandaloneLaunchDeps,
   request: {
+    codex?: boolean;
     directoryPath?: string;
     palette?: number;
     worktree?: { name?: string; from?: WorktreeBranch };
@@ -89,6 +90,7 @@ export async function launchIntoDirectory(
   const launch = (where: Partial<LaunchStandaloneAgentOptions>): number | null => {
     const id = launchStandaloneAgent(deps, {
       ...where,
+      codex: request.codex,
       directory,
       asks: checked.asks,
       palette,

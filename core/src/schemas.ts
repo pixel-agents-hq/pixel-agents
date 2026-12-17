@@ -15,6 +15,7 @@ import type { ColorValue } from './layout/types.js';
 
 /** Persisted agent data (survives F5 reload / restart) */
 export interface PersistedAgent {
+  providerId?: 'codex';
   id: number;
   sessionId?: string;
   terminalName: string;

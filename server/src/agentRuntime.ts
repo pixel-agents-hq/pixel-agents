@@ -43,6 +43,7 @@ import type { HookEvent } from './hookEventHandler.js';
 import { HookEventHandler } from './hookEventHandler.js';
 import { assignPaletteIfNeeded } from './paletteAssigner.js';
 import { PathSet, pathsMatch } from './pathKey.js';
+import { CodexRollouts } from './providers/codex/rollouts.js';
 import { SessionRouter } from './sessionRouter.js';
 import { SubagentWatch } from './subagentWatch.js';
 import { cancelPermissionTimer, cancelWaitingTimer } from './timerManager.js';
@@ -95,10 +96,15 @@ export class AgentRuntime {
   /** Follows agents whose sessions move (EnterWorktree / ExitWorktree). */
   private readonly moves: AgentMoves;
 
+  private readonly codex: CodexRollouts;
+
   constructor(
     private readonly store: AgentStateStore,
     private readonly provider: HookProvider,
+    watchCodexFolder?: string,
   ) {
+    this.codex = new CodexRollouts(store, undefined, watchCodexFolder);
+    this.codex.listen();
     // Wire module-level dependencies
     setDismissalTracker(this.dismissalTracker);
     setHookProvider(provider);
@@ -608,6 +614,7 @@ export class AgentRuntime {
 
   /** Clean up all scanners, timers, and agents. */
   dispose(): void {
+    this.codex.dispose();
     this.stop();
     for (const id of [...this.store.keys()]) {
       this.removeAgent(id);

@@ -13,6 +13,8 @@ import { PixelIcon } from './ui/PixelIcon.js';
 import type { PixelIconName } from './ui/pixelIcons.js';
 
 interface LaunchDrawerProps {
+  codex?: boolean;
+  onCodex?: (enabled: boolean) => void;
   isOpen: boolean;
   directories: Directory[];
   /** Launch into the tapped Directory: as `palette` (the roster pick, or one
@@ -72,6 +74,8 @@ export function LaunchDrawer({
   directories,
   onSelect,
   onAddDirectory,
+  codex,
+  onCodex,
   onEditDirectory,
   pick,
   className = '',
@@ -154,6 +158,31 @@ export function LaunchDrawer({
     // launch button, so without it the rows would be squeezed to fit that.
     <Dropdown isOpen={isOpen} fitViewport className={`relative min-w-128 w-max ${className}`}>
       <div ref={drawerRef} data-testid="launch-drawer" className="flex flex-col min-h-0">
+        {onCodex && (
+          <div
+            className="flex shrink-0 gap-4 p-4 border-b-2 border-border"
+            role="group"
+            aria-label="Launch CLI"
+          >
+            {(['Claude Code', 'Codex'] as const).map((label) => {
+              const selected = (label === 'Codex') === !!codex;
+              return (
+                <button
+                  key={label}
+                  type="button"
+                  aria-pressed={selected}
+                  title={
+                    label === 'Codex' ? 'Uses Codex CLI permissions and sandbox settings' : label
+                  }
+                  className={`flex-1 whitespace-nowrap cursor-pointer px-8 py-4 text-sm border-0 ${selected ? 'bg-accent text-white' : 'bg-btn-bg text-text-muted hover:text-accent-bright'}`}
+                  onClick={() => onCodex(label === 'Codex')}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+        )}
         {pick && (
           <div className="shrink-0 px-12 pt-2 pb-4 text-sm text-text-muted">{pick.heading}</div>
         )}

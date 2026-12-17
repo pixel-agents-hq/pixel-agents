@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 
 import { resumeConversation } from '../conversations/useConversations.js';
 import { transport } from '../transport/index.js';
@@ -11,6 +11,7 @@ import type { Directory } from './useExtensionMessages.js';
  * opens focused once the server announces it.
  */
 export function useLaunchActions(expectLaunch: () => void) {
+  const [codex, setCodex] = useState(false);
   // palette: the character picked from the roster (absent = the Directory's
   // default characters, else a random pick, server-side). worktree: into a new
   // Worktree of the Directory's repo, named and based as the new-worktree
@@ -21,6 +22,7 @@ export function useLaunchActions(expectLaunch: () => void) {
       expectLaunch();
       transport.send({
         type: 'launchAgent',
+        ...(codex ? { provider: 'codex' as const } : {}),
         directoryPath: directory.path,
         palette,
         ...(worktree
@@ -32,7 +34,7 @@ export function useLaunchActions(expectLaunch: () => void) {
           : {}),
       });
     },
-    [expectLaunch],
+    [expectLaunch, codex],
   );
   const resume = useCallback(
     (sessionId: string, directoryPath: string) => {
@@ -41,5 +43,5 @@ export function useLaunchActions(expectLaunch: () => void) {
     },
     [expectLaunch],
   );
-  return { launch, resume };
+  return { launch, resume, codex, setCodex };
 }

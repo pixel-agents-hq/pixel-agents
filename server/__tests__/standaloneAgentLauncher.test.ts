@@ -105,6 +105,20 @@ describe('launchStandaloneAgent', () => {
     removeTempDir(tempDir);
   });
 
+  it('starts Codex with an isolated rollout marker and no Claude flags or poller', () => {
+    const harness = workingPtyManager();
+    const id = launch(harness, { cwd: tempDir, codex: true, asks: { bypassPermissions: true } })!;
+    const agent = store.get(id)!;
+    expect(agent.providerId).toBe('codex');
+    const { file, args, options } = harness.spawnArgs[0];
+    expect(file).toBe('codex');
+    expect(args).toEqual([]);
+    expect(options.env?.CODEX_INTERNAL_ORIGINATOR_OVERRIDE).toBe('pixel-agents-' + agent.sessionId);
+    expect(runtime.jsonlPollTimers.has(id)).toBe(false);
+    harness.spawned[0].exit(0);
+    expect(store.has(id)).toBe(false);
+  });
+
   // ── Successful launch ────────────────────────────────────────
 
   it('resumes a past session: same id, --resume, its transcript read from the end, its old seat asked for', () => {

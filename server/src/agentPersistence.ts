@@ -40,9 +40,10 @@ export function parsePersistedAgents(raw: unknown): PersistedAgent[] {
  *  Persisting one would resurrect an immortal character whose completion
  *  signal never comes. */
 export function toPersistedAgent(agent: AgentState): PersistedAgent | null {
-  if (agent.spawnToolUseId) return null;
+  if (agent.spawnToolUseId || (agent.isExternal && agent.providerId === 'codex')) return null;
   return {
     id: agent.id,
+    ...(agent.providerId === 'codex' ? { providerId: 'codex' as const } : {}),
     sessionId: agent.sessionId,
     terminalName: agent.terminalRef?.name ?? '',
     isExternal: agent.isExternal || undefined,
@@ -74,6 +75,7 @@ export function isPersistedSpawnChild(p: PersistedAgent): boolean {
 export function restoredAgentInit(p: PersistedAgent): Omit<AgentStateInit, 'isExternal'> {
   return {
     id: p.id,
+    ...(p.providerId === 'codex' ? { providerId: 'codex' } : {}),
     sessionId: p.sessionId || path.basename(p.jsonlFile, '.jsonl'),
     projectDir: p.projectDir,
     jsonlFile: p.jsonlFile,

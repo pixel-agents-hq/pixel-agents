@@ -2358,14 +2358,21 @@ components:
         type:
           const: webviewReady
 
+    LaunchProvider:
+      type: string
+      enum: [claude, codex]
+      description: CLI to start. Defaults to Claude Code for older clients.
+
     LaunchAgent:
-      description: Launch a new Claude agent in a new terminal.
+      description: Launch an agent in a new terminal.
       type: object
       additionalProperties: false
       required: [type]
       properties:
         type:
           const: launchAgent
+        provider:
+          $ref: '#/components/schemas/LaunchProvider'
         directoryPath:
           type: string
           description: Path of the Directory to launch into.

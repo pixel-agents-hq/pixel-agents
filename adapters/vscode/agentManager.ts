@@ -25,6 +25,11 @@ import {
 import { loadLayout } from '../../server/src/layoutPersistence.js';
 import { type AgentMcpAccess, officeMcpLaunchExtras } from '../../server/src/mcp/officeMcp.js';
 import { assignPaletteIfNeeded } from '../../server/src/paletteAssigner.js';
+import {
+  codexLaunch,
+  codexSessions,
+  isCodexMarker,
+} from '../../server/src/providers/codex/launch.js';
 import { CLAUDE_TERMINAL_NAME_PREFIX } from '../../server/src/providers/hook/claude/constants.js';
 import { claudeProvider } from '../../server/src/providers/index.js';
 import { adoptResumedTranscript } from '../../server/src/resumedTranscript.js';
@@ -62,6 +67,7 @@ function shellWord(word: string): string {
 
 /** What a launch asks for, beyond the runtime it registers with. */
 export interface LaunchTerminalOptions {
+  codex?: boolean;
   /** The Directory launched into, as the launch request named it (resolved by
    *  the caller): the agent's name, its default characters and, through the
    *  name, its Area seating. Never derived here from the folder it runs in. */
@@ -118,6 +124,7 @@ export async function launchNewTerminal(
   {
     directory,
     cwd: launchCwd,
+    codex,
     bypassPermissions,
     suppressShow,
     palette,
@@ -139,13 +146,20 @@ export async function launchNewTerminal(
   const cwd = launchCwd || directory?.path || folders?.[0]?.uri.fsPath || os.homedir();
   const isMultiRoot = !!(folders && folders.length > 1);
   const idx = nextTerminalIndexRef.current++;
+  const sessionId = chosenSessionId ?? crypto.randomUUID();
+  const codexCommand = codex ? codexLaunch(sessionId) : undefined;
   const terminal = vscode.window.createTerminal({
-    name: `${CLAUDE_TERMINAL_NAME_PREFIX} #${idx}`,
+    name: `${codex ? 'Codex' : CLAUDE_TERMINAL_NAME_PREFIX} #${idx}`,
     cwd,
     // A VS Code started from inside a CLI session lends that session's markers
     // to every terminal: unset them (null = unset), or the agent runs as a
     // child of that session (Claude Code then saves no transcript).
-    env: sessionMarkersUnset(claudeProvider, process.env),
+    env: codexCommand
+      ? {
+          ...sessionMarkersUnset({ isInheritedSessionEnv: isCodexMarker }, process.env),
+          ...codexCommand.env,
+        }
+      : sessionMarkersUnset(claudeProvider, process.env),
   });
   // When suppressShow is set (auto-spawn + autoShowPanel), keep the panel view
   // on Pixel Agents instead of switching to Terminal. Claude Code still runs
@@ -155,22 +169,23 @@ export async function launchNewTerminal(
     terminal.show();
   }
 
-  const sessionId = chosenSessionId ?? crypto.randomUUID();
   // Before the token is minted: nothing between it and the agent joining the
   // store throws, so a token never outlives a launch that didn't happen.
-  const projectDir = getProjectDirPath(cwd);
+  const projectDir = codex ? codexSessions() : getProjectDirPath(cwd);
   // The id first: the Pixel Office MCP mints its token for this agent (the
   // file's path on the command line, never the token).
   const id = nextAgentIdRef.current++;
-  const mcpConfig = mcp?.configFor(id);
-  const launch = claudeProvider.buildLaunchCommand?.(sessionId, cwd, {
-    bypassPermissions,
-    mcpConfig,
-    permissionMode,
-    model,
-    prompt: firstMessage,
-    ...officeMcpLaunchExtras(mcpConfig, preapprovedMcpTools, pluginDir),
-  });
+  const mcpConfig = codex ? undefined : mcp?.configFor(id);
+  const launch =
+    codexCommand ??
+    claudeProvider.buildLaunchCommand?.(sessionId, cwd, {
+      bypassPermissions,
+      mcpConfig,
+      permissionMode,
+      model,
+      prompt: firstMessage,
+      ...officeMcpLaunchExtras(mcpConfig, preapprovedMcpTools, pluginDir),
+    });
   if (!launch) {
     mcp?.revoke(id);
     throw new Error('claudeProvider.buildLaunchCommand is not implemented');
@@ -213,7 +228,8 @@ export async function launchNewTerminal(
     jsonlFile: expectedFile,
     directoryName,
     worktree,
-    nickname,
+    providerId: codex ? 'codex' : undefined,
+    nickname: nickname ?? (codex ? 'Codex' : undefined),
     // Where its session runs: a hook naming this folder is no move.
     cwd,
   });
@@ -227,6 +243,7 @@ export async function launchNewTerminal(
   persistAgents();
   console.log(`[Pixel Agents] Terminal: Agent ${id} - created for terminal ${terminal.name}`);
 
+  if (codex) return id;
   ensureProjectScan(
     projectDir,
     knownJsonlFiles,
@@ -447,7 +464,7 @@ export function restoreAgents(
       console.log(
         `[Pixel Agents] Terminal: Agent ${p.id} - restored → terminal "${p.terminalName}"`,
       );
-      justRestoredTerminalIds.push(p.id);
+      if (p.providerId !== 'codex') justRestoredTerminalIds.push(p.id);
     }
 
     if (p.id > maxId) maxId = p.id;
@@ -458,6 +475,15 @@ export function restoreAgents(
       if (idx > maxIdx) maxIdx = idx;
     }
 
+    if (p.providerId === 'codex') {
+      // Existing terminal, past turns. The runtime follows future appends.
+      try {
+        agent.fileOffset = fs.statSync(agent.jsonlFile).size;
+      } catch {
+        // A terminal may have been restored before the first prompt.
+      }
+      continue;
+    }
     restoredProjectDir = p.projectDir;
 
     // Start file watching if JSONL exists, skipping to end of file

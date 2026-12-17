@@ -27,7 +27,7 @@ It ships in two forms from the same codebase:
 - **Standalone CLI** — `npx pixel-agents` starts a local server and serves the same office as a browser app, useful for tmux, remote, and non-VS Code workflows.
 - **VS Code extension** — [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=pablodelucca.pixel-agents) and [Open VSX](https://open-vsx.org/extension/pablodelucca/pixel-agents). Agents launch into VS Code terminals; characters render in the panel area.
 
-Claude Code is supported today; Codex, Gemini, Cursor, and others are on the roadmap. Want to add support for your favourite CLI? Join our [Discord](https://discord.gg/Yk7jXebv9H) and let us know!
+**This fork adds Codex CLI** alongside Claude Code. See the [Codex quick start](docs/codex.md) to build the branch, choose Codex in the + drawer or follow an existing Codex Desktop session. The upstream npm and Marketplace links above install the upstream version.
 
 ![Pixel Agents screenshot](webview-ui/public/office.png)
 
@@ -54,7 +54,7 @@ Claude Code is supported today; Codex, Gemini, Cursor, and others are on the roa
 
 ## Requirements
 
-- [Claude Code CLI](https://docs.anthropic.com/en/docs/claude-code) installed and configured
+- [Codex CLI](docs/codex.md) or [Claude Code CLI](https://docs.anthropic.com/en/docs/claude-code) installed and configured
 - **VS Code extension:** VS Code 1.105.0 or later
 - **Standalone CLI:** Node.js 20 or later
 - Windows, Linux, or macOS

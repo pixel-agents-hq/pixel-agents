@@ -395,7 +395,7 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
       { ...options, mcp: this.mcp },
     );
     const agent = this.store.get(id);
-    if (agent) this.runtime.registerAgent(agent.sessionId, id);
+    if (agent && agent.providerId !== 'codex') this.runtime.registerAgent(agent.sessionId, id);
     return id;
   }
 
@@ -721,6 +721,7 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
               ...where,
               directory,
               ...permissions,
+              codex: message.provider === 'codex',
               palette: picked,
             });
           } catch (err) {
@@ -982,7 +983,7 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
         );
         // Register all restored agents with hook handler
         for (const agent of this.store.values()) {
-          this.runtime.registerAgent(agent.sessionId, agent.id);
+          if (agent.providerId !== 'codex') this.runtime.registerAgent(agent.sessionId, agent.id);
         }
 
         // The Worktrees we made, as a follow-up to the handshake.

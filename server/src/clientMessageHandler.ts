@@ -279,6 +279,7 @@ export function handleClientMessage(
       // only where to launch (no directoryPath = the server cwd).
       if (!runtime || !ctx.ptyManager) break;
       void launchIntoDirectory(launchDepsFor(ctx, runtime, ctx.ptyManager), {
+        codex: msg.provider === 'codex',
         directoryPath: msg.directoryPath as string | undefined,
         palette: rosterPick(msg.palette, getPaletteCount()),
         worktree: msg.worktree === true ? launchWorktreeChoices(msg) : undefined,
