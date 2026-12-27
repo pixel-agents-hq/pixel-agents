@@ -44,8 +44,9 @@ describe('the new-worktree modal', () => {
   it('refuses a bad name and one whose branch (prefix + name) exists locally', () => {
     expect(newWorktreeNameProblem('calm-heron', options)).toBeNull();
     expect(newWorktreeNameProblem('old', options)).toContain('already exists');
-    expect(newWorktreeNameProblem('a/b', options)).not.toBeNull();
-    expect(newWorktreeNameProblem('', options)).not.toBeNull();
+    for (const bad of ['', 'a/b', '../x', '-x', '.x', 'x.', 'x.lock', 'a..b', 'a b', 'x'.repeat(65)]) {
+      expect(newWorktreeNameProblem(bad, options)).not.toBeNull();
+    }
   });
 
   it("lists local branches to begin with, plus the default branch's own location", () => {

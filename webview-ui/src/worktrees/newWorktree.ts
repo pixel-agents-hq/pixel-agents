@@ -10,9 +10,9 @@ import type {
   WorktreeBranchLocation,
   WorktreeOptions,
 } from '../../../core/src/messages.js';
+import { WORKTREE_NAME_MAX_LENGTH, worktreeNameIssue } from '../../../core/src/worktreeName.js';
 
-/** The same rule as the server's `worktreeNameProblem`. */
-export const WORKTREE_NAME_MAX_LENGTH = 64;
+export { WORKTREE_NAME_MAX_LENGTH };
 
 export function sameBranch(a: WorktreeBranch | undefined, b: WorktreeBranch | undefined): boolean {
   return !!a && !!b && a.name === b.name && a.location === b.location;
@@ -79,15 +79,17 @@ export function filterBranches(
 /** Why `name` can't name the Worktree, or null when it can (as far as the
  *  office can tell: a taken folder is the server's to say). */
 export function newWorktreeNameProblem(name: string, options: WorktreeOptions): string | null {
-  if (name.length === 0) return 'Give the worktree a name.';
-  if (name.length > WORKTREE_NAME_MAX_LENGTH) {
-    return `At most ${WORKTREE_NAME_MAX_LENGTH} characters.`;
-  }
-  if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(name)) {
-    return 'Use letters, digits, ".", "_" and "-", starting with a letter or digit.';
-  }
-  if (name.includes('..') || name.endsWith('.') || name.toLowerCase().endsWith('.lock')) {
-    return `"${name}" can't be a branch name.`;
+  switch (worktreeNameIssue(name)) {
+    case 'empty':
+      return 'Give the worktree a name.';
+    case 'too-long':
+      return `At most ${WORKTREE_NAME_MAX_LENGTH} characters.`;
+    case 'invalid-chars':
+      return 'Use letters, digits, ".", "_" and "-", starting with a letter or digit.';
+    case 'invalid-branch':
+      return `"${name}" can't be a branch name.`;
+    case null:
+      break;
   }
   const branch = `${options.prefix}${name}`;
   if (options.branches.some((b) => b.location === 'local' && b.name === branch)) {

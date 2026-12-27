@@ -4,6 +4,10 @@
  * apart, and valid as a folder name and a branch name everywhere.
  */
 
+import { WORKTREE_NAME_MAX_LENGTH, worktreeNameIssue } from '../../core/src/worktreeName.js';
+
+export { WORKTREE_NAME_MAX_LENGTH };
+
 const ADJECTIVES = [
   'amber',
   'bold',
@@ -116,24 +120,21 @@ export function randomWorktreeName(random: () => number = Math.random): string {
   return `${pick(ADJECTIVES)}-${pick(NOUNS)}`;
 }
 
-/** The longest name a user may give a Worktree (it is a folder name and part
- *  of a branch name, and shows in labels). */
-export const WORKTREE_NAME_MAX_LENGTH = 64;
-
 /** Why `name` can't name a Worktree, or null when it can: one folder name
  *  (letters, digits, `.`, `_`, `-`, starting with a letter or digit, never
  *  `..`, never ending `.` or `.lock`) that is also a valid branch name part.
  *  Generated names always pass. */
 export function worktreeNameProblem(name: string): string | null {
-  if (name.length === 0) return 'Give the worktree a name.';
-  if (name.length > WORKTREE_NAME_MAX_LENGTH) {
-    return `A worktree name can be at most ${WORKTREE_NAME_MAX_LENGTH} characters.`;
+  switch (worktreeNameIssue(name)) {
+    case 'empty':
+      return 'Give the worktree a name.';
+    case 'too-long':
+      return `A worktree name can be at most ${WORKTREE_NAME_MAX_LENGTH} characters.`;
+    case 'invalid-chars':
+      return 'A worktree name can only use letters, digits, ".", "_" and "-", starting with a letter or digit.';
+    case 'invalid-branch':
+      return `"${name}" can't be a branch name.`;
+    case null:
+      return null;
   }
-  if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(name)) {
-    return 'A worktree name can only use letters, digits, ".", "_" and "-", starting with a letter or digit.';
-  }
-  if (name.includes('..') || name.endsWith('.') || name.toLowerCase().endsWith('.lock')) {
-    return `"${name}" can't be a branch name.`;
-  }
-  return null;
 }
