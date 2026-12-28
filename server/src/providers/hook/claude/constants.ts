@@ -93,6 +93,17 @@ export const CLAUDE_SMALL_CONTEXT_WINDOW = 200_000;
  *  reverse is a quiet under-read that the runtime's widening still corrects. */
 export const CLAUDE_SMALL_CONTEXT_MODEL_PATTERN = /haiku|claude-[123]|-4-[01]\b/i;
 
+/** How Claude Code addresses an MCP tool: `mcp__<server>__<tool>`. */
+export const CLAUDE_MCP_TOOL_PREFIX = 'mcp__';
+/** What separates the parts of that address. */
+export const CLAUDE_MCP_TOOL_SEPARATOR = '__';
+
+/** A command that only changes directory before the real one: `cd <where>`
+ *  followed by `&&` or `;`. The quoted forms come first so a path with
+ *  spaces is taken whole; the bare form stops at the shell's own separators. */
+export const CLAUDE_BASH_CD_PREFIX_PATTERN =
+  /^cd\s+(?:"[^"]*"|'[^']*'|[^\s;&|]+)\s*(?:&&|;)\s*(.+)$/s;
+
 /** Tools that spawn a sub-agent (the provider's subagentToolNames). */
 export const CLAUDE_SUBAGENT_TOOLS: ReadonlySet<string> = new Set(['Task', 'Agent']);
 

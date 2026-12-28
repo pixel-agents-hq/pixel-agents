@@ -3,6 +3,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { describe, expect, it } from 'vitest';
 
+import { BASH_COMMAND_DISPLAY_MAX_LENGTH } from '../../core/src/constants.js';
 import { normalizeProjectPath } from '../../core/src/normalizeProjectPath.js';
 import { claudeProvider } from '../src/providers/hook/claude/claude.js';
 import { removeTempDir } from './helpers/removeTempDir.js';
@@ -388,6 +389,56 @@ describe('claudeProvider', () => {
     });
     it('handles undefined input', () => {
       expect(claudeProvider.formatToolStatus('Read', undefined)).toBe('Reading ');
+    });
+
+    // An MCP tool is addressed `mcp__<server>__<tool>`, and the server half is
+    // the same for every tool it offers: left in, a clipped label reads alike
+    // for all of them.
+    it('names an MCP tool by its own name, not its server', () => {
+      expect(claudeProvider.formatToolStatus('mcp__playwright__browser_click', {})).toBe(
+        'Using browser_click',
+      );
+    });
+    it('keeps a separator inside the tool name', () => {
+      expect(claudeProvider.formatToolStatus('mcp__srv__read__file', {})).toBe('Using read__file');
+    });
+    it('leaves an address that is not server-and-tool alone', () => {
+      expect(claudeProvider.formatToolStatus('mcp__server', {})).toBe('Using mcp__server');
+      expect(claudeProvider.formatToolStatus('mcp__', {})).toBe('Using mcp__');
+    });
+
+    // `cd <somewhere> && <command>` is the common shape, and the path is both
+    // the longest part and the one the office already shows beside the
+    // activity — clipped, the command itself was what went missing.
+    it('shows the command a leading cd hides', () => {
+      expect(claudeProvider.formatToolStatus('Bash', { command: 'cd /srv/app && npm test' })).toBe(
+        'Running: npm test',
+      );
+    });
+    it('strips chained cds, a quoted path and a semicolon', () => {
+      expect(claudeProvider.formatToolStatus('Bash', { command: 'cd /a && cd "/b c" && ls' })).toBe(
+        'Running: ls',
+      );
+      expect(claudeProvider.formatToolStatus('Bash', { command: 'cd /a; ls' })).toBe('Running: ls');
+    });
+    it('keeps a command that is only a cd', () => {
+      expect(claudeProvider.formatToolStatus('Bash', { command: 'cd /srv/app' })).toBe(
+        'Running: cd /srv/app',
+      );
+    });
+    it('leaves a command without a cd alone', () => {
+      expect(claudeProvider.formatToolStatus('Bash', { command: 'npm test' })).toBe(
+        'Running: npm test',
+      );
+    });
+    // The clip now spends its budget on the command rather than the path.
+    it('clips what is left, not the path that was dropped', () => {
+      const long = 'a'.repeat(BASH_COMMAND_DISPLAY_MAX_LENGTH + 5);
+      expect(
+        claudeProvider.formatToolStatus('Bash', {
+          command: `cd /a/very/long/path/that/goes/on/and/on && ${long}`,
+        }),
+      ).toBe(`Running: ${'a'.repeat(BASH_COMMAND_DISPLAY_MAX_LENGTH)}\u2026`);
     });
   });
 });

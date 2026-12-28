@@ -1243,6 +1243,20 @@ test.describe('Hooks ON / lifecycle', () => {
         toolInput: { url: 'https://x' },
         expectedText: 'Fetching web content',
       },
+      // An MCP tool shows its own name: the `mcp__<server>__` half is the same
+      // for every tool one server offers, so a clipped label reads alike for all.
+      {
+        toolName: 'mcp__playwright__browser_click',
+        toolInput: {},
+        expectedText: 'Using browser_click',
+      },
+      // A leading `cd` is dropped: the path is the longest part of the command
+      // and the one the label already shows beside the activity.
+      {
+        toolName: 'Bash',
+        toolInput: { command: 'cd /srv/app && npm run lint' },
+        expectedText: 'Running: npm run lint',
+      },
     ];
 
     // Scenario-driven with 3s per tool phase (maintainer review call, same rationale
@@ -1291,12 +1305,14 @@ test.describe('Hooks ON / lifecycle', () => {
     await expectOverlayVisible(frame, 'Running: npm test');
     narrator.check('agent active — "Running: npm test"');
 
-    narrator.step('cycling through Read, Edit, Write, Glob, Grep, WebFetch — one tool every 3s');
+    narrator.step(
+      'cycling through Read, Edit, Write, Glob, Grep, WebFetch, an MCP tool and a cd-prefixed Bash — one tool every 3s',
+    );
     for (const c of cases) {
       await expectOverlayVisible(frame, c.expectedText);
     }
     narrator.check(
-      'each tool shows its exact status: Reading foo.ts, Editing bar.ts, Writing baz.ts, Searching files/code, Fetching web content',
+      'each tool shows its exact status: Reading foo.ts, Editing bar.ts, Writing baz.ts, Searching files/code, Fetching web content, Using browser_click, Running: npm run lint',
     );
 
     narrator.step('waiting for SessionEnd to remove the character');
