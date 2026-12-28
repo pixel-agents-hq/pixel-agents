@@ -25,7 +25,10 @@ import { claudeTeamProvider } from './claudeTeamProvider.js';
 import { claudeUsageBridge } from './claudeUsageBridge.js';
 import { CONSENT_DISCLOSURE, CONSENT_INSTALL_HEADLINE, CONSENT_SUMMARY } from './consentCopy.js';
 import {
+  CLAUDE_BASH_CD_PREFIX_PATTERN,
   CLAUDE_LARGE_CONTEXT_WINDOW,
+  CLAUDE_MCP_TOOL_PREFIX,
+  CLAUDE_MCP_TOOL_SEPARATOR,
   CLAUDE_SMALL_CONTEXT_MODEL_PATTERN,
   CLAUDE_SMALL_CONTEXT_WINDOW,
   CLAUDE_SUBAGENT_TOOLS,
@@ -40,6 +43,37 @@ import { claudeWorktreeConvention } from './worktreeConvention.js';
 
 // ── formatToolStatus: moved from src/transcriptParser.ts ──
 
+/**
+ * An MCP tool's own name. Claude Code addresses them `mcp__<server>__<tool>`,
+ * and the server half repeats for every tool it offers: in a label clipped to
+ * the office's width it is often all that survives, so two different tools of
+ * one server read alike. The tool's own name is what follows the server, and
+ * it may hold the separator itself. An address that doesn't follow the
+ * convention is left as it stands.
+ */
+function mcpToolName(toolName: string): string {
+  if (!toolName.startsWith(CLAUDE_MCP_TOOL_PREFIX)) return toolName;
+  const [, ...own] = toolName.slice(CLAUDE_MCP_TOOL_PREFIX.length).split(CLAUDE_MCP_TOOL_SEPARATOR);
+  return own.join(CLAUDE_MCP_TOOL_SEPARATOR) || toolName;
+}
+
+/**
+ * The command a leading `cd` hides. Agents routinely run `cd <somewhere> && …`,
+ * and the path is both the longest part and the one the office already shows
+ * beside the activity (the agent's Directory), so the command itself is what
+ * the clip below drops. Chained `cd`s go too. A command that is only a `cd`
+ * keeps its text: there is nothing else to show.
+ */
+function commandRun(command: string): string {
+  let rest = command.trim();
+  for (;;) {
+    const match = CLAUDE_BASH_CD_PREFIX_PATTERN.exec(rest);
+    if (!match) break;
+    rest = match[1].trim();
+  }
+  return rest || command;
+}
+
 export function formatToolStatus(toolName: string, input?: unknown): string {
   const inp = (input ?? {}) as Record<string, unknown>;
   const base = (p: unknown) => (typeof p === 'string' ? path.basename(p) : '');
@@ -51,7 +85,7 @@ export function formatToolStatus(toolName: string, input?: unknown): string {
     case 'Write':
       return `Writing ${base(inp.file_path)}`;
     case 'Bash': {
-      const cmd = (inp.command as string) || '';
+      const cmd = commandRun((inp.command as string) || '');
       return `Running: ${cmd.length > BASH_COMMAND_DISPLAY_MAX_LENGTH ? cmd.slice(0, BASH_COMMAND_DISPLAY_MAX_LENGTH) + '\u2026' : cmd}`;
     }
     case 'Glob':
@@ -85,7 +119,7 @@ export function formatToolStatus(toolName: string, input?: unknown): string {
       return recipient ? `-> ${recipient}` : 'Sending message';
     }
     default:
-      return `Using ${toolName}`;
+      return `Using ${mcpToolName(toolName)}`;
   }
 }
 
