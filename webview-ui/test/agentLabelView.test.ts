@@ -455,3 +455,14 @@ describe('agentLabelsRest: whether resting labels show at all', () => {
     expect(agentLabelsRest(DEFAULT_AGENT_LABEL)).toBe(false);
   });
 });
+
+describe('a sub-agent at a PC of its own', () => {
+  const resting = restingIn(...ALL_STATUSES);
+
+  it('has a resting label, where one beside its lead has none', () => {
+    expect(agentLabelView(resting, SUB, AT_REST)?.parts).toEqual([]);
+    expect(agentLabelView(resting, { ...SUB, ownSeat: true }, AT_REST)?.parts).toContain(
+      'activity',
+    );
+  });
+});

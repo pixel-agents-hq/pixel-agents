@@ -62,6 +62,12 @@ export function changeGhostHeadlessAgents(enabled: boolean): void {
   transport.send({ type: 'setGhostHeadlessAgents', enabled });
 }
 
+/** Seat Sub-agents at PCs: the office reads the store as each sub-agent starts. */
+export function changeSeatSubagents(enabled: boolean): void {
+  setOwnSettings({ seatSubagents: enabled });
+  transport.send({ type: 'setSeatSubagents', enabled });
+}
+
 /** Show Areas outside the Areas edit tool. */
 export function changeShowAreas(enabled: boolean): void {
   setOwnSettings({ showAreas: enabled });

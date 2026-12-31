@@ -48,6 +48,8 @@ export interface AdapterSettings {
   /** How the label over each character is shown (core agentLabelSetting.ts). */
   agentLabel: AgentLabelSetting;
   ghostHeadlessAgents: boolean;
+  /** Whether sub-agents sit at free workstations instead of around their lead. Off by default. */
+  seatSubagents: boolean;
   watchAllSessions: boolean;
   showAreas: boolean;
   areaMappings: Record<string, string[]>;
@@ -75,6 +77,7 @@ export const ADAPTER_SETTING_KEYS = [
   'lastSeenVersion',
   'agentLabel',
   'ghostHeadlessAgents',
+  'seatSubagents',
   'watchAllSessions',
   'showAreas',
   'areaMappings',
@@ -180,6 +183,7 @@ const DEFAULT_ADAPTER_SETTINGS: AdapterSettings = {
   lastSeenVersion: '',
   agentLabel: DEFAULT_AGENT_LABEL,
   ghostHeadlessAgents: false,
+  seatSubagents: false,
   watchAllSessions: false,
   showAreas: false,
   areaMappings: {},
@@ -364,6 +368,10 @@ function parseAdapterSettings(raw: unknown): AdapterSettings {
       typeof obj.ghostHeadlessAgents === 'boolean'
         ? obj.ghostHeadlessAgents
         : DEFAULT_ADAPTER_SETTINGS.ghostHeadlessAgents,
+    seatSubagents:
+      typeof obj.seatSubagents === 'boolean'
+        ? obj.seatSubagents
+        : DEFAULT_ADAPTER_SETTINGS.seatSubagents,
     watchAllSessions:
       typeof obj.watchAllSessions === 'boolean'
         ? obj.watchAllSessions

@@ -41,6 +41,8 @@ export interface OfficeSettings {
   watchAllSessions: boolean;
   /** Whether Headless agents render translucent (the renderer reads it every frame). */
   ghostHeadlessAgents: boolean;
+  /** Whether a sub-agent that starts takes a free workstation (OfficeState.addSubagent). */
+  seatSubagents: boolean;
   /** Whether the Areas overlay shows outside the Areas edit tool. */
   showAreas: boolean;
   /** Whether the launch drawer lists the host's own Directories. */
@@ -59,6 +61,7 @@ const DEFAULTS: OfficeSettings = {
   offeredPermissionModes: [],
   watchAllSessions: false,
   ghostHeadlessAgents: false,
+  seatSubagents: false,
   showAreas: false,
   showHostDirectories: false,
   uploadDirectory: null,
@@ -87,6 +90,7 @@ function agentLabelOf(raw: unknown): Partial<OfficeSettings> {
 const SNAPSHOT_SWITCHES = [
   'watchAllSessions',
   'ghostHeadlessAgents',
+  'seatSubagents',
   'showAreas',
   'showHostDirectories',
 ] as const;

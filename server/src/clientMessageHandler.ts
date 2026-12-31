@@ -925,6 +925,7 @@ function refuseReadOnly(
     case 'setSound':
     case 'setAgentLabel':
     case 'setGhostHeadlessAgents':
+    case 'setSeatSubagents':
     case 'setWatchAllSessions':
     case 'setShowAreas':
     case 'setPermissionMode':

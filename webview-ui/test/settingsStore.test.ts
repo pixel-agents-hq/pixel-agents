@@ -47,6 +47,7 @@ test('the defaults before any snapshot', () => {
   assert.deepEqual(s.offeredPermissionModes, []);
   assert.equal(s.watchAllSessions, false);
   assert.equal(s.ghostHeadlessAgents, false);
+  assert.equal(s.seatSubagents, false);
   assert.equal(s.showAreas, false);
   assert.equal(s.showHostDirectories, false);
   assert.equal(s.uploadDirectory, null);
@@ -76,6 +77,7 @@ test("settingsLoaded sets General's switches and the upload folder; a junk value
     type: 'settingsLoaded',
     watchAllSessions: true,
     ghostHeadlessAgents: true,
+    seatSubagents: true,
     showAreas: true,
     showHostDirectories: true,
     uploadDirectory: '/tmp/up',
@@ -83,6 +85,7 @@ test("settingsLoaded sets General's switches and the upload folder; a junk value
   const first = officeSettings();
   assert.equal(first.watchAllSessions, true);
   assert.equal(first.ghostHeadlessAgents, true);
+  assert.equal(first.seatSubagents, true);
   assert.equal(first.showAreas, true);
   assert.equal(first.showHostDirectories, true);
   assert.deepEqual(first.uploadDirectory, { path: '/tmp/up' });
@@ -91,12 +94,14 @@ test("settingsLoaded sets General's switches and the upload folder; a junk value
     type: 'settingsLoaded',
     watchAllSessions: 'yes',
     ghostHeadlessAgents: 1,
+    seatSubagents: 'on',
     showAreas: null,
     uploadDirectory: 7,
   });
   const kept = officeSettings();
   assert.equal(kept.watchAllSessions, true);
   assert.equal(kept.ghostHeadlessAgents, true);
+  assert.equal(kept.seatSubagents, true);
   assert.equal(kept.showAreas, true);
   assert.equal(kept.showHostDirectories, true);
   assert.equal(kept.uploadDirectory, first.uploadDirectory);

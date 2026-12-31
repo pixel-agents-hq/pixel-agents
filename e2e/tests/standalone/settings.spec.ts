@@ -171,6 +171,7 @@ test.describe('Standalone / Settings window', () => {
     expect(await rowNames(general)).toEqual([
       'Watch All Sessions',
       'Display Headless as Ghosts',
+      'Seat Sub-agents at PCs',
       'Show Start Directory',
       'Show Areas',
     ]);
@@ -215,6 +216,22 @@ test.describe('Standalone / Settings window', () => {
     await expect(musicPlayer).toHaveAttribute('aria-checked', 'true');
     await closeSettings(page);
     await expect(playMusic).toBeVisible();
+  });
+
+  test('Seat Sub-agents at PCs is off by default, and once on is kept across a reload @area:standalone', async ({
+    page,
+    standalone,
+  }) => {
+    void standalone;
+    const name = 'Seat Sub-agents at PCs';
+    const seats = settingsSwitch(await openSettings(page, 'general'), name);
+    expect(await isSwitchOn(seats)).toBe(false);
+    await seats.click();
+    await expect(seats).toHaveAttribute('aria-checked', 'true');
+
+    await page.reload();
+    const again = settingsSwitch(await openSettings(page, 'general'), name);
+    await expect(again).toHaveAttribute('aria-checked', 'true');
   });
 
   test('the chime has a volume and a switch per moment, shown only while Sound Notifications is on, kept across a reload @area:standalone', async ({
