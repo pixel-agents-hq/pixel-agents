@@ -156,6 +156,24 @@ describe('clientMessageHandler: areas + carpet wire ordering', () => {
     });
   });
 
+  // ── setSeatSubagents ─────────────────────────────────────────
+
+  describe('setSeatSubagents', () => {
+    it('persists in the standalone namespace and comes back in the next settings snapshot', () => {
+      handleClientMessage({ type: 'setSeatSubagents', enabled: true }, (m) => sent.push(m), ctx);
+
+      const cfg = readConfig();
+      expect(cfg.standalone.seatSubagents).toBe(true);
+      expect(cfg.vscode.seatSubagents).toBe(false);
+
+      sent = [];
+      handleClientMessage({ type: 'webviewReady' }, (m) => sent.push(m), ctx);
+      expect(sent).toContainEqual(
+        expect.objectContaining({ type: 'settingsLoaded', seatSubagents: true }),
+      );
+    });
+  });
+
   // ── setGhostHeadlessAgents ───────────────────────────────────
 
   describe('setGhostHeadlessAgents', () => {

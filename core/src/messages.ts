@@ -98,6 +98,7 @@ export type ClientMessage =
   | SetLastSeenVersion
   | SetAgentLabel
   | SetGhostHeadlessAgents
+  | SetSeatSubagents
   | SetHooksEnabled
   | HooksConsentResponse
   | SetUsageBridgeEnabled
@@ -538,6 +539,7 @@ export interface SettingsLoaded {
   watchAllSessions: boolean;
   agentLabel: AgentLabelSetting;
   ghostHeadlessAgents: boolean;
+  seatSubagents: boolean;
   hooksEnabled: boolean;
   showAreas: boolean;
   permissionMode: PermissionMode;
@@ -1067,6 +1069,11 @@ export interface SetAgentLabel {
 
 export interface SetGhostHeadlessAgents {
   type: 'setGhostHeadlessAgents';
+  enabled: boolean;
+}
+
+export interface SetSeatSubagents {
+  type: 'setSeatSubagents';
   enabled: boolean;
 }
 

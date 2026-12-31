@@ -43,6 +43,7 @@ export const KEY_AGENT_LABEL = 'pixel-agents.agentLabel';
 export const KEY_PERMISSION_MODE = 'pixel-agents.permissionMode';
 export const KEY_LAST_SEEN_VERSION = 'pixel-agents.lastSeenVersion';
 export const KEY_GHOST_HEADLESS_AGENTS = 'pixel-agents.ghostHeadlessAgents';
+export const KEY_SEAT_SUBAGENTS = 'pixel-agents.seatSubagents';
 export const KEY_WATCH_ALL_SESSIONS = 'pixel-agents.watchAllSessions';
 export const KEY_SHOW_AREAS = 'pixel-agents.showAreas';
 export const KEY_UPLOAD_DIRECTORY = 'pixel-agents.uploadDirectory';
@@ -104,6 +105,7 @@ type AdapterSettingType = (typeof ADAPTER_SETTING_TYPES)[number];
 const STORED_ONLY_TYPES = [
   'setLastSeenVersion',
   'setGhostHeadlessAgents',
+  'setSeatSubagents',
   'setShowAreas',
   'setDiscordInvite',
 ] as const;
@@ -169,6 +171,7 @@ const ADAPTER_SETTING_MESSAGES: {
 const STORED_ONLY_MESSAGES: { readonly [K in StoredOnlyType]: (msg: MessageOf<K>) => Stored } = {
   setLastSeenVersion: (msg) => ({ key: KEY_LAST_SEEN_VERSION, value: msg.version }),
   setGhostHeadlessAgents: (msg) => ({ key: KEY_GHOST_HEADLESS_AGENTS, value: msg.enabled }),
+  setSeatSubagents: (msg) => ({ key: KEY_SEAT_SUBAGENTS, value: msg.enabled }),
   setShowAreas: (msg) => ({ key: KEY_SHOW_AREAS, value: msg.enabled }),
   // Checked on the next read (parseDiscordInvite): a malformed one reads as never shown.
   setDiscordInvite: (msg) => ({ key: KEY_DISCORD_INVITE, value: msg.invite }),
@@ -187,7 +190,7 @@ export interface AdapterSettingEffects {
 
 /**
  * A setting message, for both surfaces; false for any other message.
- * A store-only one (`setLastSeenVersion`, `setGhostHeadlessAgents`,
+ * A store-only one (`setLastSeenVersion`, `setGhostHeadlessAgents`, `setSeatSubagents`,
  * `setShowAreas`, `setDiscordInvite`) is stored as it came, and nothing is answered. A setting
  * one (`setSoundEnabled`, `setSound`, `setAgentLabel`, `setPermissionMode`),
  * accepted: stored for the adapter and every office told the setting as read
@@ -250,6 +253,7 @@ export function settingsSnapshot(
     watchAllSessions: adapter?.getSetting(KEY_WATCH_ALL_SESSIONS, false) ?? false,
     agentLabel: storedAgentLabel(adapter),
     ghostHeadlessAgents: adapter?.getSetting(KEY_GHOST_HEADLESS_AGENTS, false) ?? false,
+    seatSubagents: adapter?.getSetting(KEY_SEAT_SUBAGENTS, false) ?? false,
     // A single boolean carrying the CLAUDE provider's preference until the
     // Settings UI grows a per-provider list -- its sole webview reader is the
     // hooks tooltip gate.

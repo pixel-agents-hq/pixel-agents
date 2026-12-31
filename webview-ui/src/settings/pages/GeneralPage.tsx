@@ -3,6 +3,7 @@ import { SwitchRow } from '../rows.js';
 import type { SettingsPageProps } from '../settingsEnv.js';
 import {
   changeGhostHeadlessAgents,
+  changeSeatSubagents,
   changeShowAreas,
   changeShowHostDirectories,
   changeWatchAllSessions,
@@ -21,7 +22,8 @@ export interface GeneralEnv {
 /** General: which sessions and Directories the office shows, and its look. */
 export function GeneralPage({ env }: SettingsPageProps) {
   const { areasAvailable, runsTerminals } = env.general;
-  const { showAreas, watchAllSessions, ghostHeadlessAgents, showHostDirectories } = useSettings();
+  const { showAreas, watchAllSessions, ghostHeadlessAgents, seatSubagents, showHostDirectories } =
+    useSettings();
   return (
     <>
       <SwitchRow
@@ -38,6 +40,12 @@ export function GeneralPage({ env }: SettingsPageProps) {
           onChange={() => changeGhostHeadlessAgents(!ghostHeadlessAgents)}
         />
       )}
+      <SwitchRow
+        name="Seat Sub-agents at PCs"
+        description="Give each new sub-agent a character and a free PC of its own. With no PC free, it stays beside its lead."
+        checked={seatSubagents}
+        onChange={() => changeSeatSubagents(!seatSubagents)}
+      />
       {/* The host's own Directories in the launch drawer, named for what each
           host contributes: VS Code its workspace folders, standalone the
           directory the server was started from. */}

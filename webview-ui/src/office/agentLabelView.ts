@@ -54,6 +54,8 @@ export interface AgentLabelFacts {
   /** The glossary's status; an agent that has not taken a turn yet is Done. */
   status: AgentLabelStatus;
   isSubagent: boolean;
+  /** A sub-agent at a PC of its own (Seat Sub-agents at PCs), away from its lead's label. */
+  ownSeat?: boolean;
   /** The activity label's text ("Reading foo.ts", "Idle", a sub-agent's task title). */
   activity: string;
   /** The status dot's colour, or none (an agent at rest between tools has none). */
@@ -121,10 +123,14 @@ export function agentLabelView(
     size: setting.size,
     opacity: lookedAt ? 1 : setting.restingOpacity / 100,
   } as const;
-  // A sub-agent's label only while it is looked at (its lead's already names
-  // the subtask); a hovered sub-agent's lead steps aside so it isn't covered;
-  // a resting label leaves the Done checkmark alone until it fades.
-  if (look.subagentHovered || (!lookedAt && (facts.isSubagent || facts.checkmarkShowing))) {
+  // A sub-agent beside its lead has a label only while it is looked at (its
+  // lead's already names the subtask); one at its own PC rests like an agent.
+  // A hovered sub-agent's lead steps aside so it isn't covered; a resting
+  // label leaves the Done checkmark alone until it fades.
+  if (
+    look.subagentHovered ||
+    (!lookedAt && ((facts.isSubagent && !facts.ownSeat) || facts.checkmarkShowing))
+  ) {
     return { ...drawn, parts: [], close: false };
   }
   const chosen = facts.isSubagent

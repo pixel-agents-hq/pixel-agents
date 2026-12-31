@@ -460,7 +460,7 @@ function atHome(at: Tile, home: Tile): boolean {
 }
 
 /**
- * A helper (sub-agent) for one frame. It has no chair and never wanders: it
+ * A helper (sub-agent) with no chair, for one frame. It never wanders: it
  * stays around `home` — its lead's seat, or the lead itself when the lead has
  * no seat — walks back when home moves, and settles there facing the way its
  * lead does (`facing`): sitting while it works (in the air: there is no chair
@@ -491,7 +491,9 @@ export function updateHelper(
     ch.path = [];
   }
 
-  if (home && !atHome({ col: ch.tileCol, row: ch.tileRow }, home)) {
+  // On furniture: a chair it gave up to an agent, or a piece placed over it.
+  const onFurniture = blockedTiles.has(`${ch.tileCol},${ch.tileRow}`);
+  if (home && (onFurniture || !atHome({ col: ch.tileCol, row: ch.tileRow }, home))) {
     const spot = pickSpot();
     const path = spot
       ? findPath(ch.tileCol, ch.tileRow, spot.col, spot.row, tileMap, blockedTiles)
@@ -521,13 +523,29 @@ export function updateHelper(
   }
 }
 
+/** A seated helper for one frame: it stays in its chair until its task ends,
+ *  typing while it works and resting there while it waits. */
+export function updateSeatedHelper(ch: Character, dt: number): void {
+  ch.helperIdleSec = ch.isActive ? 0 : ch.helperIdleSec + dt;
+  ch.state = CharacterState.TYPE;
+  ch.frameTimer += dt;
+  if (ch.frameTimer >= TYPE_FRAME_DURATION_SEC) {
+    ch.frameTimer -= TYPE_FRAME_DURATION_SEC;
+    ch.frame = (ch.frame + 1) % 2;
+  }
+}
+
 /** Sitting while working, standing while waiting. The gap between two tool
  *  calls is not waiting: standing up and sitting back down every few seconds
  *  swaps the seated sprite for the standing one and back, so a helper stands
  *  only once it has been idle for HELPER_STAND_UP_DELAY_SEC. */
 function wantsState(ch: Character): CharacterState {
-  const working = ch.isActive || ch.helperIdleSec < HELPER_STAND_UP_DELAY_SEC;
-  return working ? CharacterState.TYPE : CharacterState.IDLE;
+  return isWorking(ch) ? CharacterState.TYPE : CharacterState.IDLE;
+}
+
+/** Whether a character is working: active, or a helper in the gap between two tool calls. */
+export function isWorking(ch: Character): boolean {
+  return ch.isActive || (ch.isSubagent && ch.helperIdleSec < HELPER_STAND_UP_DELAY_SEC);
 }
 
 /** Stop on the current tile, facing the lead's way, in the pose the helper's work calls for. */
@@ -547,9 +565,9 @@ function settle(ch: Character, facing: Direction | null): void {
 export function getCharacterSprite(ch: Character, sprites: CharacterSprites): SpriteData {
   switch (ch.state) {
     case CharacterState.TYPE:
-      // Resting in its chair (a turn over, or back from wandering). Helpers have no
-      // chair: they stand once idle, and keep typing through the gaps between tools.
-      if (!ch.isActive && !ch.isSubagent) return sprites.seated[ch.dir];
+      // Resting in its chair (a turn over, or back from wandering). A helper without a
+      // chair stands once idle; every helper keeps typing through the gaps between tools.
+      if (!isWorking(ch) && (!ch.isSubagent || ch.seatId)) return sprites.seated[ch.dir];
       if (isReadingTool(ch.currentTool)) {
         return sprites.reading[ch.dir][ch.frame % 2];
       }

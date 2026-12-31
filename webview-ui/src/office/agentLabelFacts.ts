@@ -106,6 +106,7 @@ export function agentLabelFactsOf(ch: Character, input: AgentLabelFactsInput): A
   return {
     status,
     isSubagent: isSub,
+    ownSeat: isSub && ch.seatId !== null,
     activity,
     dot,
     teamRole: teamRole ? { text: teamRole, lead: !!ch.isTeamLead } : null,

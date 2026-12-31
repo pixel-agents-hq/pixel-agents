@@ -189,6 +189,7 @@ components:
         - $ref: '#/components/schemas/SetLastSeenVersion'
         - $ref: '#/components/schemas/SetAgentLabel'
         - $ref: '#/components/schemas/SetGhostHeadlessAgents'
+        - $ref: '#/components/schemas/SetSeatSubagents'
         - $ref: '#/components/schemas/SetHooksEnabled'
         - $ref: '#/components/schemas/HooksConsentResponse'
         - $ref: '#/components/schemas/SetUsageBridgeEnabled'
@@ -999,6 +1000,7 @@ components:
         - watchAllSessions
         - agentLabel
         - ghostHeadlessAgents
+        - seatSubagents
         - hooksEnabled
         - showAreas
         - permissionMode
@@ -1021,6 +1023,8 @@ components:
         agentLabel:
           $ref: '#/components/schemas/AgentLabelSetting'
         ghostHeadlessAgents:
+          type: boolean
+        seatSubagents:
           type: boolean
         hooksEnabled:
           type: boolean
@@ -2697,6 +2701,18 @@ components:
       properties:
         type:
           const: setGhostHeadlessAgents
+        enabled:
+          type: boolean
+
+    SetSeatSubagents:
+      description: >-
+        Toggle seating sub-agents at free workstations instead of around their lead.
+      type: object
+      additionalProperties: false
+      required: [type, enabled]
+      properties:
+        type:
+          const: setSeatSubagents
         enabled:
           type: boolean
 
