@@ -631,8 +631,8 @@ export function setHookProvider(provider: HookProvider): void {
 
 /**
  * Resolves an external agent's `cwd`/`projectDir` to its Directory name —
- * the label the Areas UI keys on. Registered by the VS Code adapter (which maps
- * it to a workspace folder name); unset in standalone, which falls back to basename.
+ * the label the Areas UI keys on. Registered by each host: the VS Code adapter
+ * (workspace folder name) and the standalone CLI (standaloneDirectoryName.ts).
  */
 export type DirectoryNameResolver = (ctx: {
   cwd?: string;
@@ -641,7 +641,7 @@ export type DirectoryNameResolver = (ctx: {
 
 let directoryNameResolver: DirectoryNameResolver | null = null;
 
-/** Register the host's cwd/projectDir → Directory name resolver (VS Code only). */
+/** Register the host's cwd/projectDir → Directory name resolver. */
 export function setDirectoryNameResolver(resolver: DirectoryNameResolver): void {
   directoryNameResolver = resolver;
 }

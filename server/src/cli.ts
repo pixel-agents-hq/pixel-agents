@@ -35,6 +35,7 @@ import {
 import { listDirectoryLocations, shownHostDirectories } from './directories.js';
 import { ExternalAssets } from './externalAssets.js';
 import { FileStateAdapter } from './fileStateAdapter.js';
+import { setDirectoryNameResolver } from './fileWatcher.js';
 import { hostDirectory } from './hostDirectory.js';
 import { readLayoutFromFile, writeLayoutToFile } from './layoutPersistence.js';
 import { composeOfficeMcp, type OfficeMcpFeature } from './mcp/composeOfficeMcp.js';
@@ -47,6 +48,7 @@ import {
   hookProviders,
 } from './providers/index.js';
 import { PixelAgentsServer } from './server.js';
+import { standaloneDirectoryName } from './standaloneDirectoryName.js';
 import { ptyAgentTerminals } from './terminal/agentTerminals.js';
 import { StandalonePcShells } from './terminal/pcShells.js';
 import {
@@ -573,6 +575,8 @@ async function main(): Promise<void> {
       );
     }
 
+    // An adopted session is named after its Directory, or its start folder.
+    setDirectoryNameResolver(standaloneDirectoryName);
     // Sessions in a Directory's worktrees (ours or Claude's own) belong to
     // that Directory: every Directory, the start directory included.
     setAttributionDirectories(() => listDirectoryLocations([hostDirectory()]));
